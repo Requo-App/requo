@@ -13,21 +13,6 @@ import { EMBEDDING_MODEL_ID } from "@/lib/ai/embedding-constants";
 import { getCachedDateTimeFormat } from "@/lib/intl-format";
 import { getConfig } from "@/lib/config/load";
 
-export type ModelCapacity = {
-  /** Registry model ID (e.g., "groq:openai/gpt-oss-120b") */
-  modelId: `${string}:${string}`;
-  /** Requests per minute limit */
-  rpm: number;
-  /** Requests per day limit (0 = unlimited) */
-  rpd: number;
-  tpm: number;
-  /** Quality score 1-10 (10 = best). */
-  quality: number;
-  /** Whether this model supports tool calling reliably */
-  toolCapable: boolean;
-  reserve?: boolean;
-};
-
 // ---------------------------------------------------------------------------
 // Cache keys & TTLs
 // ---------------------------------------------------------------------------

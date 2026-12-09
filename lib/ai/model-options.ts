@@ -17,7 +17,6 @@ export const aiProviderNames = [
 
 export type AiProviderName = (typeof aiProviderNames)[number];
 /** Provider ids are now configuration-driven; any lowercase id is valid. */
-export type AiProviderId = string;
 
 export const aiQualityTiers = ["balanced", "cheap", "best"] as const;
 export type AiQualityTier = (typeof aiQualityTiers)[number];
@@ -37,7 +36,7 @@ function modelsForProvider(provider: string): string[] {
 }
 
 /** All configured provider ids (display names), including custom ones. */
-export function getConfiguredProviderNames(): string[] {
+function getConfiguredProviderNames(): string[] {
   try {
     return getAiProviders().map((provider) =>
       provider.id === "google" ? "gemini" : provider.id,
@@ -60,19 +59,10 @@ function buildProviderModels(): Record<string, Record<AiQualityTier, string[]>> 
   return out;
 }
 
-export const aiProviderModels: Record<
+const aiProviderModels: Record<
   string,
   Record<AiQualityTier, string[]>
 > = buildProviderModels();
-
-export function getModelsForProvider(
-  provider: string,
-  tier: AiQualityTier = "balanced",
-): string[] {
-  const live = modelsForProvider(provider);
-  if (live.length > 0) return live;
-  return aiProviderModels[provider]?.[tier] ?? aiProviderModels[provider]?.balanced ?? [];
-}
 
 /** Runtime guard for provider names, including configured custom providers. */
 

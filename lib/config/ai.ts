@@ -55,20 +55,12 @@ export function isAiProviderConfigured(id: string): boolean {
 }
 
 /** True when at least one provider can serve requests. */
-export function isAiConfigured(): boolean {
-  return getAiProviders().some((provider) => isAiProviderConfigured(provider.id));
-}
-
 export function getRoutingProfiles() {
   return getConfig().ai.routing;
 }
 
 export function getEmbeddingsConfig() {
   return getConfig().ai.embeddings;
-}
-
-export function getExtractionModelIds(): Array<`${string}:${string}`> {
-  return [...getConfig().ai.extraction.modelIds];
 }
 
 export function getNeuronPool(): number {

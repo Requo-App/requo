@@ -157,11 +157,6 @@ export async function getCapacitySnapshot(): Promise<CapacitySnapshotEntry[]> {
   });
 }
 
-/** Get all registered model IDs for the dev model selector. */
-export function getAllRegisteredModelIds(): `${string}:${string}`[] {
-  return getModelCatalog().map((cap) => cap.modelId);
-}
-
 /**
  * Resets the best-effort usage mirror. Used for testing.
  * Durable counters live in Postgres and end with their window; a test that

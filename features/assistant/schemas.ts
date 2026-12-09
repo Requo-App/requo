@@ -166,16 +166,6 @@ export const sendQuoteSchema = z.object({
  * Type inference helpers
  */
 export type SearchInquiriesInput = z.infer<typeof searchInquiriesSchema>;
-export type GetInquiryStatsInput = z.infer<typeof getInquiryStatsSchema>;
 export type SearchQuotesInput = z.infer<typeof searchQuotesSchema>;
 export type GetQuoteStatsInput = z.infer<typeof getQuoteStatsSchema>;
-export type GetConversionAnalyticsInput = z.infer<
-  typeof getConversionAnalyticsSchema
->;
 export type SearchCustomersInput = z.infer<typeof searchCustomersSchema>;
-export type SearchKnowledgeInput = z.infer<typeof searchKnowledgeSchema>;
-export type GetFollowUpStatsInput = z.infer<typeof getFollowUpStatsSchema>;
-export type CreateInquiryInput = z.infer<typeof createInquirySchema>;
-export type CreateQuoteInput = z.infer<typeof createQuoteSchema>;
-export type UpdateInquiryStatusInput = z.infer<typeof updateInquiryStatusSchema>;
-export type SendQuoteInput = z.infer<typeof sendQuoteSchema>;

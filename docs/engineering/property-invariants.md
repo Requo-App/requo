@@ -183,6 +183,10 @@ test.
 | `features/inquiries/types.ts` (`normalizeInquirySource`, source labels) | Canonical values pass through; legacy values map via the fixed five-entry map (`public-inquiry-page`→service_form, `manual-dashboard`→manual, `ai_agent`/`ai_agent_handoff`/`ai`→ai_assistant); null/empty/unknown → unknown; labels cover exactly the five canonical values and filters exactly all+four. **Counterexample found:** the legacy-map lookup inherited prototype keys (`constructor`/`__proto__` resolved to inherited values) — fixed to `Object.hasOwn`, third instance of the round-30 bug class | Stored-source normalization |
 | `features/settings/components/service-page-form.tsx` (`normalizeOptionalTextDraft`, hidden inputs) | Draft text normalization trims and maps blank→undefined (the exact predicate behind dirty-checking optional fields); hidden inputs carry every controlled field by name (businessType, template, mobileLayout, supporting/showcase/contact toggles, showcase url/frame/size/crop×y×zoom, serialized cards) with boolean stringification and crop-number stringification | Service-page form state |
 | `features/analytics/format.ts` (remaining) | Day/month labels render short-month forms in UTC; range labels span `[since, until)` with per-side years only when years differ; number formatting round-trips within 3dp tolerance with `—` for non-finite; percent-value within requested-decimal tolerance; points deltas carry rounded percentage-point magnitude with correct direction/flat handling | Analytics label formatting |
+| `features/notifications/utils.ts` (time formatters, round-66 gaps) | `formatNotificationDateTime` is exactly the pinned en-US Intl shape (short month, numeric day/hour, 2-digit minute) for both `Date` and ISO-string input; invalid dates throw `RangeError` in both formatters (Intl has no invalid-date output); relative time flips buckets exactly at `<60s` Just now / `<60m` / `<24h` / `<7d` (floored units, both sides of every boundary pinned) and falls back to the absolute form at ≥7d, and *any* future offset (negative diff) is "Just now" — there is no future branch — all proven against a before/after-tolerant replicated oracle | Bell split round 66 (the earlier row pinned only interior bucket points; boundaries, future, and invalid inputs were unpinned) |
+| `features/notifications/utils.ts` (`isNotificationUnread`, round-66 gaps) | Exact millisecond-instant comparison with `Date` and ISO-string inputs mixed independently on each side (equality is read); invalid instants on either side (including both-invalid) compare false via `NaN`, a falsy empty-string `lastReadAt` short-circuits to unread before any date math, and an empty-string `createdAt` compares false | Bell split round 66 (mixed-type and invalid/empty domain beyond the synced string/Date and null pins) |
+| `features/notifications/components/dashboard-notification-bell-shared.tsx` (`createRealtimeChannelId`) | With `crypto.randomUUID` available its return value is passed through verbatim (any string sentinel, stubbed via `vi.stubGlobal` with restore in `finally`); without it the id is `${base36(Date.now())}-${base36(sequence)}` — timestamp part inside the call window, sequence part increasing by exactly 1 per call; unstubbed ids are non-empty and unique across calls, and canonical v4 UUIDs where `randomUUID` exists | Bell split round 66 (channel-id minting moved into the shared module) |
+| `features/notifications/components/dashboard-notification-bell-shared.tsx` (`getNotificationIcon`) | The six wired types map by identity to `MailPlus`/`CircleCheckBig`/`CircleX`/`Edit`/`UserCheck`/`UserX`; the other 13 catalogued `BusinessNotificationType` values and every unknown runtime string — including prototype keys (`constructor`, `__proto__`, `toString`, …), empty, case, and whitespace variants — fall through the exact-match `switch` default to `Bell` (prototype-safe by construction: no record lookup) | Bell split round 66 (icon selection moved into the shared module) |
 
 ## Scope limits
 
@@ -289,6 +293,14 @@ test.
   rejected: warm 23.70s vs 14.74s for the default metadata strategy
   (identical config/cache location, isolated experiment cache) —
   hashing every file costs more than it saves here; metadata stays.
+  Splitting the property file into two halves (plus a shared
+  helpers module) was measured and ADOPTED: full unit tier
+  duration 41.05s → 30.31s (−26%), with the two files running
+  449 tests in 18.26s combined vs ~22–27s solo before. (An earlier
+  exclusion-based measurement was invalid — the CLI `--exclude`
+  glob never matched, so the file still ran; an explicit 94-file
+  list gave the true no-property baseline of 27.76s, confirming
+  the single file was a ~13s long pole.)
   Full `npm run check` re-measured warm at 46.5s (vs the 53.3s
   two-stage record; delta is cache warmth on repeated runs, not a
   config change). Note the tenant-boundary audit allowlist is keyed

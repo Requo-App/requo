@@ -11,20 +11,6 @@
 
 const isDev = process.env.NODE_ENV === "development";
 
-export function devTiming(label: string) {
-  if (!isDev) return { end: () => {} };
-
-  const start = performance.now();
-
-  return {
-    end: () => {
-      const ms = performance.now() - start;
-
-      console.log(`⏱ ${label}: ${ms.toFixed(1)}ms`);
-    },
-  };
-}
-
 /**
  * Wraps an async function call with dev timing.
  *

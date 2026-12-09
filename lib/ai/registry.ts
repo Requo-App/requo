@@ -28,7 +28,7 @@ function readApiKey(provider: AiProvider): string | undefined {
 }
 
 function resolveHeaders(provider: AiProvider): Record<string, string> {
-  const headers: Record<string, string> = { ...(provider.headers ?? {}) };
+  const headers: Record<string, string> = { ...provider.headers };
   // Built-in adapters keep their historical Authorization header construction.
   if (provider.id === "cloudflare") {
     const token = process.env.CLOUDFLARE_API_TOKEN;
@@ -112,12 +112,6 @@ function buildRegistry() {
 export const registry = buildRegistry();
 
 // Legacy named exports — resolved from configuration by id.
-export const groq = adapters.get("groq") ?? null;
-export const google = adapters.get("google") ?? null;
-export const openrouter = adapters.get("openrouter") ?? null;
-export const cloudflare = adapters.get("cloudflare") ?? null;
-export const nvidia = adapters.get("nvidia") ?? null;
-export const custom = adapters.get("custom") ?? null;
 
 /** Returns true if at least one AI provider is configured. */
 export function isAiConfigured(): boolean {

@@ -7,7 +7,6 @@ import { getQuotePublicTokenLookupCondition } from "@/features/quotes/token-stor
 import {
   getUtcDateString,
   isTerminalQuoteStatus,
-  normalizeQuoteDiscussionSenderName,
   validateQuoteDiscussionMessageBody,
   validateQuoteDiscussionSenderName,
 } from "@/features/quote-discussions/utils";
@@ -472,5 +471,3 @@ export async function markQuoteDiscussionRead({
     return { ok: true } as const;
   });
 }
-
-export { normalizeQuoteDiscussionSenderName };

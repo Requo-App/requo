@@ -516,8 +516,4 @@ export function createFallbackLanguageModel(
   };
 }
 
-export type {
-  FallbackAttemptTrailEntry,
-  FallbackModelOptions,
-  FallbackModelSelected,
-} from "./fallback-model-candidates";
+export type { FallbackAttemptTrailEntry } from "./fallback-model-candidates";

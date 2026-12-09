@@ -7,7 +7,7 @@ import {
 } from "@/lib/deployment-mode";
 import type { PlanTier } from "@/lib/plans/plans";
 
-export type { DeploymentMode };
+
 
 /**
  * Self-hosted installations are not assigned a Requo Cloud plan. Plan

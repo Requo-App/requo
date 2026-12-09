@@ -18,9 +18,7 @@ import {
 import type { InvoiceStatus, PaymentMethod } from "@/lib/db/schema/invoices";
 import { formatQuoteMoney, getTodayUtcDateString } from "@/features/quotes/utils";
 import { calculateInvoicePaymentState } from "@/features/invoices/utils";
-import { getVoidReasonLabel, normalizeVoidReason, voidReasonValues, type VoidReasonValue } from "@/features/invoices/void-reasons";
-
-export { getVoidReasonLabel, normalizeVoidReason, voidReasonValues, type VoidReasonValue };
+import { getVoidReasonLabel, normalizeVoidReason } from "@/features/invoices/void-reasons";
 
 function nextPaymentNumber(year: number, sequence: number) {
   return `PAY-${year}-${String(sequence).padStart(4, "0")}`;
@@ -88,7 +86,7 @@ async function insertInvoiceActivity(
     actorUserId: input.actorUserId ?? null,
     type: input.type,
     summary: input.summary,
-    metadata: { invoiceId: input.invoiceId, ...(input.metadata ?? {}) },
+    metadata: { invoiceId: input.invoiceId, ...input.metadata },
     createdAt: now,
     updatedAt: now,
   });

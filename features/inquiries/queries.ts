@@ -36,5 +36,5 @@ export {
   getServiceOptionsForBusiness,
 } from "./queries-detail";
 export { getInquiryAttachmentForBusiness } from "./queries-attachment";
-export type { InquiryDuplicateRecord } from "./queries-duplicate";
+
 export { getInquiryDuplicateForBusiness } from "./queries-duplicate";

@@ -288,6 +288,4 @@ export type LimitsConfig = z.infer<typeof limitsSchema>;
 export type IntegrationsConfig = z.infer<typeof integrationsSchema>;
 export type ModelEntry = z.infer<typeof modelEntrySchema>;
 export type AiProvider = z.infer<typeof aiProviderSchema>;
-export type RoutingProfileDefinition = z.infer<typeof routingProfileSchema>;
 export type UsageLimitKey = z.infer<typeof limitKeySchema>;
-export type DeploymentMode = (typeof deploymentModes)[number];

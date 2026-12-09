@@ -378,8 +378,4 @@ export async function markProviderCooling(
   );
 }
 
-export async function isProviderCooling(provider: string): Promise<boolean> {
-  const value = await cacheLayer.get<number>(getProviderCoolKey(provider));
-  return value !== null && value > 0;
-}
 

@@ -53,12 +53,8 @@ import {
   type DashboardNavKey,
 } from "./dashboard-sidebar-shared";
 
-export { DASHBOARD_NAV } from "./dashboard-sidebar-shared";
-export type {
-  DashboardNavGroup,
-  DashboardNavItem,
-  DashboardNavKey,
-} from "./dashboard-sidebar-shared";
+
+export type { DashboardNavGroup, DashboardNavItem } from "./dashboard-sidebar-shared";
 
 export function DashboardSidebar({
   mobile = false,
@@ -476,4 +472,3 @@ export function DashboardSidebar({
     </aside>
   );
 }
-

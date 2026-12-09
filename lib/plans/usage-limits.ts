@@ -121,37 +121,6 @@ export function getUsageLimit(
   return defaultPlanUsageLimits[plan][key];
 }
 
-/**
- * Returns `true` if the plan has a finite limit for the given key.
- */
-export function isUsageLimited(
-  plan: PlanTier,
-  key: UsageLimitKey,
-): boolean {
-  return getUsageLimit(plan, key) !== null;
-}
-
-/** Human-readable labels for usage limit keys. */
-export const usageLimitLabels: Record<UsageLimitKey, string> = {
-  aiWeightedCreditsPerMonth: "Weighted AI credits per month",
-  assistantMessagesPerDay: "Assistant messages per day",
-  assistantFileUploadsPerDay: "Assistant file uploads per day",
-  agentSessionsPerMonth: "Agent sessions per month",
-  agentFileUploadsPerDay: "Agent file uploads per day",
-  requoDocumentEmailsPerDay: "Requo email sends per day",
-  requoDocumentEmailsPerMonth: "Requo email sends per month",
-  autoFollowUpEmailsPerDay: "Auto follow-up emails per day",
-  autoFollowUpEmailsPerMonth: "Auto follow-up emails per month",
-  activeAutoFollowUpsPerBusiness: "Active auto follow-ups per business",
-  freeBusinessesPerOwner: "Free businesses per owner",
-  membersPerBusiness: "Members per business",
-  liveServicesPerBusiness: "Live services",
-  quoteLibraryEntriesPerBusiness: "Quote library entries per business",
-  knowledgeSourcesPerBusiness: "Knowledge sources per business",
-  customFieldsPerService: "Custom fields per service",
-  publicInquiryAttachmentMaxBytes: "Public inquiry upload size",
-};
-
 export function formatUsageLimitValue(
   key: UsageLimitKey,
   value: number | null,

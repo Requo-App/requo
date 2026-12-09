@@ -1,17 +1,11 @@
 import "server-only";
 
-export { normalizeLegacyArchivedInquiryStatus } from "./mutations-shared";
-export type {
-  CreateInquirySubmissionInput,
-  CreatePublicInquirySubmissionResult,
-  InquirySubmissionBusinessRef,
-  UpdateInquiryRecordStateForBusinessInput,
-} from "./mutations-shared";
+
+
 export {
   createAgentHandoffSubmission,
   createAgentInquirySubmission,
   createAssistantInquirySubmission,
-  createInquirySubmission,
   createManualInquirySubmission,
   createPublicInquirySubmission,
 } from "./mutations-create";

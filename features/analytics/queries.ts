@@ -1,6 +1,6 @@
 import "server-only";
 
-export type { AnalyticsBusinessMeta } from "./queries-meta";
+
 export { getAnalyticsBusinessMeta } from "./queries-meta";
 export { getOverviewPeriodRows } from "./queries-shared";
 export { getOverviewData } from "./queries-overview";

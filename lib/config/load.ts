@@ -41,7 +41,6 @@ export class ConfigError extends Error {
   }
 }
 
-const CONFIG_ROOT = path.resolve(process.cwd(), "config");
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -678,4 +677,3 @@ export function getRedactedConfig(): Record<string, unknown> {
   ) as Record<string, unknown>;
 }
 
-export { CONFIG_ROOT };

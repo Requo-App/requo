@@ -1,15 +1,11 @@
 import "server-only";
 
 import { getConfig } from "./load";
-import type { LimitsConfig, UsageLimitKey } from "./schema";
+import type { LimitsConfig } from "./schema";
 import type { PlanTier } from "../plans/plans";
 
 export function getLimits(): LimitsConfig {
   return getConfig().limits;
-}
-
-export function getEntitlementPolicy(): LimitsConfig["entitlementPolicy"] {
-  return getLimits().entitlementPolicy;
 }
 
 /**
@@ -17,10 +13,6 @@ export function getEntitlementPolicy(): LimitsConfig["entitlementPolicy"] {
  * This is the single source of truth for plan quotas; `lib/plans/usage-limits.ts`
  * delegates to it so existing callers keep working.
  */
-
-export function getPlanLimits(plan: PlanTier): Record<UsageLimitKey, number | null> {
-  return { ...getLimits().tiers[plan] };
-}
 
 /**
  * Months of analytics history the plan may browse (`null` = all time).

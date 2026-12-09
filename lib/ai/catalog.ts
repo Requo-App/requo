@@ -4,7 +4,6 @@ import {
   getAiConfig,
   getKnownProviderIds,
   getNeuronPool,
-  isAiProviderConfigured,
 } from "@/lib/config/ai";
 import { hasFullAiCatalogOverride } from "@/lib/config/load";
 import { getCustomModelEntry } from "@/lib/ai/custom-provider";
@@ -29,11 +28,6 @@ import type { ModelEntry as ConfiguredModelEntry } from "@/lib/config/schema";
 export const QUOTA_DIMENSIONS = ["rpm", "rpd", "tpm", "tpd"] as const;
 
 export type QuotaDimension = (typeof QUOTA_DIMENSIONS)[number];
-
-export type ModelQuotaLimits = Record<QuotaDimension, number> & {
-  /** Cloudflare only: neurons per 1M tokens, billed against a daily pool. */
-  neuronsPerMillion?: { input: number; output: number };
-};
 
 export type ModelEntry = ConfiguredModelEntry;
 
@@ -189,6 +183,3 @@ export const KNOWN_CATALOG_PROVIDERS = getKnownCatalogProviders();
 /** Whether a provider prefix is recognized by the runtime configuration. */
 
 /** Whether a configured provider has credentials to serve requests. */
-export function isProviderConfigured(provider: string): boolean {
-  return isAiProviderConfigured(provider);
-}

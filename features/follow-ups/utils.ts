@@ -18,14 +18,13 @@ import {
 } from "@/lib/calendar";
 
 export {
-  getTodayUtcDateString,
   getTodayDateStringInTimezone,
   addCalendarDays,
   zonedDateTimeToUtc,
   getBusinessDayStartInstant,
   getDateInputValue,
   getLocalDateString,
-};
+  };
 import type {
   FollowUpCategory,
   FollowUpChannel,

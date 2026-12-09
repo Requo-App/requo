@@ -28,24 +28,10 @@ import {
 
 import {
   type PublicInquiryAttachmentUpload,
-  publicInquiryAttachmentAccept,
-  publicInquiryAllowedExtensions,
-  publicInquiryAllowedMimeTypes,
   publicInquiryAttachmentBucket,
-  publicInquiryAttachmentTypeError,
-  publicInquiryExtensionToMimeType,
-  publicInquiryMaxAttachmentSize,
 } from "@/features/inquiries/attachments";
 
-export {
-  publicInquiryAttachmentAccept,
-  publicInquiryAllowedExtensions,
-  publicInquiryAllowedMimeTypes,
-  publicInquiryAttachmentBucket,
-  publicInquiryAttachmentTypeError,
-  publicInquiryExtensionToMimeType,
-  publicInquiryMaxAttachmentSize,
-};
+export { publicInquiryAttachmentBucket };
 
 /**
  * The attachment is uploaded to storage before the inquiry is submitted, so

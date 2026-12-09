@@ -2,12 +2,10 @@
 
 import {
   createEmailBlockId,
-  defaultEmailBlocks,
-  defaultQuoteEmailTemplate,
   type EmailTemplateBlock,
 } from "@/features/settings/email-templates";
 
-export { defaultEmailBlocks, defaultQuoteEmailTemplate };
+
 
 export function createTextBlock(): EmailTemplateBlock {
   return {
@@ -35,4 +33,3 @@ export function createSpacerBlock(): EmailTemplateBlock {
     style: { spacing: "comfortable" },
   };
 }
-

@@ -1,14 +1,10 @@
 import "server-only";
 
-export {
-  FollowUpCreateValidationError,
-  isTerminalInquiryStatus,
-  shouldTerminateRecurrence,
-} from "./mutations-shared";
-export type { FollowUpTransaction, UpdateFollowUpRecordInput } from "./mutations-shared";
+export { FollowUpCreateValidationError, isTerminalInquiryStatus } from "./mutations-shared";
+
 export { createFollowUpForBusiness } from "./mutations-create";
 export { spawnNextRecurrence } from "./mutations-recurrence";
-export type { RecurrenceParent } from "./mutations-recurrence";
+
 export {
   completeFollowUpForBusiness,
   skipFollowUpForBusiness,

@@ -297,5 +297,3 @@ export function KnowledgeManager({
     </div>
   );
 }
-
-export type { UnifiedKnowledgeEntry } from "./knowledge-manager-shared";

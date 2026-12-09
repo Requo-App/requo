@@ -17,7 +17,6 @@ import { validateSignerName } from "@/features/quotes/acceptance";
 import { recordAnalyticsEvent } from "@/features/analytics/tracking";
 import { hashOpaqueToken as hashVisitor } from "@/lib/security/tokens";
 
-type DatabaseTransaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
 const approvalRespondRateLimit = {
   action: "approval-respond",
@@ -265,4 +264,3 @@ export async function expirePendingApprovals(input: { limit?: number; now?: Date
   return { examined: candidates.length, expired };
 }
 
-export type { DatabaseTransaction };

@@ -80,16 +80,3 @@ export function getUpgradePlan(
       return null;
   }
 }
-
-/**
- * Returns the CTA label for upgrading from a given plan.
- */
-export function getUpgradeCtaLabel(currentPlan: PlanTier): string {
-  const upgradePlan = getUpgradePlan(currentPlan);
-
-  if (!upgradePlan) {
-    return "You're on the highest plan";
-  }
-
-  return planMeta[upgradePlan].ctaLabel;
-}
