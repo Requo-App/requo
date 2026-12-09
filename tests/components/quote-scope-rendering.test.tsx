@@ -1,5 +1,5 @@
 import { cleanup, render, screen, within } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vite-plus/test";
 
 import { PublicQuotePageRenderer } from "@/features/quotes/components/public-quote-page-renderer";
 import { QuotePreview } from "@/features/quotes/components/quote-preview";
@@ -205,11 +205,13 @@ function printQuote(): DashboardQuoteDetail {
  * page chrome. Each `QuoteScopeList` block is a `<section>` with an h3.
  */
 function scopeSectionTexts(container: HTMLElement) {
-  return Array.from(container.querySelectorAll("section"))
-    // Only the block sections themselves; outer quote/surface wrappers also
-    // contain a descendant h3.
-    .filter((section) => section.querySelector(":scope > h3"))
-    .map((section) => section.textContent?.replace(/\s+/g, " ").trim());
+  return (
+    Array.from(container.querySelectorAll("section"))
+      // Only the block sections themselves; outer quote/surface wrappers also
+      // contain a descendant h3.
+      .filter((section) => section.querySelector(":scope > h3"))
+      .map((section) => section.textContent?.replace(/\s+/g, " ").trim())
+  );
 }
 
 afterEach(() => {
@@ -219,11 +221,7 @@ afterEach(() => {
 describe("customer-visible scope rendering", () => {
   it("renders every scope kind with its customer-facing detail", () => {
     render(
-      <QuoteScopeList
-        blocks={scopeBlocks}
-        currency="USD"
-        paymentSchedule={paymentSchedule}
-      />,
+      <QuoteScopeList blocks={scopeBlocks} currency="USD" paymentSchedule={paymentSchedule} />,
     );
 
     expect(screen.getByRole("heading", { name: "Included work" })).toBeInTheDocument();

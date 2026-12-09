@@ -4,7 +4,6 @@ import {
   createEmailBlockId,
   defaultEmailBlocks,
   defaultQuoteEmailTemplate,
-  getDefaultContentForBlockType,
   type EmailTemplateBlock,
 } from "@/features/settings/email-templates";
 
@@ -37,7 +36,3 @@ export function createSpacerBlock(): EmailTemplateBlock {
   };
 }
 
-export function getPlaceholderForBlockType(type: EmailTemplateBlock["type"]): string {
-  const fallback = getDefaultContentForBlockType(type);
-  return fallback || "Write something customers will appreciate…";
-}

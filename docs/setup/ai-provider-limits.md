@@ -2,12 +2,16 @@
 
 Requo routes **free-tier-first**. A provider normally belongs in the catalog
 only when it offers an ongoing no-card free tier with no expiring trial
-credits and no paid-plan requirement. `lib/ai/catalog.ts` is the single
-source of truth for built-in model IDs, capabilities, allowances, reset
-boundaries, and list prices. Every built-in identifier named by a routing
-profile must exist there. Self-hosted operators can add one custom
-OpenAI-compatible entry through configuration (see
-[Self-hosted custom provider](#self-hosted-custom-provider)).
+credits and no paid-plan requirement. The checked-in Cloud data lives in
+[`config/ai.catalog.json`](../../config/ai.catalog.json); `lib/ai/catalog.ts`
+loads and validates it and remains the compatibility surface for model IDs,
+capabilities, allowances, reset boundaries, and list prices. Every built-in
+identifier named by a routing profile must exist there. Operators can replace
+the catalog, routing, providers, embeddings, and extraction models through
+`REQUO_AI_CONFIG_FILE` or inline `AI_MODEL_CATALOG` / `AI_ROUTING_PROFILES` /
+`AI_PROVIDERS` JSON; Cloud rejects arbitrary OpenAI-compatible endpoints.
+See the [self-hosted AI configuration guide](../self-hosting/ai.md) and the
+[Self-hosted custom provider](#self-hosted-custom-provider) section below.
 
 **NVIDIA NIM is a deliberate production exception.** NVIDIA documents the
 hosted `build.nvidia.com` endpoints for prototyping and development, and

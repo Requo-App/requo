@@ -438,30 +438,7 @@ export const quoteEditorSchema = z
     };
   });
 
-export const quoteCancellationReasons = [
-  "customer_changed_mind",
-  "price_too_high",
-  "schedule_conflict",
-  "scope_changed",
-  "no_deposit_payment",
-  "duplicate_mistake",
-  "business_unavailable",
-  "other",
-] as const;
 
-export const quoteCancellationSchema = z.object({
-  cancellationReason: z.enum(quoteCancellationReasons, {
-    error: () => "Choose a cancellation reason.",
-  }),
-  cancellationNote: z.preprocess(
-    emptyToUndefined,
-    z
-      .string()
-      .trim()
-      .max(1200, "Cancellation notes must be 1,200 characters or fewer.")
-      .optional(),
-  ),
-});
 
 export const quoteAcceptanceValidationMessages = {
   signerName: "Enter your name to accept this quote.",
@@ -520,7 +497,6 @@ export const publicQuoteResponseSchema = z
   });
 
 export type QuoteEditorInput = z.infer<typeof quoteEditorSchema>;
-export type PublicQuoteResponseInput = z.infer<typeof publicQuoteResponseSchema>;
 
 const revisionItemCommentSchema = z.object({
   itemId: z.string().trim().min(1).max(128),
@@ -554,4 +530,3 @@ export const publicQuoteRevisionRequestSchema = z.object({
   }, z.array(revisionItemCommentSchema).max(50).default([])),
 });
 
-export type PublicQuoteRevisionRequestInput = z.infer<typeof publicQuoteRevisionRequestSchema>;

@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 
 import { AuthShell } from "@/components/shell/auth-shell";
+import { getProductName } from "@/lib/config/identity";
+import { getEnabledSocialProviders } from "@/lib/auth/social-providers";
 import { SignupForm } from "@/features/auth/components/signup-form";
 import type { SocialAuthProvider } from "@/features/auth/components/social-auth-buttons";
 import { AuthenticatedRedirectGuard } from "@/features/auth/components/auth-redirect-guard";
@@ -13,7 +15,7 @@ import { AuthFormSkeleton } from "@/features/auth/components/auth-form-skeleton"
 
 export const metadata: Metadata = createNoIndexMetadata({
   description:
-    "Create a Requo account to manage inquiries, send quotes, and follow up in one place.",
+    `Create a ${getProductName()} account to manage inquiries, send quotes, and follow up in one place.`,
   title: "Create account",
 });
 
@@ -52,7 +54,7 @@ async function SignupContent({
   // (dashboard by default); everyone else goes to onboarding via the guard.
   const nextPath = getSafeAuthRedirectPath(rawNext, homePath);
 
-  const socialProviders: SocialAuthProvider[] = ["google"];
+  const socialProviders: SocialAuthProvider[] = getEnabledSocialProviders();
 
   return (
     <>

@@ -57,24 +57,7 @@ export function isCustomAiConfigured(): boolean {
   return Boolean(readString("AI_CUSTOM_BASE_URL") && readString("AI_CUSTOM_MODEL"));
 }
 
-export type CustomProviderConfig = {
-  baseURL: string;
-  apiKey?: string;
-};
-
 /** Registry connection details for the custom provider. */
-export function getCustomProviderConfig(): CustomProviderConfig | null {
-  if (!isCustomAiConfigured()) return null;
-
-  const baseURL = readString("AI_CUSTOM_BASE_URL");
-  const apiKey = readString("AI_CUSTOM_API_KEY");
-  if (!baseURL) return null;
-
-  return {
-    baseURL,
-    ...(apiKey ? { apiKey } : {}),
-  };
-}
 
 /** Catalog/registry identifier for the configured custom model. */
 export function getCustomModelId(): `${string}:${string}` | null {

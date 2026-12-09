@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import {
   formatDays,
@@ -74,19 +74,13 @@ describe("features/analytics/format", () => {
   describe("range labels", () => {
     it("collapses same-year ranges", () => {
       expect(
-        formatRangeLabel(
-          new Date("2026-05-01T00:00:00Z"),
-          new Date("2026-06-01T00:00:00Z"),
-        ),
+        formatRangeLabel(new Date("2026-05-01T00:00:00Z"), new Date("2026-06-01T00:00:00Z")),
       ).toBe("May 1 – May 31, 2026");
     });
 
     it("keeps both years when the range crosses one", () => {
       expect(
-        formatRangeLabel(
-          new Date("2025-12-20T00:00:00Z"),
-          new Date("2026-01-05T00:00:00Z"),
-        ),
+        formatRangeLabel(new Date("2025-12-20T00:00:00Z"), new Date("2026-01-05T00:00:00Z")),
       ).toBe("Dec 20, 2025 – Jan 4, 2026");
     });
   });

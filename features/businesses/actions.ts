@@ -29,10 +29,8 @@ import {
   createBusinessForUser,
   deleteBusinessPermanently,
   restoreBusiness,
-  trashBusiness,
   unarchiveBusiness,
 } from "@/features/businesses/mutations";
-import { unlockBusinessIfAllowed } from "@/features/businesses/plan-enforcement";
 import {
   getBusinessQuotaExceededMessage,
   getBusinessQuotaForUser,
@@ -398,93 +396,6 @@ export async function unarchiveBusinessAction(
   }
 }
 
-export async function trashBusinessAction(
-  businessId: string,
-  businessSlug: string,
-  _prevState: BusinessRecordActionState = initialBusinessRecordState,
-  formData: FormData,
-): Promise<BusinessRecordActionState> {
-  void _prevState;
-
-  const ownerAccess = await getBusinessActionContext({
-    businessSlug,
-    minimumRole: "owner",
-    unauthorizedMessage: "Only the business owner can do that.",
-  });
-
-  if (!ownerAccess.ok) {
-    return {
-      error: ownerAccess.error,
-    };
-  }
-
-  if (
-    isMismatchedLifecycleTarget(
-      businessId,
-      ownerAccess.businessContext.business.id,
-    )
-  ) {
-    return mismatchedLifecycleResponse();
-  }
-
-  const confirmationValue = formData.get("confirmation");
-  const confirmation =
-    typeof confirmationValue === "string" && confirmationValue.trim().length > 0
-      ? confirmationValue
-      : null;
-
-  try {
-    const result = await trashBusiness({
-      businessId: ownerAccess.businessContext.business.id,
-      actorUserId: ownerAccess.user.id,
-      confirmation,
-    });
-
-    if (!result.ok) {
-      if (result.reason === "confirmation-mismatch") {
-        return {
-          error: "Type the exact business name to move it to trash.",
-          fieldErrors: {
-            confirmation: ["This does not match the business name."],
-          },
-        };
-      }
-
-      if (result.reason === "already-trash") {
-        return {
-          success: "Business moved to trash.",
-        };
-      }
-
-      if (result.reason === "last-active") {
-        return {
-          error: "Keep at least one active business.",
-        };
-      }
-
-      return {
-        error: "That business could not be found.",
-      };
-    }
-
-    await clearActiveBusinessCookieIfNeeded(businessSlug);
-    updateBusinessCacheTags(ownerAccess.businessContext.business.id);
-    updatePublicBusinessProfileCacheTags(result.businessSlug);
-    revalidateBusinessLifecyclePaths({
-      businessSlug: result.businessSlug,
-    });
-
-    return {
-      success: "Business moved to trash.",
-    };
-  } catch (error) {
-    console.error("Failed to move business to trash.", error);
-
-    return {
-      error: "We couldn't move the business to trash right now.",
-    };
-  }
-}
 
 export async function restoreBusinessAction(
   businessId: string,
@@ -624,76 +535,4 @@ export async function deleteBusinessPermanentlyAction(
   }
 }
 
-export async function unlockBusinessAction(
-  businessId: string,
-  businessSlug: string,
-  _formData: FormData,
-): Promise<BusinessRecordActionState> {
-  void _formData;
 
-  const ownerAccess = await getBusinessActionContext({
-    businessSlug,
-    minimumRole: "owner",
-    requireActiveBusiness: false,
-    unauthorizedMessage: "Only the business owner can do that.",
-  });
-
-  if (!ownerAccess.ok) {
-    return {
-      error: ownerAccess.error,
-    };
-  }
-
-  if (
-    isMismatchedLifecycleTarget(
-      businessId,
-      ownerAccess.businessContext.business.id,
-    )
-  ) {
-    return mismatchedLifecycleResponse();
-  }
-
-  try {
-    const result = await unlockBusinessIfAllowed({
-      businessId: ownerAccess.businessContext.business.id,
-      ownerUserId: ownerAccess.user.id,
-      actorUserId: ownerAccess.user.id,
-    });
-
-    if (!result.ok) {
-      if (result.reason === "active_business_limit_reached") {
-        return {
-          error: "You already have an active Free business. Unlock a paid business instead, or archive a Free business first.",
-        };
-      }
-
-      return {
-        error: "That business could not be unlocked.",
-      };
-    }
-
-    updateBusinessCacheTags(ownerAccess.businessContext.business.id);
-    updatePublicBusinessProfileCacheTags(businessSlug);
-    revalidateBusinessLifecyclePaths({
-      businessSlug,
-    });
-
-    return {
-      success: "Business unlocked.",
-    };
-  } catch (error) {
-    console.error("Failed to unlock business.", error);
-
-    return {
-      error: "We couldn't unlock this business right now.",
-    };
-  }
-}
-
-export async function unlockBusinessFromHubAction(
-  businessId: string,
-  businessSlug: string,
-  formData: FormData,
-): Promise<void> {
-  await unlockBusinessAction(businessId, businessSlug, formData);
-}

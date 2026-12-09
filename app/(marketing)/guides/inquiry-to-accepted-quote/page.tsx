@@ -10,6 +10,7 @@ import {
   getFaqPageStructuredData,
   getHowToStructuredData,
 } from "@/lib/seo/structured-data";
+import { requireMarketingEnabled } from "@/lib/config/gating";
 
 export const metadata: Metadata = createPageMetadata({
   description:
@@ -64,7 +65,12 @@ const guideFaqs = [
   },
 ] as const;
 
-export default async function InquiryToAcceptedQuoteGuide() {
+export default function InquiryToAcceptedQuoteGuide() {
+  requireMarketingEnabled();
+  return <CachedInquiryToAcceptedQuoteGuide  />;
+}
+
+async function CachedInquiryToAcceptedQuoteGuide() {
   "use cache";
   cacheLife("hours");
 

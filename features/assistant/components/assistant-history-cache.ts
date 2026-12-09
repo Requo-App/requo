@@ -103,17 +103,6 @@ export function removeCachedAssistantHistory(
   });
 }
 
-export function clearAssistantHistoryCache(
-  userId?: string,
-  businessSlug?: string,
-): void {
-  if (userId && businessSlug) {
-    cache.delete(keyOf(userId, businessSlug));
-    return;
-  }
-  cache.clear();
-}
-
 /** Shallow compare so a background revalidate that changed nothing skips a render. */
 export function assistantHistoriesEqual(
   a: AssistantHistoryCachedItem[],

@@ -131,46 +131,6 @@ export async function loadOrCreateSession({
  * Optionally persists the opening user message and derives the title from it,
  * so a session exists only once a real conversation starts.
  */
-export async function createAssistantSession({
-  businessId,
-  userId,
-  initialMessage,
-}: {
-  businessId: string;
-  userId: string;
-  initialMessage?: string;
-}): Promise<{ sessionId: string; title: string | null }> {
-  const sessionId = `oas_${nanoid(24)}`;
-  const now = new Date();
-  const title = initialMessage?.trim()
-    ? generateAssistantTitle(initialMessage)
-    : null;
-
-  await db.insert(assistantSessions).values({
-    id: sessionId,
-    businessId,
-    userId,
-    title,
-    state: { lastMentioned: {} },
-    metadata: {},
-    createdAt: now,
-    updatedAt: now,
-    lastMessageAt: now,
-  });
-
-  if (initialMessage?.trim()) {
-    await db.insert(assistantMessages).values({
-      id: `oam_${nanoid(24)}`,
-      sessionId,
-      role: "user",
-      content: initialMessage.trim(),
-      metadata: {},
-      createdAt: now,
-    });
-  }
-
-  return { sessionId, title };
-}
 
 /**
  * Read-only session load. Returns null when the session does not belong to
@@ -511,24 +471,6 @@ export async function updateSessionState({
 /**
  * List recent sessions for a user in a business.
  */
-export async function listRecentSessions({
-  businessId,
-  userId,
-  limit = 10,
-}: {
-  businessId: string;
-  userId: string;
-  limit?: number;
-}) {
-  return await db.query.assistantSessions.findMany({
-    where: and(
-      eq(assistantSessions.businessId, businessId),
-      eq(assistantSessions.userId, userId),
-    ),
-    orderBy: [desc(assistantSessions.lastMessageAt)],
-    limit,
-  });
-}
 
 export type PendingToolConfirmation = {
   confirmationId: string;

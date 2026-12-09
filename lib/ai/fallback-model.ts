@@ -1,34 +1,21 @@
 import "server-only";
 
-import { wrapLanguageModel } from "ai";
 import type {
   LanguageModelV3,
   LanguageModelV3CallOptions,
   LanguageModelV3GenerateResult,
   LanguageModelV3StreamPart,
   LanguageModelV3StreamResult,
-  LanguageModelV3Usage,
 } from "@ai-sdk/provider";
 import { after } from "next/server";
 
-import { registry } from "@/lib/ai/registry";
-import { stripReasoningMiddleware } from "@/lib/ai/strip-reasoning-middleware";
 import { logAiRoutingEvent } from "@/lib/ai/routing-events";
-import type { AiRoutingTelemetry } from "@/lib/ai/types";
 import {
   isModelDead,
-  markModelDead,
-  markModelExhausted,
-  recordModelFailure,
   recordModelSuccess,
   reserveModelCapacity,
   type ModelCapacityReservation,
 } from "@/lib/ai/capacity-selector";
-import { getCatalogEntry } from "@/lib/ai/catalog";
-import {
-  classifyProviderFailure,
-  getSanitizedErrorInfo,
-} from "@/lib/ai/errors";
 import { getCorrelationId, newCorrelationId } from "@/lib/observability/correlation";
 
 // ---------------------------------------------------------------------------
@@ -70,406 +57,25 @@ import { getCorrelationId, newCorrelationId } from "@/lib/observability/correlat
 //   `onModelSelected` so the orchestrator can persist and log it.
 // ---------------------------------------------------------------------------
 
-export type FallbackAttemptTrailEntry = {
-  modelId: string;
-  reason: string;
-};
-
-export type FallbackModelSelected = {
-  modelId: `${string}:${string}`;
-  provider: string;
-  model: string;
-};
-
-export type FallbackModelOptions = {
-  modelIds: `${string}:${string}`[];
-  /**
-   * Explicit attempt budget, passed from each orchestrator so how many
-   * providers a turn will try is visible rather than inherited from a
-   * default. Defaults to 5 for chat-shaped work.
-   */
-  maxAttempts?: number;
-  /** Preflight token estimate, reserved before each dispatch. */
-  estimatedTokens?: number;
-  /** Per-candidate timeout through generation or the first stream head. */
-  getTimeoutMs?: (selected: FallbackModelSelected) => number;
-  /**
-   * End-to-end budget for one model step, including stream consumption.
-   * The router supplies its own turn signal for its streaming path; the chat
-   * wrapper uses this to bound each tool step.
-   */
-  deadlineMs?: number;
-  onModelSelected?: (selected: FallbackModelSelected) => void;
-  onAttemptFailed?: (selected: FallbackModelSelected, error: unknown) => void;
-  /**
-   * Enables persisted routing diagnostics. When present, every failed
-   * candidate and every post-failure serving model is written to
-   * `ai_routing_events` with this correlation ID and no prompt/response text.
-   */
-  telemetry?: AiRoutingTelemetry;
-};
-
-function parseModelId(modelId: `${string}:${string}` | string): FallbackModelSelected {
-  const colonIndex = modelId.indexOf(":");
-  if (colonIndex < 0) {
-    return {
-      modelId: modelId as `${string}:${string}`,
-      provider: modelId,
-      model: modelId,
-    };
-  }
-  return {
-    modelId: modelId as `${string}:${string}`,
-    provider: modelId.slice(0, colonIndex),
-    model: modelId.slice(colonIndex + 1),
-  };
-}
-
-function candidatesFor(
-  modelIds: `${string}:${string}`[],
-  maxAttempts: number,
-  preferredModelId?: `${string}:${string}`,
-): `${string}:${string}`[] {
-  // maxAttempts bounds non-dead attempts; dead identifiers are filtered at
-  // request time (they cost nothing) so the slice is only a soft cap. Return
-  // a fresh list every call: the loop drains it with `shift()`, and the same
-  // wrapper serves every step of a turn — returning the live `modelIds`
-  // reference would leave later steps with an empty candidate list and fail
-  // the turn with "All fallback models failed."
-  if (maxAttempts <= 0) return [];
-  if (!preferredModelId || !modelIds.includes(preferredModelId)) {
-    return [...modelIds];
-  }
-  return [
-    preferredModelId,
-    ...modelIds.filter((modelId) => modelId !== preferredModelId),
-  ];
-}
-
-function contextWindowOf(modelId: string): number {
-  try {
-    return getCatalogEntry(modelId)?.contextWindow ?? 0;
-  } catch {
-    return 0;
-  }
-}
-
-/**
- * Resolve a candidate into a call-ready model.
- *
- * The reasoning strip is applied here rather than in the registry so it
- * covers every candidate a turn may reach: a step that a reasoning-capable
- * provider served can be followed by a step served by one that rejects
- * `reasoning_content`, and the replayed prompt has to satisfy both.
- */
-function candidateModel(candidate: `${string}:${string}`): LanguageModelV3 {
-  return wrapLanguageModel({
-    model: registry.languageModel(candidate),
-    middleware: stripReasoningMiddleware,
-  });
-}
-
-/** Prefer larger-context candidates after an oversized failure. */
-function reorderForOversized(
-  remaining: Array<`${string}:${string}`>,
-  failedContext: number,
-): Array<`${string}:${string}`> {
-  return [...remaining].sort((a, b) => {
-    const aLarger = contextWindowOf(a) > failedContext ? 0 : 1;
-    const bLarger = contextWindowOf(b) > failedContext ? 0 : 1;
-    if (aLarger !== bLarger) return aLarger - bLarger;
-    return contextWindowOf(b) - contextWindowOf(a);
-  });
-}
-
-type AttemptOutcome = {
-  advance: boolean;
-  countsAttempt: boolean;
-  oversized: boolean;
-  dead: boolean;
-  /**
-   * The failure was an account-wide auth rejection. Every model behind that
-   * credential will fail the same way, so the chain skips the rest of them.
-   */
-  providerCooled: boolean;
-};
-
-type RoutingFailureRecord = {
-  reason: string;
-  statusCode: number | null;
-  latencyMs: number;
-  attempt: number;
-};
-
-type ReportRoutingFailure = (failure: RoutingFailureRecord) => void;
-
-async function safeBookkeeping(value: Promise<unknown>): Promise<void> {
-  try {
-    await value;
-  } catch (error) {
-    console.warn("[ai-fallback] Capacity bookkeeping failed:", error);
-  }
-}
-
-function usageFromProvider(
-  usage: LanguageModelV3Usage | undefined,
-): { inputTokens: number; outputTokens: number } | undefined {
-  if (!usage) return undefined;
-  const input = usage.inputTokens?.total;
-  const output = usage.outputTokens?.total;
-  if (typeof input !== "number" && typeof output !== "number") {
-    return undefined;
-  }
-  return {
-    inputTokens: typeof input === "number" ? Math.max(0, input) : 0,
-    outputTokens: typeof output === "number" ? Math.max(0, output) : 0,
-  };
-}
-
-async function noteAttemptFailed(
-  modelId: `${string}:${string}`,
-  selected: FallbackModelSelected,
-  error: unknown,
-  reservation: ModelCapacityReservation,
-  onAttemptFailed: FallbackModelOptions["onAttemptFailed"],
-  turnAborted: boolean,
-  latencyMs: number,
-  attempt: number,
-  onRoutingFailure?: ReportRoutingFailure,
-): Promise<AttemptOutcome> {
-  const info = getSanitizedErrorInfo(error);
-  const classification = classifyProviderFailure(error, { turnAborted });
-  console.warn(
-    `[ai-fallback] Attempt failed: model="${modelId}" kind=${classification.kind} status=${info.statusCode ?? "N/A"} retryable=${info.retryable} message="${info.message}"`,
-  );
-  onAttemptFailed?.(selected, error);
-  onRoutingFailure?.({
-    reason: classification.kind,
-    statusCode: info.statusCode,
-    latencyMs,
-    attempt,
-  });
-
-  if (classification.kind !== "cancelled") {
-    void recordModelFailure(modelId, classification.kind).catch(() => {});
-  }
-
-  try {
-    if (classification.markModelDead) {
-      await markModelDead(modelId);
-      await reservation.rollback();
-    } else if (classification.keepTokenEstimate) {
-      // The provider may already have processed the request (timeout, 5xx,
-      // network loss): keep the conservative token hold.
-      await reservation.settle();
-    } else {
-      // Explicit refusal before generation: the request still counts, but the
-      // token hold is released for another attempt.
-      await reservation.releaseTokens();
-    }
-  } catch (markError) {
-    console.warn("[ai-fallback] Failed to settle reservation:", markError);
-  }
-
-  if (classification.cooldown !== "none") {
-    try {
-      await markModelExhausted(modelId, error, { turnAborted });
-    } catch (markError) {
-      console.warn("[ai-fallback] Failed to mark model exhausted:", markError);
-    }
-  }
-
-  return {
-    advance: classification.advance,
-    countsAttempt: classification.countsAttempt,
-    oversized: classification.kind === "oversized",
-    dead: classification.markModelDead,
-    providerCooled: classification.cooldown === "provider",
-  };
-}
-
-/**
- * Observe the provider stream so the reservation settles against real usage,
- * not the estimate. The stream itself is passed through unchanged: tool-call,
- * text, reasoning, and error parts keep their order.
- */
-function observeReservationStream(
-  stream: ReadableStream<LanguageModelV3StreamPart>,
-  modelId: `${string}:${string}`,
-  reservation: ModelCapacityReservation,
-  startedAt: number,
-  onStreamFailure: (() => void) | undefined,
-  isTurnAborted: () => boolean,
-): ReadableStream<LanguageModelV3StreamPart> {
-  const reader = stream.getReader();
-  let finished = false;
-  let settled = false;
-  let failureNoted = false;
-
-  const settleOnce = async (
-    usage?: { inputTokens: number; outputTokens: number },
-  ) => {
-    if (settled) return;
-    settled = true;
-    await safeBookkeeping(
-      usage ? reservation.settle(usage) : reservation.settle(),
-    );
-  };
-
-  const noteFailure = (error: unknown, turnAborted: boolean) => {
-    if (failureNoted) return;
-    failureNoted = true;
-    // A mid-stream timeout is a provider failure; the turn's own abort is not.
-    const kind = classifyProviderFailure(error, { turnAborted }).kind;
-    if (kind === "cancelled") return;
-    onStreamFailure?.();
-    void recordModelFailure(modelId, kind).catch(() => {});
-  };
-
-  const releaseReader = () => {
-    try {
-      reader.releaseLock();
-    } catch {
-      // Ignore — the reader may already be released on error paths.
-    }
-  };
-
-  // Pull-based passthrough: the observer only reads when the consumer asks for
-  // the next part, so a slow consumer applies backpressure to the provider
-  // stream instead of the observer draining it eagerly.
-  return new ReadableStream<LanguageModelV3StreamPart>({
-    async pull(controller) {
-      if (finished) return;
-
-      try {
-        const { done, value } = await reader.read();
-        if (done) {
-          finished = true;
-          // A stream that closes without a finish part has unknown usage.
-          // Keeping the estimate is the conservative choice.
-          await settleOnce();
-          releaseReader();
-          controller.close();
-          return;
-        }
-
-        if (value.type === "finish") {
-          await settleOnce(usageFromProvider(value.usage));
-          if (!failureNoted) {
-            void recordModelSuccess(modelId, Date.now() - startedAt).catch(
-              () => {},
-            );
-          }
-        } else if (value.type === "error") {
-          await settleOnce();
-          noteFailure(value.error, isTurnAborted());
-        }
-
-        controller.enqueue(value);
-      } catch (error) {
-        // A consumer cancel closes this stream first; the failing enqueue is
-        // not a provider failure and must not be recorded as one.
-        const wasCancelled = finished;
-        finished = true;
-        await settleOnce();
-        if (!wasCancelled) noteFailure(error, isTurnAborted());
-        try {
-          controller.error(error);
-        } catch {
-          // Ignore — the consumer may already have cancelled the stream.
-        }
-        releaseReader();
-      }
-    },
-    async cancel(reason) {
-      finished = true;
-      // Caller walked away mid-stream: the request still counts, and the
-      // provider may already have spent the token hold. Keep the estimate.
-      await settleOnce();
-      try {
-        await reader.cancel(reason);
-      } catch {
-        // Ignore — cancelling an already-closed reader is a no-op.
-      }
-      releaseReader();
-    },
-  });
-}
-
-/**
- * Peek the head of a model stream. Buffers through the first non-`stream-start`
- * part (one part of buffering, streaming is otherwise preserved). When that
- * head is `{type: "error"}` nothing reached the client yet, so the caller
- * should treat it as an immediate failure and fall back.
- */
-async function peekHead(
-  result: LanguageModelV3StreamResult,
-): Promise<{
-  buffered: LanguageModelV3StreamPart[];
-  head: LanguageModelV3StreamPart | undefined;
-  reader: ReadableStreamDefaultReader<LanguageModelV3StreamPart>;
-  doneEarly: boolean;
-}> {
-  const reader = result.stream.getReader();
-  const buffered: LanguageModelV3StreamPart[] = [];
-  try {
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) {
-        return { buffered, head: undefined, reader, doneEarly: true };
-      }
-      buffered.push(value);
-      if (value.type !== "stream-start") {
-        return { buffered, head: value, reader, doneEarly: false };
-      }
-    }
-  } catch (error) {
-    // A read throw before any content is an immediate failure. Release the
-    // lock before propagating so the next candidate starts clean.
-    try {
-      reader.releaseLock();
-    } catch {
-      // Ignore — the stream is already errored.
-    }
-    throw error;
-  }
-}
-
-function reemitWithHead(
-  buffered: LanguageModelV3StreamPart[],
-  reader: ReadableStreamDefaultReader<LanguageModelV3StreamPart>,
-): ReadableStream<LanguageModelV3StreamPart> {
-  return new ReadableStream<LanguageModelV3StreamPart>({
-    async start(controller) {
-      try {
-        for (const part of buffered) {
-          controller.enqueue(part);
-        }
-        for (;;) {
-          const { done, value } = await reader.read();
-          if (done) break;
-          controller.enqueue(value);
-        }
-        controller.close();
-      } catch (error) {
-        controller.error(error);
-      } finally {
-        try {
-          reader.releaseLock();
-        } catch {
-          // Ignore — the reader may already be released on error paths.
-        }
-      }
-    },
-    async cancel(reason) {
-      try {
-        await reader.cancel(reason);
-      } catch {
-        // Ignore — cancelling an already-closed reader is a no-op.
-      }
-    },
-  });
-}
+import {
+  candidateModel,
+  candidatesFor,
+  contextWindowOf,
+  parseModelId,
+  reorderForOversized,
+  type FallbackModelOptions,
+  type FallbackModelSelected,
+} from "./fallback-model-candidates";
+import {
+  noteAttemptFailed,
+  safeBookkeeping,
+  usageFromProvider,
+} from "./fallback-model-bookkeeping";
+import {
+  observeReservationStream,
+  peekHead,
+  reemitWithHead,
+} from "./fallback-model-stream";
 
 export function createFallbackLanguageModel(
   opts: FallbackModelOptions,
@@ -909,3 +515,9 @@ export function createFallbackLanguageModel(
     },
   };
 }
+
+export type {
+  FallbackAttemptTrailEntry,
+  FallbackModelOptions,
+  FallbackModelSelected,
+} from "./fallback-model-candidates";

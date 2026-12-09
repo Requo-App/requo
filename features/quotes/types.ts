@@ -24,13 +24,6 @@ export const quoteSendChannels = [
   "other",
 ] as const;
 export type QuoteSendChannel = (typeof quoteSendChannels)[number];
-export const quoteSendEventTypes = [
-  "copied_link",
-  "copied_message",
-  "opened_email_app",
-  "copied_followup",
-] as const;
-export type QuoteSendEventType = (typeof quoteSendEventTypes)[number];
 export type QuoteDeliveryMethod = (typeof quoteDeliveryMethods)[number];
 export const quoteReminderKinds = ["follow_up_due", "expiring_soon"] as const;
 export type QuoteReminderKind = (typeof quoteReminderKinds)[number];
@@ -451,13 +444,6 @@ export type QuoteRecordActionState = {
   success?: string;
 };
 
-export type QuoteCancellationActionState = {
-  error?: string;
-  success?: string;
-  fieldErrors?: Partial<
-    Record<"cancellationReason" | "cancellationNote", string[] | undefined>
-  >;
-};
 
 export type QuoteCompletionActionState = {
   error?: string;
@@ -519,31 +505,6 @@ export type QuoteRevisionRequest = {
   resolvedAt: Date | null;
 };
 
-export type QuoteVersionSnapshot = {
-  id: string;
-  version: number;
-  title: string;
-  customerName: string;
-  currency: string;
-  notes: string | null;
-  terms: string | null;
-  subtotalInCents: number;
-  discountInCents: number;
-  taxInCents: number;
-  taxLabel: string | null;
-  totalInCents: number;
-  validUntil: string;
-  items: {
-    id: string;
-    description: string;
-    quantity: number;
-    unitPriceInCents: number;
-    lineTotalInCents: number;
-    position: number;
-  }[];
-  createdAt: Date;
-  archivedAt: Date;
-};
 
 export type PublicQuoteRevisionRequestActionState = {
   error?: string;

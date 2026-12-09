@@ -70,11 +70,6 @@ export const getConversionAnalyticsSchema = z.object({
   includeCharts: z.boolean().default(true),
 });
 
-export const getWorkflowAnalyticsSchema = z.object({
-  dateRange: dateRangeSchema.optional(),
-  includeCharts: z.boolean().default(true),
-});
-
 export const searchCustomersSchema = z.object({
   email: z.string().email().optional(),
   name: z.string().optional(),
@@ -167,15 +162,6 @@ export const sendQuoteSchema = z.object({
   expectedTotalInCents: z.number().int().optional(),
 });
 
-export const scheduleFollowUpSchema = z.object({
-  resourceType: z.enum(["inquiry", "quote"]),
-  resourceId: z.string().min(1),
-  scheduledFor: z.string().datetime(),
-  message: z.string().optional(),
-  autoSend: z.boolean().default(false),
-  reminderDays: z.number().min(1).max(30).optional(),
-});
-
 /**
  * Type inference helpers
  */
@@ -186,9 +172,6 @@ export type GetQuoteStatsInput = z.infer<typeof getQuoteStatsSchema>;
 export type GetConversionAnalyticsInput = z.infer<
   typeof getConversionAnalyticsSchema
 >;
-export type GetWorkflowAnalyticsInput = z.infer<
-  typeof getWorkflowAnalyticsSchema
->;
 export type SearchCustomersInput = z.infer<typeof searchCustomersSchema>;
 export type SearchKnowledgeInput = z.infer<typeof searchKnowledgeSchema>;
 export type GetFollowUpStatsInput = z.infer<typeof getFollowUpStatsSchema>;
@@ -196,4 +179,3 @@ export type CreateInquiryInput = z.infer<typeof createInquirySchema>;
 export type CreateQuoteInput = z.infer<typeof createQuoteSchema>;
 export type UpdateInquiryStatusInput = z.infer<typeof updateInquiryStatusSchema>;
 export type SendQuoteInput = z.infer<typeof sendQuoteSchema>;
-export type ScheduleFollowUpInput = z.infer<typeof scheduleFollowUpSchema>;

@@ -40,15 +40,15 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { ConfirmPasswordDialog } from "@/features/admin/components/confirm-password-dialog";
+import { forceVerifyEmailAction } from "@/features/admin/mutations-emails";
 import {
   deleteUserAction,
   demoteFromAdminAction,
-  forceVerifyEmailAction,
   promoteToAdminAction,
   revokeAllSessionsAction,
   suspendUserAction,
   unsuspendUserAction,
-} from "@/features/admin/mutations";
+} from "@/features/admin/mutations-users";
 import {
   ADMIN_USERS_PATH,
   getAdminStartImpersonationPath,

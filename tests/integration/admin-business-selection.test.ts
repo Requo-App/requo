@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vite-plus/test";
 import { eq, like } from "drizzle-orm";
 
 vi.mock("react", () => ({
@@ -38,11 +38,8 @@ vi.mock("@/features/admin/confirm", () => ({
   consumePasswordConfirmToken: async () => ({ ok: true }),
 }));
 
-import { manualPlanOverrideAction } from "@/features/admin/mutations";
-import {
-  getAdminUserBillingActivity,
-  getAdminUserDetailCore,
-} from "@/features/admin/queries";
+import { manualPlanOverrideAction } from "@/features/admin/mutations-billing";
+import { getAdminUserBillingActivity, getAdminUserDetailCore } from "@/features/admin/queries";
 import { adminAuditLogs, businesses, businessSubscriptions, user } from "@/lib/db/schema";
 import { closeTestDb, testDb } from "@/tests/support/db";
 import { derivePerFilePrefix } from "@/tests/support/prefix";
@@ -145,7 +142,9 @@ describe("admin user billing business selection", () => {
       expect(await readPlan(businessId)).toBe("pro");
     }
     expect(await readPlan(unsubscribed)).toBe("free");
-    const [subscription] = await testDb.select().from(businessSubscriptions)
+    const [subscription] = await testDb
+      .select()
+      .from(businessSubscriptions)
       .where(eq(businessSubscriptions.businessId, target));
     expect(subscription.billingCurrency).toBe("PHP");
   });

@@ -12,7 +12,7 @@ import {
   unarchiveBusinessAction,
 } from "@/features/businesses/actions";
 import { BusinessSettingsForm } from "@/features/settings/components/business-settings-form";
-import { updateBusinessSettingsAction } from "@/features/settings/actions";
+import { updateBusinessSettingsAction } from "@/features/settings/actions-business";
 import { getBusinessSettingsForBusiness } from "@/features/settings/queries";
 import { createNoIndexMetadata } from "@/lib/seo/site";
 import { getBusinessOwnerPageContext } from "../_lib/page-context";

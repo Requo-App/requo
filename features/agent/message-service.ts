@@ -6,7 +6,7 @@
 
 import "server-only";
 
-import { and, asc, desc, eq, sql } from "drizzle-orm";
+import { and, desc, eq, sql } from "drizzle-orm";
 import { db } from "@/lib/db/client";
 import { agentMessages } from "@/lib/db/schema";
 import type { AgentMessage, MessageRole, MessageMetadata } from "@/features/agent/types";
@@ -109,30 +109,6 @@ export async function addAgentMessage({
  * Load conversation history for a session.
  * Returns messages in chronological order (oldest first).
  */
-export async function loadConversationHistory(
-  sessionId: string,
-  options?: {
-    limit?: number;
-    offset?: number;
-  },
-): Promise<AgentMessage[]> {
-  const query = db
-    .select()
-    .from(agentMessages)
-    .where(eq(agentMessages.sessionId, sessionId))
-    // (createdAt, id) keeps same-millisecond rows in a stable order.
-    .orderBy(asc(agentMessages.createdAt), asc(agentMessages.id));
-
-  if (options?.limit) {
-    query.limit(options.limit);
-  }
-
-  if (options?.offset) {
-    query.offset(options.offset);
-  }
-
-  return await query;
-}
 
 /**
  * Load most recent messages for a session.
@@ -169,17 +145,6 @@ export async function countSessionMessages(sessionId: string): Promise<number> {
 /**
  * Count messages by role in a session.
  */
-export async function countSessionMessagesByRole(
-  sessionId: string,
-  role: MessageRole,
-): Promise<number> {
-  const result = await db
-    .select({ count: agentMessages.id })
-    .from(agentMessages)
-    .where(and(eq(agentMessages.sessionId, sessionId), eq(agentMessages.role, role)));
-
-  return result.length;
-}
 
 /**
  * Build conversation history for the AI SDK.

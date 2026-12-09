@@ -1,4 +1,4 @@
-import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { eq } from "drizzle-orm";
 
 vi.mock("react", async (importOriginal) => {
@@ -115,17 +115,13 @@ describe("invoice tenant isolation", () => {
       businessId: ids.otherBusinessId,
       filters: listFilters,
     });
-    expect(foreignRows.map((row) => row.invoiceNumber)).not.toContain(
-      created.invoiceNumber,
-    );
+    expect(foreignRows.map((row) => row.invoiceNumber)).not.toContain(created.invoiceNumber);
 
     const ownRows = await getInvoiceExportRowsForBusiness({
       businessId: ids.businessId,
       filters: listFilters,
     });
-    expect(ownRows.map((row) => row.invoiceNumber)).toContain(
-      created.invoiceNumber,
-    );
+    expect(ownRows.map((row) => row.invoiceNumber)).toContain(created.invoiceNumber);
   });
 
   it("does not send, edit, pay, or void another business's invoice", async () => {

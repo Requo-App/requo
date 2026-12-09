@@ -1,4 +1,4 @@
-import { afterAll, describe, expect, it, vi } from "vitest";
+import { afterAll, describe, expect, it, vi } from "vite-plus/test";
 import { and, eq } from "drizzle-orm";
 
 vi.mock("@/lib/db/client", async () => {
@@ -17,9 +17,7 @@ import { closeTestDb, testDb } from "@/tests/support/db";
 const taskType = "test_ai_routing_events";
 
 async function cleanup() {
-  await testDb
-    .delete(aiRoutingEvents)
-    .where(eq(aiRoutingEvents.taskType, taskType));
+  await testDb.delete(aiRoutingEvents).where(eq(aiRoutingEvents.taskType, taskType));
 }
 
 describe("AI routing event persistence", () => {
@@ -84,10 +82,7 @@ describe("AI routing event persistence", () => {
       })
       .from(aiRoutingEvents)
       .where(
-        and(
-          eq(aiRoutingEvents.taskType, taskType),
-          eq(aiRoutingEvents.provider, "openrouter"),
-        ),
+        and(eq(aiRoutingEvents.taskType, taskType), eq(aiRoutingEvents.provider, "openrouter")),
       )
       .limit(1);
 

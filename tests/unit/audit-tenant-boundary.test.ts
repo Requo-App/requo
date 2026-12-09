@@ -1,9 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
-import {
-  ACTION_ALLOWLIST,
-  auditSource,
-} from "../../scripts/audit-tenant-boundary";
+import { ACTION_ALLOWLIST, auditSource } from "../../scripts/audit-tenant-boundary";
 
 function violations(relPath: string, source: string) {
   return auditSource(relPath, source);
@@ -11,10 +8,7 @@ function violations(relPath: string, source: string) {
 
 describe("tenant boundary audit", () => {
   it("blocks the DB client at the component boundary", () => {
-    const found = violations(
-      "components/example.tsx",
-      'import { db } from "@/lib/db/client";\n',
-    );
+    const found = violations("components/example.tsx", 'import { db } from "@/lib/db/client";\n');
 
     expect(found).toEqual([
       expect.objectContaining({
@@ -53,7 +47,7 @@ describe("tenant boundary audit", () => {
     });
   });
 
-  it("detects any \"use server\" module, not only actions.ts filenames", () => {
+  it('detects any "use server" module, not only actions.ts filenames', () => {
     const found = violations(
       "features/example/mutations.ts",
       '"use server";\n\nimport { db } from "@/lib/db/client";\n',
@@ -74,7 +68,7 @@ describe("tenant boundary audit", () => {
 
   it("allows reviewed server actions", () => {
     const found = violations(
-      "features/admin/mutations.ts",
+      "features/admin/mutations-billing.ts",
       '"use server";\n\nimport { db } from "@/lib/db/client";\n',
     );
 
@@ -109,10 +103,7 @@ describe("tenant boundary audit", () => {
   });
 
   it("blocks runtime import-equals declarations", () => {
-    const found = violations(
-      "components/example.tsx",
-      'import Db = require("@/lib/db/client");\n',
-    );
+    const found = violations("components/example.tsx", 'import Db = require("@/lib/db/client");\n');
 
     expect(found).toHaveLength(1);
     expect(found[0]?.reason).toContain("@/lib/db/client");

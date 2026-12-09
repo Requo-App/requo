@@ -5,6 +5,7 @@ import { EditorialPage } from "@/components/marketing/editorial-page";
 import { StructuredData } from "@/components/seo/structured-data";
 import { createPageMetadata } from "@/lib/seo/site";
 import { getFaqPageStructuredData } from "@/lib/seo/structured-data";
+import { requireMarketingEnabled } from "@/lib/config/gating";
 
 export const metadata: Metadata = createPageMetadata({
   description:
@@ -36,7 +37,12 @@ const aboutFaqs = [
   },
 ] as const;
 
-export default async function AboutPage() {
+export default function AboutPage() {
+  requireMarketingEnabled();
+  return <CachedAboutPage  />;
+}
+
+async function CachedAboutPage() {
   "use cache";
   cacheLife("hours");
 

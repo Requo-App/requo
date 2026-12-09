@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vite-plus/test";
 import { like } from "drizzle-orm";
 
 /**
@@ -40,10 +40,7 @@ const WEBHOOK_SECRET = "polar-test-secret";
 
 let POST: typeof import("@/app/api/billing/polar/webhook/route").POST;
 
-function webhookRequest(
-  body: string,
-  headers: Record<string, string>,
-): NextRequest {
+function webhookRequest(body: string, headers: Record<string, string>): NextRequest {
   return new NextRequest("http://localhost/api/billing/polar/webhook", {
     method: "POST",
     headers: {
@@ -68,9 +65,7 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
-  await testDb
-    .delete(billingEvents)
-    .where(like(billingEvents.providerEventId, `%${PREFIX}%`));
+  await testDb.delete(billingEvents).where(like(billingEvents.providerEventId, `%${PREFIX}%`));
   vi.unstubAllEnvs();
   await closeTestDb();
 });
@@ -89,9 +84,7 @@ describe("Polar webhook route", () => {
     expect(response.status).toBe(403);
     await expect(response.json()).resolves.toEqual({ received: false });
 
-    const rows = await eventRows(
-      `%${PREFIX}_invalid_signature%`,
-    );
+    const rows = await eventRows(`%${PREFIX}_invalid_signature%`);
     expect(rows).toHaveLength(0);
   });
 

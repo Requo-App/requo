@@ -1,4 +1,4 @@
-import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { eq } from "drizzle-orm";
 
 vi.mock("@/lib/db/client", async () => {
@@ -148,11 +148,7 @@ describe("quote tenant isolation", () => {
 
     expect(sendResult).toBeNull();
 
-    const [stored] = await testDb
-      .select()
-      .from(quotes)
-      .where(eq(quotes.id, created!.id))
-      .limit(1);
+    const [stored] = await testDb.select().from(quotes).where(eq(quotes.id, created!.id)).limit(1);
     expect(stored.title).toBe("Isolation test package");
     expect(stored.status).toBe("draft");
   });
@@ -171,11 +167,7 @@ describe("quote tenant isolation", () => {
       quoteId: created!.id,
     });
 
-    const [stored] = await testDb
-      .select()
-      .from(quotes)
-      .where(eq(quotes.id, created!.id))
-      .limit(1);
+    const [stored] = await testDb.select().from(quotes).where(eq(quotes.id, created!.id)).limit(1);
     expect(stored.autoFollowUpStoppedAt).toBeNull();
   });
 
@@ -196,11 +188,7 @@ describe("quote tenant isolation", () => {
 
     expect(result.affected).toBe(0);
 
-    const [stored] = await testDb
-      .select()
-      .from(quotes)
-      .where(eq(quotes.id, created!.id))
-      .limit(1);
+    const [stored] = await testDb.select().from(quotes).where(eq(quotes.id, created!.id)).limit(1);
     expect(stored.archivedAt).toBeNull();
   });
 });

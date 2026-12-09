@@ -17,10 +17,6 @@ import {
   ADMIN_TARGET_TYPES,
 } from "@/features/admin/constants";
 import {
-  billingProviders,
-  subscriptionStatuses,
-} from "@/lib/db/schema/subscriptions";
-import {
   emailProviders,
   emailTypes,
   emailOutboxStatuses,
@@ -64,8 +60,6 @@ const paidPlanSchema = businessPlanSchema.refine(
   (plan): plan is Exclude<PlanTier, "free"> => plan !== "free",
   "Choose a paid plan (pro or business).",
 );
-const subscriptionStatusSchema = z.enum(subscriptionStatuses);
-const billingProviderSchema = z.enum(billingProviders);
 
 const adminActionSchema = z.enum(ADMIN_ACTIONS);
 const adminTargetTypeSchema = z.enum(ADMIN_TARGET_TYPES);
@@ -134,18 +128,6 @@ export const adminManualPlanOverrideSchema = z
       .string()
       .trim()
       .max(500, "Override reasons must be 500 characters or fewer.")
-      .optional(),
-    confirmToken: adminConfirmTokenSchema,
-  })
-  .strict();
-
-export const adminForceCancelSubscriptionSchema = z
-  .object({
-    subscriptionId: adminIdSchema,
-    reason: z
-      .string()
-      .trim()
-      .max(500, "Cancellation reasons must be 500 characters or fewer.")
       .optional(),
     confirmToken: adminConfirmTokenSchema,
   })
@@ -352,26 +334,6 @@ export const adminBusinessesListFiltersSchema = z.preprocess(
       .preprocess(
         (value) => emptyToUndefined(firstString(value)),
         businessPlanSchema.optional(),
-      )
-      .catch(undefined),
-    ...searchQueryShape,
-    ...paginationShape,
-  }),
-);
-
-export const adminSubscriptionsListFiltersSchema = z.preprocess(
-  normalizeSearchAlias,
-  z.object({
-    status: z
-      .preprocess(
-        (value) => emptyToUndefined(firstString(value)),
-        subscriptionStatusSchema.optional(),
-      )
-      .catch(undefined),
-    provider: z
-      .preprocess(
-        (value) => emptyToUndefined(firstString(value)),
-        billingProviderSchema.optional(),
       )
       .catch(undefined),
     ...searchQueryShape,
@@ -605,9 +567,6 @@ export type AdminDeleteUserInput = z.infer<typeof adminDeleteUserSchema>;
 export type AdminManualPlanOverrideInput = z.infer<
   typeof adminManualPlanOverrideSchema
 >;
-export type AdminForceCancelSubscriptionInput = z.infer<
-  typeof adminForceCancelSubscriptionSchema
->;
 export type AdminArchiveBusinessInput = z.infer<
   typeof adminArchiveBusinessSchema
 >;
@@ -628,16 +587,10 @@ export type AdminStartImpersonationInput = z.infer<
 >;
 export type AdminPromoteUserInput = z.infer<typeof adminPromoteUserSchema>;
 export type AdminDemoteUserInput = z.infer<typeof adminDemoteUserSchema>;
-export type AdminPasswordConfirmInput = z.infer<
-  typeof adminPasswordConfirmSchema
->;
 
 export type AdminUsersListFilters = z.infer<typeof adminUsersListFiltersSchema>;
 export type AdminBusinessesListFilters = z.infer<
   typeof adminBusinessesListFiltersSchema
->;
-export type AdminSubscriptionsListFilters = z.infer<
-  typeof adminSubscriptionsListFiltersSchema
 >;
 export type AdminInquiriesListFilters = z.infer<
   typeof adminInquiriesListFiltersSchema
@@ -655,7 +608,6 @@ export type AdminAiErrorsListFilters = z.infer<
 export type AdminEmailsListFilters = z.infer<
   typeof adminEmailsListFiltersSchema
 >;
-export type AdminUsageFilters = z.infer<typeof adminUsageFiltersSchema>;
 export type AdminAuditLogListFilters = z.infer<
   typeof adminAuditLogListFiltersSchema
 >;

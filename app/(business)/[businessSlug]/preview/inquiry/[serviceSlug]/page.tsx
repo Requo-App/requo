@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
 import { ServicePreviewShell } from "@/features/inquiries/components/service-preview-shell";
-import { submitPublicInquiryAction } from "@/features/inquiries/actions";
+import { submitPublicInquiryAction } from "@/features/inquiries/actions-public";
 import { getInquiryBusinessPreviewByServiceSlug } from "@/features/inquiries/queries";
 import { getBusinessOperationalPageContext } from "../../../settings/_lib/page-context";
 import { timed } from "@/lib/dev/server-timing";

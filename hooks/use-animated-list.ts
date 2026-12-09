@@ -41,7 +41,6 @@ const FLIP_EASING = "cubic-bezier(0.32, 0.72, 0, 1)";
 
 /** Shared with bespoke lists (e.g. FollowUpBoard) so exit timing never drifts. */
 export const LIST_EXIT_MS = EXIT_DURATION_MS;
-export const LIST_UPDATE_MS = UPDATE_DURATION_MS;
 
 function prefersReducedMotion() {
   return (

@@ -17,7 +17,7 @@ import {
   getInquiryListCountForBusiness,
   getInquiryListPageForBusiness,
 } from "@/features/inquiries/queries";
-import { unarchiveInquiryAction } from "@/features/inquiries/actions";
+import { unarchiveInquiryAction } from "@/features/inquiries/actions-lifecycle";
 import {
   getBusinessInquiriesPath,
 } from "@/features/businesses/routes";

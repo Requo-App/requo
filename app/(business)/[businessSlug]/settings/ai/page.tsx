@@ -17,7 +17,7 @@ import {
 } from "@/features/knowledge/actions";
 import { FeatureGate } from "@/features/entitlements";
 import { KnowledgeManager } from "@/features/knowledge/components/knowledge-manager";
-import { updateBusinessAgentSettingsAction } from "@/features/settings/actions";
+import { updateBusinessAgentSettingsAction } from "@/features/settings/actions-business";
 import { AssistantSettingsTabs } from "@/features/settings/components/assistant-settings-tabs";
 import { BusinessAgentSettingsForm } from "@/features/settings/components/business-agent-settings-form";
 import { getBusinessSettingsForBusiness } from "@/features/settings/queries";

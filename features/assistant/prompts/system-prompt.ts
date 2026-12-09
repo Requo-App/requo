@@ -9,6 +9,7 @@
 
 import { normalizeBusinessInstructions } from "@/lib/ai/business-instructions";
 import { getAiCanaryDirective } from "@/lib/ai/canary";
+import { getCachedDateTimeFormat } from "@/lib/intl-format";
 import type { PlanTier } from "@/lib/plans/plans";
 import {
   getUsageLimit,
@@ -168,18 +169,18 @@ function buildTodayBlock(
   let month = now.getUTCMonth() + 1;
   try {
     localDate =
-      new Intl.DateTimeFormat("en-CA", {
+      getCachedDateTimeFormat("en-CA", {
         timeZone,
         year: "numeric",
         month: "2-digit",
         day: "2-digit",
       }).format(now) || "";
     weekday =
-      new Intl.DateTimeFormat("en-US", {
+      getCachedDateTimeFormat("en-US", {
         timeZone,
         weekday: "long",
       }).format(now) || "";
-    const parts = new Intl.DateTimeFormat("en-CA", {
+    const parts = getCachedDateTimeFormat("en-CA", {
       timeZone,
       year: "numeric",
       month: "numeric",
@@ -191,7 +192,7 @@ function buildTodayBlock(
   } catch {
     // Invalid IANA zone — fall back to the UTC-derived values above.
     localDate = now.toISOString().slice(0, 10);
-    weekday = new Intl.DateTimeFormat("en-US", {
+    weekday = getCachedDateTimeFormat("en-US", {
       timeZone: "UTC",
       weekday: "long",
     }).format(now);

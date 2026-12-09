@@ -192,23 +192,6 @@ export async function updateSessionState({
 }
 
 /**
- * Read the staged Proposed Inquiry for a session, if any.
- */
-export async function getStagedProposal(
-  sessionId: string,
-): Promise<import("@/features/agent/types").ProposedInquiry | null> {
-  const [row] = await db
-    .select({ state: agentSessions.state })
-    .from(agentSessions)
-    .where(eq(agentSessions.id, sessionId))
-    .limit(1);
-  const state = (row?.state as {
-    proposedInquiry?: import("@/features/agent/types").ProposedInquiry | null;
-  } | null) ?? {};
-  return state.proposedInquiry ?? null;
-}
-
-/**
  * Stage (or supersede) the single Proposed Inquiry on a session. A revision
  * supersedes rather than versions — the session holds at most one.
  */
@@ -275,31 +258,6 @@ export async function persistProposalValuesFromCard({
       },
       updatedAt: new Date(),
     })
-    .where(eq(agentSessions.id, sessionId));
-}
-
-/**
- * Clear the staged proposal (discard). Leaves the session usable and creates
- * nothing. The discard is recorded in the transcript by the caller.
- */
-export async function clearStagedProposal({
-  sessionId,
-}: {
-  sessionId: string;
-}): Promise<void> {
-  const [row] = await db
-    .select({ state: agentSessions.state })
-    .from(agentSessions)
-    .where(eq(agentSessions.id, sessionId))
-    .limit(1);
-  const current = (row?.state as Record<string, unknown> | null) ?? {};
-  if (!("proposedInquiry" in current)) return;
-  const { proposedInquiry: _removed, ...rest } = current as {
-    proposedInquiry?: unknown;
-  } & Record<string, unknown>;
-  await db
-    .update(agentSessions)
-    .set({ state: rest, updatedAt: new Date() })
     .where(eq(agentSessions.id, sessionId));
 }
 
@@ -413,69 +371,6 @@ export async function updateSessionMetadata({
 }
 
 /**
- * Complete a session by linking it to an inquiry.
- */
-export async function completeSession({
-  sessionId,
-  inquiryId,
-}: {
-  sessionId: string;
-  inquiryId: string;
-}): Promise<void> {
-  const now = new Date();
-
-  await db
-    .update(agentSessions)
-    .set({
-      status: "completed",
-      inquiryId,
-      completedAt: now,
-      updatedAt: now,
-    })
-    .where(eq(agentSessions.id, sessionId));
-}
-
-/**
- * Mark a session as requiring human handoff.
- */
-export async function requestSessionHandoff({
-  sessionId,
-  reason,
-  recommendation,
-}: {
-  sessionId: string;
-  reason: string;
-  recommendation?: string;
-}): Promise<void> {
-  const now = new Date();
-  const [session] = await db
-    .select()
-    .from(agentSessions)
-    .where(eq(agentSessions.id, sessionId))
-    .limit(1);
-
-  if (!session) {
-    throw new Error("Session not found");
-  }
-
-  const metadata = session.metadata as SessionMetadata;
-
-  await db
-    .update(agentSessions)
-    .set({
-      status: "human_handoff",
-      metadata: {
-        ...metadata,
-        handoffReason: reason,
-        handoffRecommendation: recommendation,
-      },
-      completedAt: now,
-      updatedAt: now,
-    })
-    .where(eq(agentSessions.id, sessionId));
-}
-
-/**
  * Expire abandoned sessions (called by background job).
  */
 export async function expireAbandonedSessions(): Promise<number> {
@@ -498,30 +393,6 @@ export async function expireAbandonedSessions(): Promise<number> {
     .returning({ id: agentSessions.id });
 
   return updated.length;
-}
-
-/**
- * Get session count for a business (for observability).
- */
-export async function getSessionCountForBusiness({
-  businessId,
-  status,
-}: {
-  businessId: string;
-  status?: "active" | "completed" | "human_handoff" | "abandoned";
-}): Promise<number> {
-  const conditions = [eq(agentSessions.businessId, businessId)];
-
-  if (status) {
-    conditions.push(eq(agentSessions.status, status));
-  }
-
-  const result = await db
-    .select({ count: agentSessions.id })
-    .from(agentSessions)
-    .where(and(...conditions));
-
-  return result.length;
 }
 
 /**

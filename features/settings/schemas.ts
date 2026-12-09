@@ -572,16 +572,6 @@ export type BusinessAgentSettingsInput = z.infer<
   typeof businessAgentSettingsSchema
 >;
 
-export const businessDeleteSchema = z.object({
-  confirmation: z
-    .string()
-    .trim()
-    .min(1, "Type the confirmation text.")
-    .max(120, "Use 120 characters or fewer."),
-});
-
-export type BusinessDeleteInput = z.infer<typeof businessDeleteSchema>;
-
 export const servicePageSettingsSchema = z.object({
   name: z
     .string()
@@ -703,6 +693,3 @@ export const serviceTargetSchema = z.object({
     .max(128, "Target form id is too long."),
 });
 
-export type ServiceTargetInput = z.infer<
-  typeof serviceTargetSchema
->;

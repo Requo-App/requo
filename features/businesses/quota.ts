@@ -36,10 +36,6 @@ export function isBusinessQuotaExceededError(
   return error instanceof BusinessQuotaExceededError;
 }
 
-export function getBusinessQuotaLimit(plan: plan) {
-  return getUsageLimit(plan, "freeBusinessesPerOwner");
-}
-
 export async function getOwnedBusinessCountForUser(
   ownerUserId: string,
   client: DatabaseClient = db,

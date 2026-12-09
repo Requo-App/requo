@@ -1,4 +1,4 @@
-import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { and, eq } from "drizzle-orm";
 
 const storage = vi.hoisted(() => ({ info: vi.fn(), download: vi.fn() }));
@@ -61,10 +61,7 @@ function inquiryFormData(email = "new-customer@example.com") {
   formData.set("customerContactMethod", "email");
   formData.set("customerContactHandle", email);
   formData.set("budgetText", "Around $2,000");
-  formData.set(
-    "details",
-    "Need new storefront graphics, window vinyl, and a small door decal.",
-  );
+  formData.set("details", "Need new storefront graphics, window vinyl, and a small door decal.");
 
   return formData;
 }
@@ -122,8 +119,7 @@ describe("features/inquiries public and manual submissions", () => {
       expect.arrayContaining([
         expect.objectContaining({
           id: "details",
-          displayValue:
-            "Need new storefront graphics, window vinyl, and a small door decal.",
+          displayValue: "Need new storefront graphics, window vinyl, and a small door decal.",
         }),
       ]),
     );
@@ -237,8 +233,7 @@ describe("features/inquiries public and manual submissions", () => {
     expect(activity).toEqual(
       expect.objectContaining({
         type: "inquiry.submitted_ai_agent",
-        summary:
-          "Customer escalated to a human from the Agent conversation.",
+        summary: "Customer escalated to a human from the Agent conversation.",
       }),
     );
   });
@@ -247,40 +242,88 @@ describe("features/inquiries public and manual submissions", () => {
     const business = await getPublicInquiryBusinessBySlug(ids.businessSlug);
     if (!business) throw new Error("Expected seeded business.");
     const bytes = Buffer.from("%PDF-1.7\nSample PDF\n%%EOF");
-    storage.info.mockResolvedValue({ data: { size: bytes.length, contentType: "image/png" }, error: null });
+    storage.info.mockResolvedValue({
+      data: { size: bytes.length, contentType: "image/png" },
+      error: null,
+    });
     storage.download.mockResolvedValue({ data: new Blob([bytes]), error: null });
-    const submission = expectValidSubmission(validatePublicInquirySubmission(business.inquiryFormConfig, inquiryFormData()));
+    const submission = expectValidSubmission(
+      validatePublicInquirySubmission(business.inquiryFormConfig, inquiryFormData()),
+    );
     const created = await createPublicInquirySubmission({
       business,
-      submission: { ...submission, maxAttachmentBytes: 5 * 1024 * 1024, attachmentUpload: {
-        storagePath: "uploads/test/roof-plan.pdf", fileName: "Roof Plan.PDF", fileSize: bytes.length, contentType: "application/pdf",
-      } },
+      submission: {
+        ...submission,
+        maxAttachmentBytes: 5 * 1024 * 1024,
+        attachmentUpload: {
+          storagePath: "uploads/test/roof-plan.pdf",
+          fileName: "Roof Plan.PDF",
+          fileSize: bytes.length,
+          contentType: "application/pdf",
+        },
+      },
     });
-    const [attachment] = await testDb.select().from(inquiryAttachments).where(eq(inquiryAttachments.inquiryId, created.inquiryId));
-    expect(attachment).toMatchObject({ contentType: "application/pdf", fileSize: bytes.length, fileName: "Roof Plan.PDF" });
+    const [attachment] = await testDb
+      .select()
+      .from(inquiryAttachments)
+      .where(eq(inquiryAttachments.inquiryId, created.inquiryId));
+    expect(attachment).toMatchObject({
+      contentType: "application/pdf",
+      fileSize: bytes.length,
+      fileName: "Roof Plan.PDF",
+    });
   });
 
-  it.each(["mismatched-bytes", "unavailable-object", "oversized-object"])("rejects %s before persisting an inquiry", async (failure) => {
-    const business = await getPublicInquiryBusinessBySlug(ids.businessSlug);
-    if (!business) throw new Error("Expected seeded business.");
-    const bytes = Buffer.from("This text is not a PDF, despite the extension and metadata.");
-    storage.info.mockResolvedValue({ data: { size: failure === "oversized-object" ? 6 * 1024 * 1024 : bytes.length, contentType: "application/pdf" }, error: null });
-    storage.download.mockResolvedValue(failure === "unavailable-object" ? { data: null, error: new Error("missing") } : { data: new Blob([bytes]), error: null });
-    const before = await testDb.select({ id: inquiries.id }).from(inquiries).where(eq(inquiries.businessId, ids.businessId));
-    const submission = expectValidSubmission(validatePublicInquirySubmission(business.inquiryFormConfig, inquiryFormData()));
-    await expect(createPublicInquirySubmission({ business, submission: {
-      ...submission, maxAttachmentBytes: 5 * 1024 * 1024, attachmentUpload: {
-        storagePath: "uploads/test/plan.pdf", fileName: "plan.pdf", fileSize: bytes.length, contentType: "application/pdf",
-      },
-    } })).rejects.toThrow();
-    const after = await testDb.select({ id: inquiries.id }).from(inquiries).where(eq(inquiries.businessId, ids.businessId));
-    expect(after).toEqual(before);
-  });
+  it.each(["mismatched-bytes", "unavailable-object", "oversized-object"])(
+    "rejects %s before persisting an inquiry",
+    async (failure) => {
+      const business = await getPublicInquiryBusinessBySlug(ids.businessSlug);
+      if (!business) throw new Error("Expected seeded business.");
+      const bytes = Buffer.from("This text is not a PDF, despite the extension and metadata.");
+      storage.info.mockResolvedValue({
+        data: {
+          size: failure === "oversized-object" ? 6 * 1024 * 1024 : bytes.length,
+          contentType: "application/pdf",
+        },
+        error: null,
+      });
+      storage.download.mockResolvedValue(
+        failure === "unavailable-object"
+          ? { data: null, error: new Error("missing") }
+          : { data: new Blob([bytes]), error: null },
+      );
+      const before = await testDb
+        .select({ id: inquiries.id })
+        .from(inquiries)
+        .where(eq(inquiries.businessId, ids.businessId));
+      const submission = expectValidSubmission(
+        validatePublicInquirySubmission(business.inquiryFormConfig, inquiryFormData()),
+      );
+      await expect(
+        createPublicInquirySubmission({
+          business,
+          submission: {
+            ...submission,
+            maxAttachmentBytes: 5 * 1024 * 1024,
+            attachmentUpload: {
+              storagePath: "uploads/test/plan.pdf",
+              fileName: "plan.pdf",
+              fileSize: bytes.length,
+              contentType: "application/pdf",
+            },
+          },
+        }),
+      ).rejects.toThrow();
+      const after = await testDb
+        .select({ id: inquiries.id })
+        .from(inquiries)
+        .where(eq(inquiries.businessId, ids.businessId));
+      expect(after).toEqual(before);
+    },
+  );
 
   it("does not expose archived businesses for public inquiry intake", async () => {
-    await expect(
-      getPublicInquiryBusinessBySlug(ids.archivedBusinessSlug),
-    ).resolves.toBeNull();
+    await expect(getPublicInquiryBusinessBySlug(ids.archivedBusinessSlug)).resolves.toBeNull();
   });
 
   it("keeps inquiry notes scoped to the owning business", async () => {
@@ -306,17 +349,14 @@ describe("features/inquiries public and manual submissions", () => {
       .select()
       .from(inquiryNotes)
       .where(
-        and(
-          eq(inquiryNotes.businessId, ids.businessId),
-          eq(inquiryNotes.inquiryId, ids.inquiryId),
-        ),
+        and(eq(inquiryNotes.businessId, ids.businessId), eq(inquiryNotes.inquiryId, ids.inquiryId)),
       );
 
     expect(storedNotes).toHaveLength(1);
     expect(storedNotes[0]).toEqual(
       expect.objectContaining({
         businessId: ids.businessId,
-      authorUserId: ids.ownerUserId,
+        authorUserId: ids.ownerUserId,
         body: "Customer prefers installation next week.",
       }),
     );

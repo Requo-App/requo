@@ -65,11 +65,3 @@ export function FormActions({
   );
 }
 
-type FormNoteProps = {
-  children: ReactNode;
-  className?: string;
-};
-
-export function FormNote({ children, className }: FormNoteProps) {
-  return <div className={cn("form-note", className)}>{children}</div>;
-}

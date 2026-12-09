@@ -76,8 +76,5 @@ export async function loadHtmlToImage() {
  * Since pdf-lib is a utility module (not a React component),
  * we export a lazy loader function rather than a dynamic component.
  */
-export async function loadPdfLib() {
-  return import("pdf-lib");
-}
 
 export { CropperSkeleton, PdfExportSkeleton };

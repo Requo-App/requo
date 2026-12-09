@@ -5,7 +5,6 @@ import {
   CircleCheck,
   Clock,
   FileText,
-  FileWarning,
   Inbox,
   Info,
   type LucideIcon,
@@ -122,38 +121,3 @@ export function AttentionList({
  * A single live alert used by cards that need one prominent row (an overdue
  * balance, an expiring quote). Uses the same row anatomy as `AttentionList`.
  */
-export function AttentionRow({
-  label,
-  description,
-  count,
-  href,
-  tone = "warning",
-}: {
-  label: string;
-  description: string;
-  count: number;
-  href: string;
-  tone?: AnalyticsTone;
-}) {
-  const Icon = TONE_ICONS[tone] ?? FileWarning;
-
-  return (
-    <Link
-      href={href}
-      className="flex min-h-12 items-center gap-3 rounded-lg px-2 py-2 outline-none transition-colors hover:bg-accent/50 focus-visible:ring-2 focus-visible:ring-ring"
-    >
-      <Icon className="size-4 shrink-0 text-foreground/70" aria-hidden />
-      <span className="min-w-0 flex-1">
-        <span className="block truncate text-sm font-medium text-foreground">
-          {label}
-        </span>
-        <span className="block truncate text-xs text-muted-foreground">
-          {description}
-        </span>
-      </span>
-      <span className="shrink-0 text-sm font-semibold text-foreground tabular-nums">
-        {count.toLocaleString()}
-      </span>
-    </Link>
-  );
-}

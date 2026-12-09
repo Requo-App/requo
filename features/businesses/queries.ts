@@ -21,7 +21,6 @@ import type {
   BusinessMoneySnapshot,
   BusinessOverviewData,
   PublicBusinessProfile,
-  PublicBusinessSitemapEntry,
 } from "@/features/businesses/types";
 import {
   getEffectiveInquiryStatus,
@@ -33,6 +32,7 @@ import {
   getOperationalQuoteCondition,
 } from "@/features/quotes/queries";
 import { getQuoteReminderKinds } from "@/features/quotes/utils";
+import { getQuoteReminderDays } from "@/lib/config/limits";
 import {
   getBusinessAnalyticsCacheTags,
   getBusinessOverviewCacheTags,
@@ -360,6 +360,8 @@ async function getCachedBusinessOverviewData(
         sentAt: row.sentAt,
         customerRespondedAt: row.customerRespondedAt,
         validUntil: row.validUntil,
+        followUpReminderDays: getQuoteReminderDays().followUp,
+        expiringSoonReminderDays: getQuoteReminderDays().expiringSoon,
       }),
     };
   }
@@ -685,33 +687,3 @@ export const getPublicBusinessProfileBySlug = cache(
  * On a DB failure we log at `error` level and return `[]` so a transient
  * database issue cannot take down the sitemap route.
  */
-export async function listPublicBusinessSitemapEntries(): Promise<
-  PublicBusinessSitemapEntry[]
-> {
-  try {
-    const rows = await db
-      .select({
-        slug: businesses.slug,
-        updatedAt: businesses.updatedAt,
-        archivedAt: businesses.archivedAt,
-        lockedAt: businesses.lockedAt,
-        deletedAt: businesses.deletedAt,
-      })
-      .from(businesses)
-      .where(isNull(businesses.deletedAt));
-
-    return rows.map((row) => ({
-      slug: row.slug,
-      pathname: `/b/${row.slug}/inquire`,
-      lastModified: row.updatedAt,
-      noIndex:
-        row.archivedAt !== null
-        || row.lockedAt !== null
-        || row.deletedAt !== null,
-    }));
-  } catch (error) {
-    console.error("Failed to load public business sitemap entries.", error);
-
-    return [];
-  }
-}

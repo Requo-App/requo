@@ -151,11 +151,6 @@ export const singletonEmailBlockTypes: readonly EmailBlockType[] = [
 ] as const;
 
 /** Blocks the palette may add. Repeatable and deletable. */
-export const repeatableEmailBlockTypes: readonly EmailBlockType[] = [
-  "text",
-  "divider",
-  "spacer",
-] as const;
 
 export type BlockAlign = "left" | "center" | "right";
 export type BlockFontSize = "sm" | "md" | "lg";
@@ -215,13 +210,6 @@ export type QuoteFollowUpTemplateStored =
   | undefined;
 
 export const MAX_EMAIL_TEMPLATE_BLOCKS = 20;
-
-export const MAX_EMAIL_SUBJECT_LENGTH = 200;
-export const MAX_EMAIL_GREETING_LENGTH = 200;
-export const MAX_EMAIL_INTRO_LENGTH = 400;
-export const MAX_EMAIL_TEXT_LENGTH = 400;
-export const MAX_EMAIL_CLOSING_LENGTH = 400;
-export const MAX_EMAIL_CTA_LABEL_LENGTH = 60;
 
 export const DEFAULT_EMAIL_SUBJECT = "{{quoteNumber}} from {{businessName}}";
 export const DEFAULT_INVOICE_EMAIL_SUBJECT =
@@ -330,12 +318,6 @@ export function isSingletonEmailBlockType(
   return (singletonEmailBlockTypes as readonly string[]).includes(type);
 }
 
-export function isRepeatableEmailBlockType(
-  type: EmailBlockType,
-): boolean {
-  return (repeatableEmailBlockTypes as readonly string[]).includes(type);
-}
-
 function makeSingletonBlock(
   type: EmailBlockType,
   kind: EmailTemplateKind = "quote",
@@ -388,20 +370,9 @@ export function defaultQuoteFollowUpTemplate(): QuoteFollowUpTemplateConfigV2 {
   };
 }
 
-export function getDefaultTemplateForKind(kind: EmailTemplateKind) {
-  if (kind === "invoice") return defaultInvoiceEmailTemplate();
-  if (kind === "follow-up") return defaultQuoteFollowUpTemplate();
-  return defaultQuoteEmailTemplate();
-}
-
 export function getMergeTagsForKind(kind: EmailTemplateKind) {
   if (kind === "invoice") return invoiceEmailMergeTags;
   return quoteEmailMergeTags;
-}
-
-export function getSampleMergeValuesForKind(kind: EmailTemplateKind) {
-  if (kind === "invoice") return invoiceEmailSampleMergeValues;
-  return quoteEmailSampleMergeValues;
 }
 
 // ---------------------------------------------------------------------------
@@ -718,12 +689,3 @@ export function normalizeEmailTemplateForKind(
   return normalizeQuoteEmailTemplate(stored as QuoteEmailTemplateStored);
 }
 
-export function getVisibleEmailBlocks(
-  blocks: EmailTemplateBlock[],
-): EmailTemplateBlock[] {
-  return blocks.filter((block) => block.visible !== false);
-}
-
-export function countHiddenEmailBlocks(blocks: EmailTemplateBlock[]): number {
-  return blocks.filter((block) => block.visible === false).length;
-}

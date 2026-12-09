@@ -6,27 +6,16 @@ import {
   useRef,
   useState,
   useSyncExternalStore,
-  type ComponentType,
   type ReactNode,
 } from "react";
 import {
   ArrowLeft,
-  Asterisk,
-  Calendar,
-  Home,
-  Image as ImageIcon,
-  Landmark,
-  Megaphone,
-  MessageCircle,
   Search,
   Settings,
-  UserRound,
   X,
 } from "lucide-react";
-import Link from "next/link";
 import { cn } from "@/lib/utils";
 import { SettingsModal } from "./settings-modal";
-import { Badge } from "@/components/shared/badge";
 import { CloseButton } from "@/components/shared/close-button";
 import { Button } from "@/components/ui/button";
 import { DashboardTeamMenu } from "./dashboard-team-menu";
@@ -48,370 +37,28 @@ import { DashboardUserMenu } from "./dashboard-user-menu";
  * per-label width or filter transitions.
  */
 
-type IconComponent = ComponentType<{
-  className?: string;
-  "aria-hidden"?: boolean | "true" | "false";
-}>;
+import { GroupedNavRows, NavRows } from "./dashboard-sidebar-nav-rows";
+import {
+  Collapsible,
+  NavItem,
+  SidebarTriggerIcon,
+} from "./dashboard-sidebar-nav-item";
+import {
+  DASHBOARD_NAV,
+  getServerShortcutHint,
+  getShortcutHint,
+  subscribeToPlatform,
+  type DashboardNavGroup,
+  type DashboardNavItem,
+  type DashboardNavKey,
+} from "./dashboard-sidebar-shared";
 
-/**
- * Text/badge slot on a nav row. The narrowing rail already clips the row, so
- * the slot only fades: animating max-width/height here would add a layout pass
- * per label on every frame of the panel resize.
- */
-function Collapsible({ collapsed, children, className }: { collapsed: boolean; children: ReactNode; className?: string }) {
-  return (
-    <span
-      className={cn(
-        "flex min-w-0 items-center overflow-hidden whitespace-nowrap transition-opacity shell-sidebar-motion",
-        collapsed ? "opacity-0" : "opacity-100",
-        className,
-      )}
-    >
-      {children}
-    </span>
-  );
-}
-
-/**
- * Sidebar trigger glyph. The panel frame is static; only the chevron swaps,
- * sliding out in the direction the rail is moving while the next state's
- * chevron slides in behind it. The outgoing chevron clears before the incoming
- * one fades up, so the two arrowheads never sit side by side at half opacity
- * (which read as a glitch at 16px). A whole-icon rotation read as a flip.
- */
-function SidebarTriggerIcon({ collapsed }: { collapsed: boolean }) {
-  // Timing lives on the destination state: the entering chevron holds until
-  // the outgoing one is gone, then slides in from the side the rail came from;
-  // the exiting chevron starts fading immediately while it travels out. Both
-  // move in the rail's direction, so the handoff reads as one arrow leaving
-  // and the next following it rather than two arrows crossing.
-  const chevronEnter =
-    "[transition-property:opacity,translate] [transition-duration:90ms,140ms] [transition-delay:50ms,50ms] [transition-timing-function:var(--motion-ease-standard),var(--motion-ease-emphasized)] motion-reduce:[transition-delay:0ms]";
-  const chevronExit =
-    "[transition-property:opacity,translate] [transition-duration:60ms,140ms] [transition-timing-function:var(--motion-ease-standard),var(--motion-ease-emphasized)]";
-
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={2}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className="size-4"
-      aria-hidden="true"
-    >
-      {/* Panel frame + divider, shared by both states so they never move. */}
-      <rect width="18" height="18" x="3" y="3" rx="2" />
-      <path d="M9 3v18" />
-      {/* Collapse: exits left, hands over to the open chevron. */}
-      <path
-        d="m16 15-3-3 3-3"
-        className={cn(
-          collapsed
-            ? `${chevronExit} -translate-x-1.5 opacity-0`
-            : `${chevronEnter} translate-x-0 opacity-100`,
-        )}
-      />
-      {/* Expand: starts right of centre and slides left into place. */}
-      <path
-        d="m14 9 3 3-3 3"
-        className={cn(
-          collapsed
-            ? `${chevronEnter} translate-x-0 opacity-100`
-            : `${chevronExit} translate-x-1.5 opacity-0`,
-        )}
-      />
-    </svg>
-  );
-}
-
-function NavItem({
-  icon: Icon,
-  label,
-  badge,
-  badgeLabel,
-  isSelected = false,
-  collapsed = false,
-  inset = false,
-  href = "#",
-  onClick,
-}: {
-  icon: IconComponent;
-  label: string;
-  badge?: ReactNode;
-  badgeLabel?: string;
-  isSelected?: boolean;
-  collapsed?: boolean;
-  /**
-   * Inset rail: the row keeps its full width and horizontal padding while the
-   * rail animates, so the icon is left-anchored instead of being re-centered
-   * inside a shrinking row.
-   */
-  inset?: boolean;
-  href?: string;
-  /** Action rows (e.g. Settings → modal) intercept the navigation. */
-  onClick?: () => void;
-}) {
-  const accessibleLabel = badgeLabel ? `${label}, ${badgeLabel}` : label;
-  const content = (
-    <>
-      {/* Collapsed: drop the gap too — it still offsets the icon next to the
-          zero-width (invisible) label, leaving the icon off-center. The
-          content stays `flex-1` in both states so the icon holds its x while
-          the label is clipped by the rail. */}
-      <span
-        className={cn(
-          "flex min-w-0 flex-1 items-center",
-          collapsed ? "gap-0" : "gap-2",
-        )}
-      >
-        <Icon className="size-4 shrink-0" aria-hidden />
-        <Collapsible collapsed={collapsed} className="flex-1">
-          <span className="truncate text-sm font-medium">{label}</span>
-        </Collapsible>
-      </span>
-      {badge && (
-        <Collapsible collapsed={collapsed} className="shrink-0">
-          {badge}
-        </Collapsible>
-      )}
-    </>
-  );
-  const className = cn(
-    "flex h-8 w-full items-center rounded-lg",
-    "text-sm font-medium text-muted-foreground",
-    "transition-[background-color,color] shell-sidebar-motion",
-    !isSelected &&
-      "hover:bg-sidebar-accent/70 hover:text-sidebar-foreground",
-    "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring/60",
-    // Selected state: the row stays foreground-coloured over a slightly
-    // stronger fill than hover (8% light / 10% dark), and keeps that fill
-    // while hovered.
-    isSelected && "bg-sidebar-selected text-sidebar-foreground",
-    // Collapsed rows keep the icon on the expanded x: the inset rail already
-    // has the outer 8px inset, while the panel rail swaps its row padding for
-    // the 10px that centres a 16px icon in its 36px row.
-    collapsed
-      ? inset
-        ? "justify-start gap-0 px-2"
-        : "w-9 justify-start gap-0 px-2.5"
-      : "justify-between gap-2 px-2",
-  );
-
-  if (onClick) {
-    return (
-      <a
-        href={href}
-        onClick={(event) => {
-          event.preventDefault();
-          onClick();
-        }}
-        aria-current={isSelected ? "page" : undefined}
-        aria-label={accessibleLabel}
-        title={collapsed ? label : undefined}
-        className={className}
-      >
-        {content}
-      </a>
-    );
-  }
-
-  // Internal routes use Next.js Link so dashboard navigation stays
-  // client-side (instant navigation + prefetch). External links and
-  // decoration-only rows (href="#") keep a plain anchor.
-  if (href.startsWith("/") && !href.startsWith("//")) {
-    return (
-      <Link
-        href={href}
-        prefetch
-        aria-current={isSelected ? "page" : undefined}
-        aria-label={accessibleLabel}
-        title={collapsed ? label : undefined}
-        className={className}
-      >
-        {content}
-      </Link>
-    );
-  }
-
-  return (
-    <a
-      href={href}
-      aria-current={isSelected ? "page" : undefined}
-      aria-label={accessibleLabel}
-      title={collapsed ? label : undefined}
-      className={className}
-    >
-      {content}
-    </a>
-  );
-}
-
-/** A primary navigation row. Rows without an `href` are decoration only. */
-export interface DashboardNavItem {
-  key: string;
-  label: string;
-  icon: IconComponent;
-  href?: string;
-  badge?: string | number;
-  /**
-   * Screen-reader suffix for the badge (e.g. "4 unread"). The visible badge
-   * is otherwise hidden from assistive tech because the row sets an explicit
-   * `aria-label` from `label` alone.
-   */
-  badgeLabel?: string;
-}
-
-/**
- * A section of navigation rows. A missing/empty label renders the rows without
- * a section header (e.g. the standalone Home row).
- */
-export interface DashboardNavGroup {
-  label?: string;
-  items: DashboardNavItem[];
-}
-
-/** Kept as a name for callers that typed their `selected` prop; any key works. */
-export type DashboardNavKey = string;
-
-function subscribeToPlatform() {
-  return () => {};
-}
-
-function getShortcutHint() {
-  return /Mac|iPhone|iPad|iPod/.test(navigator.platform) ? "⌘ K" : "Ctrl K";
-}
-
-function getServerShortcutHint() {
-  return "Ctrl K";
-}
-
-/** The Pro dashboard's navigation, the default set. */
-export const DASHBOARD_NAV: DashboardNavItem[] = [
-  { key: "home", label: "Home", icon: Home, href: "/templates/dashboard", badge: 152 },
-  { key: "marketing", label: "Marketing", icon: Megaphone, href: "/templates/marketing" },
-  { key: "calendar", label: "Calendar", icon: Calendar, href: "/templates/calendar" },
-  { key: "finance", label: "Finance", icon: Landmark, href: "/templates/finance" },
-  { key: "medical", label: "Medical Report", icon: Asterisk, href: "/templates/medical-profile" },
-  { key: "ai-chat", label: "AI Chat", icon: MessageCircle, href: "/templates/ai-chat" },
-  { key: "ai-image", label: "AI Image Generation", icon: ImageIcon, href: "/templates/ai-image-generation" },
-  { key: "profile", label: "Profile", icon: UserRound, href: "/templates/ai-profile" },
-];
-
-/**
- * The primary rows. A component of its own so the closures over `collapsed`
- * and the search query live here: built inline in the sidebar, the compiler
- * could not tell they leave `mobile` untouched and dropped the sidebar's
- * manual memoization.
- */
-function NavRows({
-  items,
-  query,
-  selected,
-  collapsed,
-  inset,
-  secondaryMatch,
-}: {
-  items: DashboardNavItem[];
-  query: string;
-  selected: string;
-  collapsed: boolean;
-  inset: boolean;
-  /** Whether Settings matches, so "No results" only shows when nothing does. */
-  secondaryMatch: boolean;
-}) {
-  const shown = items.filter((item) => item.label.toLocaleLowerCase().includes(query));
-  if (shown.length === 0 && !secondaryMatch && !collapsed) {
-    return <p className="px-2 py-3 text-body-regular text-muted-foreground">No results</p>;
-  }
-  return shown.map((item) => {
-      const isSelected = selected === item.key;
-      return (
-        <NavItem
-          key={item.key}
-          icon={item.icon}
-          label={item.label}
-          href={item.href}
-          isSelected={isSelected}
-          collapsed={collapsed}
-          inset={inset}
-          badge={
-            item.badge !== undefined ? (
-              <Badge color="neutral">{item.badge}</Badge>
-            ) : undefined
-          }
-          badgeLabel={item.badgeLabel}
-        />
-      );
-    });
-}
-
-function GroupedNavRows({
-  groups,
-  query,
-  selected,
-  collapsed,
-  inset,
-  secondaryMatch,
-}: {
-  groups: DashboardNavGroup[];
-  query: string;
-  selected: string;
-  collapsed: boolean;
-  inset: boolean;
-  /** Whether Settings matches, so "No results" only shows when nothing does. */
-  secondaryMatch: boolean;
-}) {
-  const filtered = groups
-    .map((group) => ({
-      ...group,
-      items: group.items.filter((item) =>
-        item.label.toLocaleLowerCase().includes(query),
-      ),
-    }))
-    .filter((group) => group.items.length > 0);
-  if (filtered.length === 0 && !secondaryMatch && !collapsed) {
-    return <p className="px-2 py-3 text-body-regular text-muted-foreground">No results</p>;
-  }
-  return filtered.map((group, groupIndex) => (
-    <div
-      key={group.label ?? `group-${groupIndex}`}
-      className={cn("flex w-full flex-col gap-0.5", collapsed && "items-start")}
-    >
-      {group.label ? (
-        <div
-          className={cn(
-            "flex w-full items-center overflow-hidden px-2 text-xs font-medium text-muted-foreground/70 transition-[height,margin-top,opacity] shell-sidebar-motion",
-            collapsed ? "mt-0 h-0 opacity-0" : "mt-0.5 h-8 opacity-100",
-          )}
-        >
-          <span className="truncate">{group.label}</span>
-        </div>
-      ) : null}
-      {group.items.map((item) => {
-        const isSelected = selected === item.key;
-        return (
-          <NavItem
-            key={item.key}
-            icon={item.icon}
-            label={item.label}
-            href={item.href}
-            isSelected={isSelected}
-            collapsed={collapsed}
-            inset={inset}
-            badge={
-              item.badge !== undefined ? (
-                <Badge color="neutral">{item.badge}</Badge>
-              ) : undefined
-            }
-            badgeLabel={item.badgeLabel}
-          />
-        );
-      })}
-    </div>
-  ));
-}
+export { DASHBOARD_NAV } from "./dashboard-sidebar-shared";
+export type {
+  DashboardNavGroup,
+  DashboardNavItem,
+  DashboardNavKey,
+} from "./dashboard-sidebar-shared";
 
 export function DashboardSidebar({
   mobile = false,
@@ -829,3 +476,4 @@ export function DashboardSidebar({
     </aside>
   );
 }
+

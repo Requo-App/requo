@@ -12,10 +12,6 @@ export const starterTemplateBusinessTypes = [
 export type StarterTemplateBusinessType =
   (typeof starterTemplateBusinessTypes)[number];
 
-export const starterTemplateSelectionDescription =
-  "Start with one guided business type. Everything stays editable later.";
-export const starterTemplateDefaultsSummary =
-  "This sets the starting inquiry, quote, and follow-up defaults.";
 const starterTemplateStatusSummary =
   "Uses the built-in lead stages: New, Waiting, Quoted, Won, and Lost.";
 const defaultStarterQuoteValidityDays = 14;
@@ -176,10 +172,6 @@ export const starterTemplateDefinitions: Record<
 
 const starterTemplateOptionSource = starterTemplateBusinessTypes.map(
   (businessType) => starterTemplateDefinitions[businessType],
-);
-
-export const starterTemplateLabels = starterTemplateOptionSource.map(
-  (template) => template.label,
 );
 
 export const starterTemplateOptions = starterTemplateOptionSource.map(

@@ -61,7 +61,6 @@ export const paymentAttemptStatusEnum = pgEnum("payment_attempt_status", [
 ]);
 
 export const refundStatuses = ["pending", "approved", "failed"] as const;
-export type RefundStatus = (typeof refundStatuses)[number];
 
 export const refundStatusEnum = pgEnum("refund_status", [...refundStatuses]);
 
@@ -71,8 +70,6 @@ export const paymongoCheckoutIntentStatuses = [
   "failed",
   "expired",
 ] as const;
-export type PaymongoCheckoutIntentStatus =
-  (typeof paymongoCheckoutIntentStatuses)[number];
 
 export const paymongoCheckoutIntentStatusEnum = pgEnum(
   "paymongo_checkout_intent_status",

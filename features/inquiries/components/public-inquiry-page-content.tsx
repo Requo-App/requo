@@ -1,6 +1,6 @@
 import { StructuredData } from "@/components/seo/structured-data";
 import { PublicInquiryFormViewTracker } from "@/features/analytics/components/public-page-analytics-tracker";
-import { submitPublicInquiryAction } from "@/features/inquiries/actions";
+import { submitPublicInquiryAction } from "@/features/inquiries/actions-public";
 import { PublicInquiryPageRenderer } from "@/features/inquiries/components/public-inquiry-page-renderer";
 import {
   getPublicInquiryPageDescription,

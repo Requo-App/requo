@@ -20,7 +20,9 @@ import { NextResponse } from "next/server";
  * absolute URLs are rejected so a caller bug cannot become an open redirect.
  */
 export function redirectToPath(path: string, status: number = 307) {
-  if (!path.startsWith("/") || path.startsWith("//")) {
+  // Backslashes are rejected too: browsers normalize `\` to `/` when
+  // resolving a Location, so `/\evil.example` would read as `//evil.example`.
+  if (!path.startsWith("/") || path.startsWith("//") || path.includes("\\")) {
     throw new Error(
       `redirectToPath requires a same-origin path (received: ${JSON.stringify(path)}).`,
     );

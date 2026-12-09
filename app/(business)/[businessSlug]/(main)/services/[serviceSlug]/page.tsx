@@ -14,8 +14,8 @@ import {
   setDefaultServiceAction,
   toggleServicePublicAction,
   updateServiceAction,
-  updateServicePageAction,
-} from "@/features/settings/actions";
+} from "@/features/settings/actions-services";
+import { updateServicePageAction } from "@/features/settings/actions-service-page";
 import { ServiceEditorTabs } from "@/features/settings/components/service-editor-tabs";
 import {
   getServiceEditorForBusiness,

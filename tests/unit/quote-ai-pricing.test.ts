@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import { computeQuoteAiReadiness } from "@/features/quotes/utils";
 import { quoteEditorSchema } from "@/features/quotes/schemas";
@@ -22,9 +22,7 @@ describe("computeQuoteAiReadiness", () => {
   it("is ready when every line is verified", () => {
     expect(
       computeQuoteAiReadiness({
-        items: [
-          { aiProductStatus: "verified", aiEvidence: { matchType: "exact" } },
-        ],
+        items: [{ aiProductStatus: "verified", aiEvidence: { matchType: "exact" } }],
         missingInfo: [],
       }),
     ).toBe("ready");
@@ -33,9 +31,7 @@ describe("computeQuoteAiReadiness", () => {
   it("needs confirmation when a line is a suggested match", () => {
     expect(
       computeQuoteAiReadiness({
-        items: [
-          { aiProductStatus: "suggested", aiEvidence: { matchType: "suggested" } },
-        ],
+        items: [{ aiProductStatus: "suggested", aiEvidence: { matchType: "suggested" } }],
         missingInfo: [],
       }),
     ).toBe("needs_confirmation");

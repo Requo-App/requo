@@ -2768,6 +2768,15 @@ function assertLocalDatabaseTarget() {
 }
 
 async function main() {
+  const seedProfile = (process.env.SEED_PROFILE ?? "demo").trim();
+  if (seedProfile === "none") {
+    console.log("SEED_PROFILE=none — skipping demo data.");
+    return;
+  }
+  if (seedProfile !== "demo") {
+    throw new Error(`Unknown SEED_PROFILE="${seedProfile}". Use "demo" or "none".`);
+  }
+
   console.log("");
   console.log("Requo Demo Seeder");
   console.log("==================");

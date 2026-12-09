@@ -59,8 +59,6 @@ export const businessPackAssignments = pgTable(
   ],
 );
 
-export type BusinessPackAssignment = typeof businessPackAssignments.$inferSelect;
-
 /**
  * Append-only assignment history (strategy §B11). Every seed, onboarding,
  * switch, and reset writes a row here; rows are never updated or deleted.
@@ -90,8 +88,5 @@ export const businessPackAssignmentHistory = pgTable(
     ),
   ],
 );
-
-export type BusinessPackAssignmentHistoryRow =
-  typeof businessPackAssignmentHistory.$inferSelect;
 
 export type { BehaviorPackAssignmentSource, BehaviorPackKey };

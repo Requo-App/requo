@@ -160,7 +160,7 @@ const MODEL_NOT_FOUND_PATTERNS = [
  */
 export class AiProviderError extends Error {
   constructor(
-    public readonly provider: AiProviderName,
+    public readonly provider: AiProviderName | (string & {}),
     public readonly statusCode: number | null,
     public readonly retryable: boolean,
     public readonly retryAfterMs: number | null,
@@ -648,7 +648,7 @@ export function isTransientProviderError(error: unknown): boolean {
  * The router uses this to carry provider context through the fallback chain.
  */
 export function wrapProviderError(
-  provider: AiProviderName,
+  provider: AiProviderName | (string & {}),
   error: unknown,
 ): AiProviderError {
   const statusCode = extractStatusCode(error);

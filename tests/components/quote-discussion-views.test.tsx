@@ -1,6 +1,6 @@
 import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { BusinessDiscussionList } from "@/features/quote-discussions/components/business-discussion-list";
 import { DiscussionComposer } from "@/features/quote-discussions/components/discussion-composer";
@@ -77,20 +77,10 @@ describe("quote discussion messages", () => {
   });
 
   it("renders plain text and distinguishes customer from business", () => {
-    render(
-      <DiscussionMessages
-        businessName="Studio"
-        messages={messages}
-        viewer="business"
-      />,
-    );
+    render(<DiscussionMessages businessName="Studio" messages={messages} viewer="business" />);
 
-    expect(
-      screen.getByText("Can we split the deposit into two payments?"),
-    ).toBeTruthy();
-    expect(
-      screen.getByText("Yes, we can split it across two dates."),
-    ).toBeTruthy();
+    expect(screen.getByText("Can we split the deposit into two payments?")).toBeTruthy();
+    expect(screen.getByText("Yes, we can split it across two dates.")).toBeTruthy();
     expect(screen.getByText("Maria Santos")).toBeTruthy();
     expect(screen.getByText("Studio")).toBeTruthy();
     expect(screen.getAllByText("Customer")).toHaveLength(1);
@@ -110,11 +100,8 @@ describe("quote discussion messages", () => {
 
     const time = document.querySelector("time");
     expect(time).not.toBeNull();
-    expect(time).toHaveTextContent(/ago/);
-    expect(time).toHaveAttribute(
-      "title",
-      expect.stringContaining("May 1, 2026"),
-    );
+    expect(time).toHaveTextContent("ago");
+    expect(time).toHaveAttribute("title", expect.stringContaining("May 1, 2026"));
   });
 });
 
@@ -132,9 +119,7 @@ describe("quote discussion composer", () => {
     );
 
     expect(screen.getByLabelText("Display name")).toHaveValue("Maria Santos");
-    expect(
-      screen.getByText("This name is a display label, not a verified identity."),
-    ).toBeTruthy();
+    expect(screen.getByText("This name is a display label, not a verified identity.")).toBeTruthy();
     expect(screen.getByLabelText("Message")).toBeTruthy();
     expect(screen.getByRole("button", { name: /Send question/ })).toBeTruthy();
   });
@@ -170,9 +155,7 @@ describe("public quote discussion panel", () => {
     expect(dialog).toHaveAccessibleName("Questions");
     expect(dialog).toHaveAttribute("aria-modal", "true");
     expect(screen.getByText("Quote Q-2002 · Studio")).toBeTruthy();
-    expect(
-      screen.getByText(/Anyone with this quote link can read this conversation/),
-    ).toBeTruthy();
+    expect(screen.getByText(/Anyone with this quote link can read this conversation/)).toBeTruthy();
     expect(screen.getByText("This is not an acceptance of the quote.")).toBeTruthy();
     expect(screen.getByLabelText("Message")).toHaveFocus();
     expect(trigger).toHaveAttribute("aria-expanded", "true");
@@ -213,9 +196,7 @@ describe("public quote discussion panel", () => {
 
     await user.click(trigger);
 
-    expect(await screen.findByLabelText("Message")).toHaveValue(
-      "Can we adjust the timeline?",
-    );
+    expect(await screen.findByLabelText("Message")).toHaveValue("Can we adjust the timeline?");
     await user.click(screen.getByRole("button", { name: "Change" }));
     expect(screen.getByLabelText("Display name")).toHaveValue("E2E Customer");
   });
@@ -223,9 +204,7 @@ describe("public quote discussion panel", () => {
   it("keeps drafts and seen markers tied to the quote across business renames", async () => {
     const user = userEvent.setup();
     const action = async () => ({ success: "Message sent." });
-    const view = render(
-      <PublicQuoteDiscussion action={action} discussion={publicDiscussion} />,
-    );
+    const view = render(<PublicQuoteDiscussion action={action} discussion={publicDiscussion} />);
 
     await user.click(screen.getByRole("button", { name: /Questions/ }));
     await user.type(screen.getByLabelText("Message"), "A private draft");
@@ -256,43 +235,46 @@ describe("public quote discussion panel", () => {
   it("reconciles a multiline optimistic message with the persisted message", async () => {
     const user = userEvent.setup();
     let resolveAction: ((state: { success: string }) => void) | undefined;
-    const action = () => new Promise<{ success: string }>((resolve) => {
-      resolveAction = resolve;
-    });
+    const action = () =>
+      new Promise<{ success: string }>((resolve) => {
+        resolveAction = resolve;
+      });
     const discussion = { ...publicDiscussion, messages: [] };
-    const view = render(
-      <PublicQuoteDiscussion action={action} discussion={discussion} />,
-    );
+    const view = render(<PublicQuoteDiscussion action={action} discussion={discussion} />);
 
     await user.click(screen.getByRole("button", { name: "Questions" }));
     await user.type(screen.getByLabelText("Message"), "First line{Enter}Second line");
     await user.click(screen.getByRole("button", { name: "Send" }));
-    expect(within(screen.getByRole("list", { name: "Discussion messages" })).getAllByRole("listitem")).toHaveLength(1);
+    expect(
+      within(screen.getByRole("list", { name: "Discussion messages" })).getAllByRole("listitem"),
+    ).toHaveLength(1);
 
     view.rerender(
       <PublicQuoteDiscussion
         action={action}
         discussion={{
           ...discussion,
-          messages: [{
-            id: "saved-message",
-            senderType: "customer",
-            senderName: "Maria Santos",
-            body: "First line\r\nSecond line",
-            createdAt: "2026-05-01T10:00:00.000Z",
-          }],
+          messages: [
+            {
+              id: "saved-message",
+              senderType: "customer",
+              senderName: "Maria Santos",
+              body: "First line\r\nSecond line",
+              createdAt: "2026-05-01T10:00:00.000Z",
+            },
+          ],
         }}
       />,
     );
-    expect(within(screen.getByRole("list", { name: "Discussion messages" })).getAllByRole("listitem")).toHaveLength(1);
+    expect(
+      within(screen.getByRole("list", { name: "Discussion messages" })).getAllByRole("listitem"),
+    ).toHaveLength(1);
     await act(async () => resolveAction?.({ success: "Message sent." }));
   });
 
   it("shows an optimistic bubble while sending and preserves text on failure", async () => {
     const user = userEvent.setup();
-    let resolveAction:
-      | ((state: { error: string }) => void)
-      | undefined;
+    let resolveAction: ((state: { error: string }) => void) | undefined;
     const action = vi.fn(
       () =>
         new Promise<{ error: string }>((resolve) => {
@@ -301,10 +283,7 @@ describe("public quote discussion panel", () => {
     );
 
     render(
-      <PublicQuoteDiscussion
-        action={action}
-        discussion={{ ...publicDiscussion, messages: [] }}
-      />,
+      <PublicQuoteDiscussion action={action} discussion={{ ...publicDiscussion, messages: [] }} />,
     );
 
     await user.click(screen.getByRole("button", { name: "Questions" }));
@@ -313,9 +292,9 @@ describe("public quote discussion panel", () => {
     const sendButton = screen.getByRole("button", { name: "Send" });
     await user.click(sendButton);
 
-    expect(
-      screen.getByRole("list", { name: "Discussion messages" }),
-    ).toHaveTextContent("Can we adjust the timeline?");
+    expect(screen.getByRole("list", { name: "Discussion messages" })).toHaveTextContent(
+      "Can we adjust the timeline?",
+    );
     expect(sendButton).toBeDisabled();
 
     await act(async () => {
@@ -324,9 +303,7 @@ describe("public quote discussion panel", () => {
 
     expect(await screen.findByRole("alert")).toHaveTextContent("Try again.");
     expect(screen.getByRole("button", { name: "Retry" })).toBeTruthy();
-    expect(screen.getByLabelText("Message")).toHaveValue(
-      "Can we adjust the timeline?",
-    );
+    expect(screen.getByLabelText("Message")).toHaveValue("Can we adjust the timeline?");
   });
 
   it("marks a new business reply until the panel is opened", async () => {
@@ -349,12 +326,7 @@ describe("public quote discussion panel", () => {
 
     await user.click(trigger);
 
-    await waitFor(() =>
-      expect(trigger).toHaveAttribute(
-        "aria-label",
-        "Questions, 2 messages",
-      ),
-    );
+    await waitFor(() => expect(trigger).toHaveAttribute("aria-label", "Questions, 2 messages"));
   });
 
   it("opens automatically for #discussion links", async () => {
@@ -392,28 +364,20 @@ describe("business discussion inbox list", () => {
   };
 
   it("shows quote context, unread count, state, and the last message", () => {
-    render(
-      <BusinessDiscussionList
-        businessSlug="studio"
-        items={[item]}
-        view="needs_reply"
-      />,
-    );
+    render(<BusinessDiscussionList businessSlug="studio" items={[item]} view="needs_reply" />);
 
     expect(screen.getByText("Maria Santos")).toBeTruthy();
     expect(screen.getByText(/Q-0012/)).toBeTruthy();
     expect(screen.getByText("2 new")).toBeTruthy();
     expect(screen.getByText("Needs reply")).toBeTruthy();
     expect(screen.getByText(/Can we split the deposit\?/)).toBeTruthy();
-    expect(
-      screen.getByRole("link", { name: /Maria Santos/ }).getAttribute("href"),
-    ).toBe("/studio/discussions/discussion-1");
+    expect(screen.getByRole("link", { name: /Maria Santos/ }).getAttribute("href")).toBe(
+      "/studio/discussions/discussion-1",
+    );
   });
 
   it("shows the view-specific empty state", () => {
-    render(
-      <BusinessDiscussionList businessSlug="studio" items={[]} view="archived" />,
-    );
+    render(<BusinessDiscussionList businessSlug="studio" items={[]} view="archived" />);
 
     expect(screen.getByText("No archived discussions")).toBeTruthy();
     expect(screen.queryByText("Needs reply")).toBeNull();

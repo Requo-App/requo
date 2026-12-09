@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 const mocks = vi.hoisted(() => ({
   embed: vi.fn(),
@@ -105,10 +105,8 @@ describe("embedding capacity accounting", () => {
     const result = await generateEmbedding("hello", { maxAttempts: 1 });
 
     expect(result).toBeNull();
-    expect(mocks.markExhausted).toHaveBeenCalledWith(
-      EMBEDDING_MODEL_ID,
-      expect.any(Error),
-      { turnAborted: false },
-    );
+    expect(mocks.markExhausted).toHaveBeenCalledWith(EMBEDDING_MODEL_ID, expect.any(Error), {
+      turnAborted: false,
+    });
   });
 });

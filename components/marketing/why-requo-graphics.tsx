@@ -1,216 +1,121 @@
+"use client";
+
+import { useState, type CSSProperties } from "react";
 import {
-  BellOff,
-  CircleDot,
-  Clock3,
-  FileSpreadsheet,
-  Mail,
-  Send,
-  Unlink2,
+  ArrowUpRight,
 } from "lucide-react";
 
-import {
-  MockAvatar,
-  MockBadge,
-  MockCard,
-  MockFooterStrip,
-  MockSectionLabel,
-  mockMonoClassName,
-  mockSecondaryClassName,
-  mockTitleClassName,
-} from "@/components/marketing/marketing-mock-primitives";
+import { WhyRequoReveal } from "@/components/marketing/why-requo-reveal";
 import { cn } from "@/lib/utils";
 
-function GraphicFrame({ children }: { children: React.ReactNode }) {
+import { CaptureGraphic } from "./why-requo-graphics-capture";
+import { QuoteGraphic } from "./why-requo-graphics-quote";
+import { TeamGraphic } from "./why-requo-graphics-team";
+
+/**
+ * The three "Why Requo" cards mirror the reference showcase: three flat
+ * surfaces, a live product mock in each, and a looping demo that starts when
+ * the section scrolls into view. All copy is Requo's own inquiry → quote →
+ * follow-up workflow; the motion values are the reference timings.
+ */
+
+const cards = [
+  {
+    title: "Capture every request",
+    subtitle: "before it gets forgotten",
+    description: "Every inquiry lands in one place with a clear next step, even when it arrives by phone, form, or DM.",
+    graphic: CaptureGraphic,
+    revealDelay: 200,
+  },
+  {
+    title: "Quote from what you know",
+    subtitle: "not from a blank page",
+    description: "AI drafts from your pricing library and past quotes. You review every line before a customer sees it.",
+    graphic: QuoteGraphic,
+    revealDelay: 300,
+  },
+  {
+    title: "Follow up and hand off",
+    subtitle: "across your team and AI",
+    description: "Reminders, accepted quotes, and invoices stay connected so the next step is never a guess.",
+    graphic: TeamGraphic,
+    revealDelay: 450,
+  },
+] as const;
+
+export function WhyRequoShowcase() {
+  const [hoveredCard, setHoveredCard] = useState<number | null>(null);
+
   return (
-    <div
-      aria-hidden="true"
-      className="flex w-full items-center justify-center"
-      inert
-    >
-      {children}
-    </div>
-  );
-}
-
-const problemCardClassName = "h-[15.5rem]";
-
-// Card 1: "They asked for a quote. You replied two days late."
-export function ChecklistGraphic() {
-  return (
-    <GraphicFrame>
-      <MockCard className={problemCardClassName}>
-        <div className="flex shrink-0 items-start gap-2.5 border-b border-border/60 px-4 py-3">
-          <MockAvatar initials="SJ" size="md" />
-          <div className="min-w-0 flex-1">
-            <div className="flex items-center justify-between gap-2">
-              <p className={cn(mockTitleClassName, "min-w-0")}>
-                Sarah Jenkins
-              </p>
-              <MockBadge icon={CircleDot} label="New" tone="info" />
-            </div>
-            <p className={cn(mockSecondaryClassName, "mt-0.5")}>
-              Kitchen remodel
-            </p>
-          </div>
-        </div>
-
-        <div className="px-4 py-3">
-          <p className="text-sm leading-5 text-foreground">
-            Can you send a quote this week?
-          </p>
-          <p className={cn(mockMonoClassName, "mt-1.5")}>Mon 9:41 AM</p>
-        </div>
-
-        <div className="mt-auto px-4 pb-4">
-          <div className="rounded-lg border border-dashed border-border px-3 py-2.5 text-xs leading-4 text-muted-foreground">
-            No reply sent
-          </div>
-        </div>
-
-        <MockFooterStrip icon={Clock3}>2 days late</MockFooterStrip>
-      </MockCard>
-    </GraphicFrame>
-  );
-}
-
-// Card 2: "You forgot to follow up. The lead went cold."
-export function WorkflowGraphic() {
-  return (
-    <GraphicFrame>
-      <MockCard className={problemCardClassName}>
-        <div className="flex shrink-0 items-start gap-2.5 border-b border-border/60 px-4 py-3">
-          <MockAvatar initials="SJ" size="md" />
-          <div className="min-w-0 flex-1">
-            <div className="flex items-center justify-between gap-2">
-              <p className={cn(mockTitleClassName, "min-w-0")}>
-                Kitchen remodel
-              </p>
-              <MockBadge icon={Send} label="Sent" tone="highlight" />
-            </div>
-            <p className={cn(mockSecondaryClassName, "mt-0.5")}>
-              Sarah Jenkins
-            </p>
-          </div>
-        </div>
-
-        <div className="flex flex-1 flex-col justify-center px-4 py-3">
-          <TimelineStep
-            connector="solid"
-            label="Quote sent"
-            meta="Mon 9:48 AM"
-          />
-          <TimelineStep
-            connector="warning"
-            label="Opened"
-            meta="Tue 2:18 PM"
-          />
-          <TimelineStep label="Follow-up" meta="Missed" warning />
-        </div>
-
-        <MockFooterStrip icon={BellOff}>Lead went cold</MockFooterStrip>
-      </MockCard>
-    </GraphicFrame>
-  );
-}
-
-function TimelineStep({
-  connector,
-  label,
-  meta,
-  warning = false,
-}: {
-  connector?: "solid" | "warning";
-  label: string;
-  meta?: string;
-  warning?: boolean;
-}) {
-  return (
-    <div className="relative flex gap-3 pb-3">
-      {connector ? (
-        <span
-          aria-hidden="true"
-          className={cn(
-            "absolute top-3 bottom-0 left-[3px] w-px",
-            connector === "warning"
-              ? "border-l border-dashed border-warning/60"
-              : "bg-border",
-          )}
-        />
-      ) : null}
-      <span
-        aria-hidden="true"
-        className={cn(
-          "relative z-10 mt-1 size-2 shrink-0 rounded-full border",
-          warning ? "border-warning bg-card" : "border-border bg-card",
-        )}
-      />
-      <div className="flex min-w-0 flex-1 items-baseline justify-between gap-3">
-        <span
-          className={cn(
-            "truncate text-xs leading-4 font-medium",
-            warning ? "text-warning-ink" : "text-foreground",
-          )}
-        >
-          {label}
-        </span>
-        {meta ? (
-          <span
-            className={cn(
-              "shrink-0",
-              warning
-                ? "text-xs leading-4 font-medium text-warning-ink"
-                : mockMonoClassName,
-            )}
-          >
-            {meta}
-          </span>
-        ) : null}
+    <div className="why-showcase">
+      <div className="why-showcase-heading">
+        <p className="why-showcase-eyebrow">
+          Why Requo
+          <span aria-hidden="true" className="why-showcase-eyebrow-fade" />
+        </p>
+        <h3 className="why-showcase-title">
+          <span className="block text-foreground">Turn every inquiry into action</span>
+          <span className="block text-muted-foreground">your team and AI can ship today</span>
+        </h3>
       </div>
+
+      <WhyRequoReveal className="relative z-10 mt-9 lg:mt-[3.25rem]">
+        <ul className="grid gap-1.5 sm:grid-cols-2 xl:grid-cols-3">
+          {cards.map((card, index) => {
+          const Graphic = card.graphic;
+          return (
+            <li
+              className={cn(
+                "mx-auto w-full max-w-[35rem] sm:max-w-none",
+                index === 2 && "sm:col-span-2 xl:col-span-1",
+              )}
+              data-why-card
+              key={card.title}
+              style={
+                {
+                  "--why-index": index,
+                  "--why-reveal-delay": `${card.revealDelay}ms`,
+                } as CSSProperties
+              }
+            >
+              <div
+                className="why-showcase-card group grid h-full grid-rows-[auto_1fr] overflow-hidden rounded-lg"
+                onMouseEnter={() => setHoveredCard(index)}
+                onMouseLeave={() =>
+                  setHoveredCard((current) => (current === index ? null : current))
+                }
+              >
+                <div className="relative px-4 pt-5 pb-2 sm:px-5 sm:pt-8 xl:px-8 xl:pb-4">
+                  <ArrowUpRight
+                    aria-hidden="true"
+                    className="absolute top-4 right-4 z-30 size-4 text-primary transition-all duration-150 -translate-x-[2px] translate-y-[2px] opacity-0 group-hover:translate-x-0 group-hover:translate-y-0 group-hover:opacity-100 xl:top-6 xl:right-6"
+                  />
+                  <h4 className="line-clamp-2 min-h-[2lh] max-w-md pr-6 font-medium leading-snug text-lg text-balance xl:text-xl">
+                    <span className="text-foreground">{card.title}</span>{" "}
+                    <span className="block text-muted-foreground">{card.subtitle}</span>
+                  </h4>
+                  <p className="sr-only">{card.description}</p>
+                </div>
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none relative flex flex-col justify-end overflow-hidden px-3 pt-5 pb-5 sm:pt-6 sm:pb-6 xl:px-4"
+                >
+                  {index === 2 ? (
+                    <TeamGraphic hovered={hoveredCard === index} />
+                  ) : (
+                    <Graphic />
+                  )}
+                </div>
+              </div>
+            </li>
+          );
+          })}
+        </ul>
+      </WhyRequoReveal>
     </div>
   );
 }
 
-// Card 3: "Inquiries in email. Quotes in a spreadsheet."
-export function IntegrationsGraphic() {
-  return (
-    <GraphicFrame>
-      <MockCard className={cn(problemCardClassName, "justify-between")}>
-        <div>
-          <MockSectionLabel icon={Mail}>Inbox</MockSectionLabel>
-          <div className="flex items-center gap-2.5 px-4 py-2.5">
-            <MockAvatar initials="SJ" />
-            <div className="min-w-0 flex-1">
-              <p className={mockTitleClassName}>Sarah Jenkins</p>
-              <p className={mockSecondaryClassName}>Kitchen remodel</p>
-            </div>
-            <MockBadge icon={CircleDot} label="New" tone="info" />
-          </div>
-        </div>
-
-        <div className="relative flex h-7 shrink-0 items-center justify-center">
-          <span
-            aria-hidden="true"
-            className="absolute inset-x-5 top-1/2 border-t border-dashed border-border"
-          />
-          <span className="relative flex size-6 items-center justify-center rounded-full border border-border bg-card text-muted-foreground">
-            <Unlink2 aria-hidden="true" className="size-3" />
-          </span>
-        </div>
-
-        <div>
-          <MockSectionLabel icon={FileSpreadsheet}>Quotes</MockSectionLabel>
-          <div className="flex items-center gap-2.5 px-4 py-2.5">
-            <MockAvatar initials="LP" />
-            <div className="min-w-0 flex-1">
-              <p className={mockTitleClassName}>Leo Park</p>
-              <p className={mockSecondaryClassName}>Custom bookshelves</p>
-            </div>
-            <MockBadge icon={Send} label="Sent" tone="highlight" />
-          </div>
-        </div>
-
-        <MockFooterStrip icon={Unlink2}>Not connected</MockFooterStrip>
-      </MockCard>
-    </GraphicFrame>
-  );
-}
+export { CaptureGraphic } from "./why-requo-graphics-capture";
+export { QuoteGraphic } from "./why-requo-graphics-quote";
+export { TeamGraphic } from "./why-requo-graphics-team";

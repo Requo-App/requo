@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 
 vi.mock("next/navigation", () => ({
   usePathname: () => "/",
@@ -27,7 +27,7 @@ describe("MarketingMainNav", () => {
     productTrigger().focus();
     await user.keyboard("{ArrowDown}");
 
-    const firstItem = await screen.findByRole("link", { name: /Inquiry/ });
+    const firstItem = await screen.findByRole("link", { name: /Prompt Tracking/ });
 
     await waitFor(() => expect(firstItem).toHaveFocus());
   });
@@ -41,7 +41,7 @@ describe("MarketingMainNav", () => {
 
     trigger.focus();
     await user.keyboard("{ArrowDown}");
-    await screen.findByRole("link", { name: /Inquiry/ });
+    await screen.findByRole("link", { name: /Prompt Tracking/ });
 
     await user.keyboard("{Escape}");
 
@@ -62,7 +62,7 @@ describe("MarketingMainNav", () => {
     fireEvent.pointerOver(trigger, { pointerType: "mouse" });
     fireEvent.click(trigger);
 
-    await screen.findByRole("link", { name: /Inquiry/ });
+    await screen.findByRole("link", { name: /Prompt Tracking/ });
 
     fireEvent.click(trigger);
 
@@ -70,7 +70,7 @@ describe("MarketingMainNav", () => {
       expect(trigger).toHaveAttribute("aria-expanded", "false"),
     );
     expect(
-      screen.queryByRole("link", { name: /Inquiry/ }),
+      screen.queryByRole("link", { name: /Prompt Tracking/ }),
     ).not.toBeInTheDocument();
   });
 });

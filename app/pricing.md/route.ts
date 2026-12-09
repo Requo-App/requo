@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 
+import { isMarketingEnabled } from "@/lib/config/features";
 import { isBillingEnabled } from "@/lib/deployment";
 
 import {
@@ -91,7 +92,7 @@ function buildPricingMarkdown(): string {
 }
 
 export function GET() {
-  if (!isBillingEnabled()) {
+  if (!isMarketingEnabled() || !isBillingEnabled()) {
     return new NextResponse("Not Found", { status: 404 });
   }
 

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import {
   auditSource,
@@ -159,9 +159,9 @@ describe("feature boundary audit", () => {
 
     expect(found).toHaveLength(1);
     expect(found[0]?.reason).toContain("features/analytics/lib/format");
-    expect(resolveRepoSpecifier("features/businesses/home-content.ts", "../analytics/lib/format")).toBe(
-      "features/analytics/lib/format",
-    );
+    expect(
+      resolveRepoSpecifier("features/businesses/home-content.ts", "../analytics/lib/format"),
+    ).toBe("features/analytics/lib/format");
   });
 
   it("blocks cross-feature directory imports of private folders", () => {
@@ -239,10 +239,7 @@ describe("feature boundary audit", () => {
     for (const [file, exception] of Object.entries(INFRASTRUCTURE_ALLOWLIST)) {
       expect(file, "infrastructure allowlist key").toMatch(/^lib\/.+\.tsx?$/);
       expect(exception.reason.trim(), `reason for ${file}`).not.toBe("");
-      expect(
-        exception.imports.length,
-        `allowed imports for ${file}`,
-      ).toBeGreaterThan(0);
+      expect(exception.imports.length, `allowed imports for ${file}`).toBeGreaterThan(0);
       for (const target of exception.imports) {
         expect(target, `allowed import for ${file}`).toMatch(/^features\/.+/);
       }
@@ -250,10 +247,7 @@ describe("feature boundary audit", () => {
     for (const [file, exception] of Object.entries(UI_ALLOWLIST)) {
       expect(file, "UI allowlist key").toMatch(/^components\/.+\.tsx?$/);
       expect(exception.reason.trim(), `reason for ${file}`).not.toBe("");
-      expect(
-        exception.imports.length,
-        `allowed imports for ${file}`,
-      ).toBeGreaterThan(0);
+      expect(exception.imports.length, `allowed imports for ${file}`).toBeGreaterThan(0);
       for (const target of exception.imports) {
         expect(target, `allowed import for ${file}`).toMatch(/^features\/.+/);
       }

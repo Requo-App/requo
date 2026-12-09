@@ -77,3 +77,4 @@ next-env.d.ts
 
 # Landing walkthrough recordings (scripts/marketing/record-landing-walkthrough.mjs)
 .walkthrough/
+.vitest/

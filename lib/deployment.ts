@@ -61,6 +61,11 @@ export function isBillingProviderEnabled(provider: BillingProvider): boolean {
 }
 
 export function getEntitlementPolicy(): EntitlementPolicy {
+  // REQUO_ENTITLEMENT_POLICY wins; otherwise preserve the historical behavior:
+  // billing-enabled deployments enforce plans, billing-free ones are full.
+  if (env.REQUO_ENTITLEMENT_POLICY === "full" || env.REQUO_ENTITLEMENT_POLICY === "plans") {
+    return env.REQUO_ENTITLEMENT_POLICY;
+  }
   return isBillingEnabled() ? "plans" : "full";
 }
 

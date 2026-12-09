@@ -11,7 +11,6 @@ import type {
   ServicesSettingsView,
   ServiceEditorView,
   ServiceHeaderView,
-  ServiceSettingsView,
   ServicePageSettingsView,
   BusinessSettingsView,
 } from "@/features/settings/types";
@@ -193,83 +192,6 @@ export async function getServicePageSettingsForBusiness(
     plan: resolveDeploymentPlan(row.plan),
     shortDescription: row.shortDescription,
     logoStoragePath: row.logoStoragePath,
-    serviceId: row.serviceId,
-    serviceName: row.serviceName,
-    serviceSlug: row.serviceSlug,
-    businessType,
-    publicInquiryEnabled: row.publicInquiryEnabled,
-    isDefault: row.isDefault,
-    inquiryFormConfig: getNormalizedInquiryFormConfig(row.inquiryFormConfig, {
-      businessType,
-    }),
-    inquiryPageConfig: getNormalizedInquiryPageConfig(row.inquiryPageConfig, {
-      businessName: row.name,
-      businessShortDescription: row.shortDescription,
-      legacyInquiryHeadline: row.inquiryHeadline,
-      businessType,
-    }),
-    updatedAt: row.updatedAt,
-  };
-}
-
-export async function getServiceSettingsForBusiness(
-  businessId: string,
-  serviceSlug?: string,
-): Promise<ServiceSettingsView | null> {
-  "use cache";
-
-  cacheLife(settingsBusinessCacheLife);
-  cacheTag(
-    ...(
-      serviceSlug
-        ? getServiceCacheTags(businessId, serviceSlug)
-        : getServicesCacheTags(businessId)
-    ),
-  );
-
-  const [row] = await db
-    .select({
-      id: businesses.id,
-      name: businesses.name,
-      slug: businesses.slug,
-      plan: businesses.plan,
-      updatedAt: businesses.updatedAt,
-      inquiryHeadline: businesses.inquiryHeadline,
-      shortDescription: businesses.shortDescription,
-      serviceId: services.id,
-      serviceName: services.name,
-      serviceSlug: services.slug,
-      businessType: services.businessType,
-      publicInquiryEnabled: services.publicInquiryEnabled,
-      isDefault: services.isDefault,
-      inquiryFormConfig: services.inquiryFormConfig,
-      inquiryPageConfig: services.inquiryPageConfig,
-    })
-    .from(businesses)
-    .innerJoin(
-      services,
-      and(
-        eq(services.businessId, businesses.id),
-        serviceSlug
-          ? eq(services.slug, serviceSlug)
-          : eq(services.isDefault, true),
-        isNull(services.archivedAt),
-      ),
-    )
-    .where(eq(businesses.id, businessId))
-    .limit(1);
-
-  if (!row) {
-    return null;
-  }
-
-  const businessType = normalizeBusinessType(row.businessType);
-
-  return {
-    id: row.id,
-    name: row.name,
-    slug: row.slug,
-    plan: resolveDeploymentPlan(row.plan),
     serviceId: row.serviceId,
     serviceName: row.serviceName,
     serviceSlug: row.serviceSlug,
@@ -535,32 +457,6 @@ export async function getServiceEditorForBusiness(
     activeFormCount: activeFormRows.length,
     submittedInquiryCount: inquiryRows.length,
   };
-}
-
-export async function getDefaultServiceForBusiness(
-  businessId: string,
-) {
-  "use cache";
-
-  cacheLife(settingsBusinessCacheLife);
-  cacheTag(...getServicesCacheTags(businessId));
-
-  const [form] = await db
-    .select({
-      id: services.id,
-      slug: services.slug,
-    })
-    .from(services)
-    .where(
-      and(
-        eq(services.businessId, businessId),
-        eq(services.isDefault, true),
-        isNull(services.archivedAt),
-      ),
-    )
-    .limit(1);
-
-  return form ?? null;
 }
 
 export async function getBusinessLogoAssetForBusiness(businessId: string) {

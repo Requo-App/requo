@@ -31,9 +31,11 @@ import "./load-env";
 
 import { getModelCatalog } from "../lib/ai/catalog";
 import { diffCatalogAgainstLive } from "../lib/ai/catalog-drift";
-import { EMBEDDING_MODEL_ID } from "../lib/ai/embedding-constants";
+import { getConfig } from "../lib/config/load";
+import { getKnownProviderIds } from "../lib/config/ai";
 
 const PROBE = process.argv.includes("--probe");
+const OFFLINE = process.argv.includes("--offline");
 const ALLOW_MISSING =
   process.argv.includes("--allow-missing") ||
   process.env.CATALOG_DRIFT_ALLOW_MISSING === "1";
@@ -45,7 +47,10 @@ const ALLOW_MISSING =
  * callers fall back to lexical retrieval, so a model retired upstream disables
  * semantic search silently. Nothing else in this repo would notice.
  */
-const OFF_CATALOG_MODEL_IDS: string[] = [EMBEDDING_MODEL_ID];
+function offCatalogModelIds(): string[] {
+  const { embeddings } = getConfig().ai;
+  return [`${embeddings.providerId}:${embeddings.model}`];
+}
 
 type ProviderSpec = {
   name: string;
@@ -193,11 +198,25 @@ async function main() {
   const catalogIds = catalog.map((e) => e.modelId);
   // Compared against the listing, but never probed: a generateText call on an
   // embedding model fails for reasons that say nothing about availability.
-  const listingIds = [...catalogIds, ...OFF_CATALOG_MODEL_IDS];
+  const listingIds = [...catalogIds, ...offCatalogModelIds()];
+  const prefixes = getKnownProviderIds();
   let failures = 0;
   let skipped = 0;
 
+  if (OFFLINE) {
+    console.info(
+      `[catalog-drift] OFFLINE: ${catalogIds.length} configured model(s); structural validation passed (config loader validated cross-references).`,
+    );
+    return;
+  }
+
   for (const provider of providers()) {
+    // Custom endpoints may be private (Ollama, vLLM); never probe them.
+    if (provider.name === "custom") {
+      console.info("[catalog-drift] SKIP: custom endpoints are not queried by default.");
+      skipped += 1;
+      continue;
+    }
     const missingEnv = provider.envKeys.filter(
       (k) => !(process.env[k] ?? "").trim(),
     );
@@ -230,7 +249,7 @@ async function main() {
       const pname = prefix === "google" ? "gemini" : prefix;
       return pname === provider.name;
     });
-    const { missing } = diffCatalogAgainstLive(expected, live);
+    const { missing } = diffCatalogAgainstLive(expected, live, prefixes);
     if (missing.length > 0) {
       console.error(
         `[catalog-drift] FAIL: ${provider.name}: catalog names ${missing.length} identifier(s) the provider no longer serves: ${missing.join(", ")}`,

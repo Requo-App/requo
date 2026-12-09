@@ -37,7 +37,9 @@ import { Funnel } from "../primitives/funnel";
 import { Stat, StatGrid } from "../primitives/stat";
 import { UsageMeter } from "../primitives/usage-meter";
 import { AnalyticsKpiCard, type AnalyticsKpiStat } from "../kpi/analytics-kpi-card";
-import { LazyDonut, LazyRevenueChart, LazyTrendChart } from "../charts/lazy-charts";
+import { RevenueChart } from "../charts/revenue-chart";
+import { TrendChart } from "../charts/trend-chart";
+import { Donut } from "../primitives/donut";
 import { AnalyticsFirstRunEmpty, AnalyticsRangeEmpty } from "../states/analytics-empty";
 
 export type OverviewSectionProps = {
@@ -310,7 +312,7 @@ export async function OverviewTrendCards(props: OverviewSectionProps) {
             id: "pipeline",
             label: "Pipeline",
             chart: (
-              <LazyTrendChart
+              <TrendChart
                 points={data.series}
                 showCompare={compare}
                 currency={currency}
@@ -345,7 +347,7 @@ export async function OverviewTrendCards(props: OverviewSectionProps) {
             id: "traffic",
             label: "Traffic",
             chart: (
-              <LazyTrendChart
+              <TrendChart
                 points={data.series}
                 showCompare={compare}
                 currency={currency}
@@ -384,7 +386,7 @@ export async function OverviewTrendCards(props: OverviewSectionProps) {
         description="Won value per bucket, with the average accepted deal as a line."
         info="Bars are the value of quotes accepted in each bucket. The line is the average size of those quotes."
         chart={
-          <LazyRevenueChart
+          <RevenueChart
             points={data.series}
             currency={currency}
             ariaLabel={`Revenue won for ${props.window.label}`}
@@ -483,7 +485,7 @@ export async function OverviewOutcomesCard(props: OverviewSectionProps) {
         total === 0 ? (
           <EmptyState label="No quotes sent in this period." />
         ) : (
-          <LazyDonut
+          <Donut
             slices={slices}
             centerValue={formatNumber(total)}
             centerLabel="Quotes"

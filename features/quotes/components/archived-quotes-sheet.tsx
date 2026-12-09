@@ -27,7 +27,7 @@ import {
 import { Spinner } from "@/components/ui/spinner";
 import { FilterPills } from "@/components/shared/filter-pills";
 import { QuoteStatusBadge } from "@/features/quotes/components/quote-status-badge";
-import { bulkRestoreQuotesAction } from "@/features/quotes/actions";
+import { bulkRestoreQuotesAction } from "@/features/quotes/actions-bulk";
 import { formatQuoteDate, formatQuoteMoney } from "@/features/quotes/utils";
 import type {
   DashboardQuoteListItem,

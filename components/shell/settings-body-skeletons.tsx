@@ -11,15 +11,6 @@ import { cn } from "@/lib/utils";
  * broader skeletons in `dashboard-settings-skeleton.tsx` include).
  */
 
-function FieldSkeleton({ className }: { className?: string }) {
-  return (
-    <div className="grid gap-3">
-      <Skeleton className="h-4 w-24 rounded-md" />
-      <Skeleton className={className ?? "h-9 rounded-md sm:h-8"} />
-    </div>
-  );
-}
-
 function CardSkeleton({
   children,
   className,
@@ -545,29 +536,6 @@ export function BusinessEmailTemplateStaticFallback({
   );
 }
 
-export function SettingsFormBodySkeleton() {
-  return (
-    <div className="dashboard-side-stack">
-      <CardSkeleton>
-        <TitleBlock />
-        <div className="grid gap-4">
-          <FieldSkeleton />
-          <FieldSkeleton />
-          <FieldSkeleton className="h-20 rounded-md" />
-        </div>
-        <div className="flex justify-end">
-          <Skeleton className="h-9 w-32 rounded-md sm:h-8" />
-        </div>
-      </CardSkeleton>
-      <CardSkeleton>
-        <TitleBlock titleWidth="w-32" descriptionWidth="w-48" />
-        <FieldSkeleton />
-        <FieldSkeleton className="h-20 rounded-md" />
-      </CardSkeleton>
-    </div>
-  );
-}
-
 export function SettingsCollectionBodySkeleton() {
   return (
     <div className="dashboard-side-stack">
@@ -599,88 +567,6 @@ export function SettingsCollectionBodySkeleton() {
         </div>
       </CardSkeleton>
     </div>
-  );
-}
-
-export function SettingsPricingBodySkeleton() {
-  return (
-    <div className="flex flex-col gap-4">
-      {/* Stats summary */}
-      <div className="grid gap-3 sm:grid-cols-3">
-        {Array.from({ length: 3 }).map((_, i) => (
-          <div className="flex items-start gap-3 rounded-xl border border-border/75 bg-card/97 p-4" key={i}>
-            <Skeleton className="size-8 rounded-lg" />
-            <div className="min-w-0 flex-1 space-y-2 py-0.5">
-              <Skeleton className="h-3 w-16 rounded-md" />
-              <Skeleton className="h-6 w-12 rounded-md" />
-              <Skeleton className="h-3 w-20 rounded-md" />
-            </div>
-          </div>
-        ))}
-      </div>
-
-      {/* Toolbar: tabs + add button */}
-      <div className="flex flex-col gap-3">
-        <Skeleton className="h-9 w-full max-w-[20rem] rounded-md sm:h-8" />
-        <div className="flex flex-wrap gap-2">
-          <Skeleton className="h-9 w-32 rounded-md sm:h-8" />
-          <Skeleton className="h-9 w-28 rounded-md sm:h-8" />
-        </div>
-      </div>
-
-      {/* Entries list */}
-      <div className="overflow-hidden rounded-xl border border-border/75">
-        <div className="divide-y divide-border/60">
-          {Array.from({ length: 4 }).map((_, index) => (
-            <div
-              className="flex items-start gap-3 px-4 py-2.5 sm:items-center sm:gap-4 sm:px-4 sm:py-3"
-              key={index}
-            >
-              <Skeleton className="mt-0.5 size-8 rounded-lg sm:mt-0" />
-              <div className="flex min-w-0 flex-1 flex-col gap-2 sm:flex-row sm:items-center sm:gap-4">
-                <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-                  <div className="flex items-center gap-2">
-                    <Skeleton className="h-4 w-32 rounded-md" />
-                    <Skeleton className="h-4 w-16 rounded-full" />
-                  </div>
-                  <Skeleton className="h-3 w-48 rounded-md" />
-                </div>
-                <Skeleton className="h-4 w-16 shrink-0 rounded-md" />
-              </div>
-              <Skeleton className="size-8 shrink-0 rounded-md" />
-            </div>
-          ))}
-        </div>
-      </div>
-    </div>
-  );
-}
-
-export function BillingStatusCardBodySkeleton() {
-  return (
- <section className="section-panel">
-      <div className="flex flex-col gap-4">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-          <div className="space-y-2">
-            <Skeleton className="h-4 w-20 rounded-md" />
-            <Skeleton className="h-5 w-40 rounded-md" />
-            <Skeleton className="h-4 w-60 rounded-md" />
-          </div>
-          <Skeleton className="h-9 w-32 rounded-md sm:h-8" />
-        </div>
-        <div className="grid gap-4 sm:grid-cols-3">
-          {Array.from({ length: 3 }).map((_, index) => (
-            <div className="info-tile" key={index}>
-              <div className="flex flex-col gap-2">
-                <Skeleton className="h-3 w-20 rounded-md" />
-                <Skeleton className="h-6 w-24 rounded-md" />
-                <Skeleton className="h-3 w-28 rounded-md" />
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
-    </section>
   );
 }
 
@@ -721,71 +607,6 @@ export function ManagerBodySkeleton() {
             <Skeleton className="h-8 w-8 rounded-md justify-self-end" />
           </div>
         ))}
-      </div>
-    </div>
-  );
-}
-
-export function AiSettingsBodySkeleton() {
-  return (
-    <div className="flex flex-col gap-8">
-      {/* Top settings card skeleton */}
-      <div className="rounded-xl border border-border/75 bg-card/97 p-5 sm:p-6">
-        <div className="flex items-start justify-between gap-4">
-          <div className="flex items-start gap-3.5">
-            <Skeleton className="size-8 rounded-lg" />
-            <div className="space-y-1.5">
-              <Skeleton className="h-5 w-32 rounded-md" />
-              <Skeleton className="h-4 w-72 max-w-full rounded-md" />
-            </div>
-          </div>
-          <Skeleton className="h-6 w-14 rounded-full" />
-        </div>
-      </div>
-
-      {/* Knowledge stats skeleton */}
-      <div className="grid gap-3 sm:grid-cols-3">
-        {Array.from({ length: 3 }).map((_, i) => (
-          <div
-            className="flex items-start gap-3 rounded-xl border border-border/75 bg-card/97 p-4"
-            key={i}
-          >
-            <Skeleton className="size-8 rounded-lg" />
-            <div className="min-w-0 flex-1 space-y-2 py-0.5">
-              <Skeleton className="h-3 w-16 rounded-md" />
-              <Skeleton className="h-6 w-12 rounded-md" />
-              <Skeleton className="h-3 w-20 rounded-md" />
-            </div>
-          </div>
-        ))}
-      </div>
-
-      {/* Toolbar skeleton */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <Skeleton className="h-9 w-48 rounded-md sm:h-8" />
-        <div className="flex gap-2">
-          <Skeleton className="h-9 w-32 rounded-md sm:h-8" />
-          <Skeleton className="h-9 w-28 rounded-md sm:h-8" />
-        </div>
-      </div>
-
-      {/* List skeleton */}
-      <div className="overflow-hidden rounded-xl border border-border/75">
-        <div className="divide-y divide-border/60">
-          {Array.from({ length: 3 }).map((_, index) => (
-            <div
-              className="flex items-center gap-4 px-5 py-4"
-              key={index}
-            >
-              <Skeleton className="size-8 rounded-lg" />
-              <div className="min-w-0 flex-1 space-y-2">
-                <Skeleton className="h-4 w-40 rounded-md" />
-                <Skeleton className="h-3 w-64 rounded-md" />
-              </div>
-              <Skeleton className="size-8 rounded-md" />
-            </div>
-          ))}
-        </div>
       </div>
     </div>
   );

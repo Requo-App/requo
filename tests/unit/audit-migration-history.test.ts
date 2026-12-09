@@ -1,9 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
-import {
-  auditMigrationHistory,
-  type JournalEntry,
-} from "../../scripts/audit-migration-history";
+import { auditMigrationHistory, type JournalEntry } from "../../scripts/audit-migration-history";
 
 function journal(...tags: string[]): JournalEntry[] {
   return tags.map((tag, idx) => ({ idx, tag }));
@@ -77,18 +74,12 @@ describe("migration history audit", () => {
 
   it("rejects replacing a historical 0021 migration with a new tag", () => {
     const result = auditMigrationHistory({
-      sqlFiles: [
-        "0021_invoice_payment_tracking.sql",
-        "0021_replacement.sql",
-      ],
-      journalEntries: journal(
-        "0021_invoice_payment_tracking",
-        "0021_replacement",
-      ),
+      sqlFiles: ["0021_invoice_payment_tracking.sql", "0021_replacement.sql"],
+      journalEntries: journal("0021_invoice_payment_tracking", "0021_replacement"),
     });
 
     expect(result.errors).toContainEqual(
-      expect.stringContaining('found 0021_invoice_payment_tracking, 0021_replacement'),
+      expect.stringContaining("found 0021_invoice_payment_tracking, 0021_replacement"),
     );
   });
 
@@ -102,7 +93,7 @@ describe("migration history audit", () => {
       expect.stringContaining("drizzle/0001_extra.sql is not present"),
     );
     expect(result.errors).toContainEqual(
-      expect.stringContaining("journal entry \"0002_missing\" has no matching"),
+      expect.stringContaining('journal entry "0002_missing" has no matching'),
     );
   });
 
@@ -115,12 +106,8 @@ describe("migration history audit", () => {
       ],
     });
 
-    expect(result.errors).toContainEqual(
-      expect.stringContaining("out of prefix order"),
-    );
-    expect(result.errors).toContain(
-      "journal idx values must be contiguous from 0",
-    );
+    expect(result.errors).toContainEqual(expect.stringContaining("out of prefix order"));
+    expect(result.errors).toContain("journal idx values must be contiguous from 0");
   });
 
   it("rejects malformed migration filenames", () => {
@@ -132,7 +119,7 @@ describe("migration history audit", () => {
     expect(result.errors).toEqual(
       expect.arrayContaining([
         expect.stringContaining("must match NNNN_snake_case.sql"),
-        expect.stringContaining("journal entry \"0000_init\" has no matching"),
+        expect.stringContaining('journal entry "0000_init" has no matching'),
       ]),
     );
   });

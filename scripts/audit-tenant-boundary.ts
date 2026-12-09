@@ -1,4 +1,4 @@
-#!/usr/bin/env tsx
+#!/usr/bin/env vpx
 /**
  * Audit: tenant boundary
  *
@@ -56,8 +56,16 @@ const SKIP_DIRS = new Set(["node_modules", ".next", ".git", "dist", "build"]);
 export const ACTION_ALLOWLIST: Readonly<Record<string, string>> = {
   "features/admin/confirm-actions.ts":
     "Password re-confirmation actions consume confirm tokens directly; split into a server-only module when the action is refactored.",
-  "features/admin/mutations.ts":
-    "Single entry point for admin mutations, which run audit-log transactions across users and businesses.",
+  "features/admin/mutations-billing.ts":
+    "Admin billing mutations run audit-log transactions directly; the per-module split of the former single mutations.ts entry point.",
+  "features/admin/mutations-businesses.ts":
+    "Admin business mutations run audit-log transactions directly; the per-module split of the former single mutations.ts entry point.",
+  "features/admin/mutations-emails.ts":
+    "Admin email mutations retry sends and write audit rows directly; the per-module split of the former single mutations.ts entry point.",
+  "features/admin/mutations-impersonation.ts":
+    "Impersonation start/stop actions write session state directly; route-handler-only callers, formerly part of mutations.ts.",
+  "features/admin/mutations-users.ts":
+    "Admin user mutations run audit-log transactions directly; the per-module split of the former single mutations.ts entry point.",
   "features/agent/actions.ts":
     "Public Agent session bootstrap reads agent sessions before a business context exists.",
   "features/business-members/actions.ts":
@@ -121,33 +129,25 @@ function hasDirective(sourceFile: ts.SourceFile, directive: string): boolean {
   const [first] = sourceFile.statements;
   return Boolean(
     first &&
-      ts.isExpressionStatement(first) &&
-      ts.isStringLiteral(first.expression) &&
-      first.expression.text === directive,
+    ts.isExpressionStatement(first) &&
+    ts.isStringLiteral(first.expression) &&
+    first.expression.text === directive,
   );
 }
 
-function resolveLocalSpecifier(
-  fromRelPath: string,
-  specifier: string,
-): string | null {
+function resolveLocalSpecifier(fromRelPath: string, specifier: string): string | null {
   if (specifier.startsWith("@/")) {
     return path.normalize(path.join(ROOT, specifier.slice(2)));
   }
 
   if (specifier.startsWith(".")) {
-    return path.normalize(
-      path.resolve(ROOT, path.dirname(fromRelPath), specifier),
-    );
+    return path.normalize(path.resolve(ROOT, path.dirname(fromRelPath), specifier));
   }
 
   return null;
 }
 
-function restrictedImportName(
-  fromRelPath: string,
-  specifier: string,
-): string | null {
+function restrictedImportName(fromRelPath: string, specifier: string): string | null {
   if (specifier === DRIZZLE_MODULE || specifier.startsWith(`${DRIZZLE_MODULE}/`)) {
     return DRIZZLE_MODULE;
   }
@@ -172,10 +172,7 @@ function restrictedImportName(
   return null;
 }
 
-export function isUiBoundary(
-  relPath: string,
-  sourceFile: ts.SourceFile,
-): boolean {
+export function isUiBoundary(relPath: string, sourceFile: ts.SourceFile): boolean {
   if (relPath.startsWith("components/")) return true;
   if (relPath.startsWith("features/") && relPath.includes("/components/")) {
     return true;
@@ -192,13 +189,9 @@ export function isUiBoundary(
   return true;
 }
 
-export function isActionModule(
-  relPath: string,
-  sourceFile: ts.SourceFile,
-): boolean {
+export function isActionModule(relPath: string, sourceFile: ts.SourceFile): boolean {
   return (
-    /(?:^|\/)(?:[\w-]*-)?actions\.tsx?$/.test(relPath) ||
-    hasDirective(sourceFile, "use server")
+    /(?:^|\/)(?:[\w-]*-)?actions\.tsx?$/.test(relPath) || hasDirective(sourceFile, "use server")
   );
 }
 
@@ -266,8 +259,7 @@ function main(): number {
 }
 
 const invokedDirectly =
-  process.argv[1] !== undefined &&
-  import.meta.url === pathToFileURL(process.argv[1]).href;
+  process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href;
 
 if (invokedDirectly) {
   process.exit(main());

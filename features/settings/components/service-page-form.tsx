@@ -11,12 +11,6 @@ import { Eye } from "lucide-react";
 import { FloatingFormActions } from "@/components/shared/floating-form-actions";
 import { useActionStateWithSonner } from "@/hooks/use-action-state-with-sonner";
 import { useDeferredRefresh } from "@/hooks/use-deferred-refresh";
-import {
-  Accordion,
-  AccordionContent,
-  AccordionItem,
-  AccordionTrigger,
-} from "@/components/ui/accordion";
 import { Button } from "@/components/ui/button";
 import { getFieldError } from "@/lib/action-state";
 import {
@@ -40,14 +34,11 @@ import type { DragEndEvent } from "@dnd-kit/core";
 import { arrayMove } from "@dnd-kit/sortable";
 
 import {
-  BasicsSection,
-  ContentSection,
-  LayoutSection,
-  CardsSection,
-  ShowcaseSection,
-  ContactSection,
   CropDialog,
 } from "./service-page-sections";
+
+import { ServicePageHiddenInputs } from "./service-page-form-hidden-inputs";
+import { ServicePageAccordion } from "./service-page-form-accordion";
 
 type ServicePageFormProps = {
   action: (
@@ -532,62 +523,20 @@ export function ServicePageForm({
       className="form-stack pb-28"
       ref={formRef}
     >
-      {/* The service inherits the business's template; it is not editable
-          here. Template changes happen in Settings → Template. */}
-      <input
-        name="businessType"
-        type="hidden"
-        value={settings.businessType}
+      <ServicePageHiddenInputs
+        businessType={settings.businessType}
+        cards={cards}
+        effectiveShowShowcaseImage={effectiveShowShowcaseImage}
+        effectiveShowSupportingCards={effectiveShowSupportingCards}
+        effectiveTemplate={effectiveTemplate}
+        mobileLayout={mobileLayout}
+        publicInquiryEnabled={settings.publicInquiryEnabled}
+        showBusinessContact={showBusinessContact}
+        showcaseImageCrop={showcaseImageCrop}
+        showcaseImageFrame={showcaseImageFrame}
+        showcaseImageSize={showcaseImageSize}
+        showcaseImageUrl={showcaseImageUrl}
       />
-      <input
-        name="publicInquiryEnabled"
-        type="hidden"
-        value={String(settings.publicInquiryEnabled)}
-      />
-      <input name="template" type="hidden" value={effectiveTemplate} />
-      <input name="mobileLayout" type="hidden" value={mobileLayout} />
-      <input
-        name="showSupportingCards"
-        type="hidden"
-        value={String(effectiveShowSupportingCards)}
-      />
-      <input
-        name="showShowcaseImage"
-        type="hidden"
-        value={String(effectiveShowShowcaseImage)}
-      />
-      <input
-        name="showBusinessContact"
-        type="hidden"
-        value={String(showBusinessContact)}
-      />
-      <input name="showcaseImageUrl" type="hidden" value={showcaseImageUrl} />
-      <input
-        name="showcaseImageFrame"
-        type="hidden"
-        value={showcaseImageFrame}
-      />
-      <input
-        name="showcaseImageSize"
-        type="hidden"
-        value={showcaseImageSize}
-      />
-      <input
-        name="showcaseImageCropX"
-        type="hidden"
-        value={String(showcaseImageCrop.x)}
-      />
-      <input
-        name="showcaseImageCropY"
-        type="hidden"
-        value={String(showcaseImageCrop.y)}
-      />
-      <input
-        name="showcaseImageCropZoom"
-        type="hidden"
-        value={String(showcaseImageCrop.zoom)}
-      />
-      <input name="cards" type="hidden" value={JSON.stringify(cards)} />
 
       <div className="flex flex-col gap-5 sm:gap-6">
         <div className="flex flex-col gap-1.5 sm:px-2">
@@ -599,232 +548,95 @@ export function ServicePageForm({
           </p>
         </div>
 
-        <Accordion
-          type="multiple"
-          defaultValue={["basics", "content"]}
-          className="flex flex-col gap-3"
-        >
-          <AccordionItem value="basics" data-padding="none" className="section-panel border-none p-0">
-            <AccordionTrigger className="gap-4 px-5 py-4 hover:no-underline sm:px-6">
-              <div className="flex flex-col gap-0.5">
-                <span className="font-heading text-base font-semibold tracking-tight text-foreground">
-                  Basics
-                </span>
-                <span className="text-sm font-normal text-muted-foreground">
-                  Service name and link
-                </span>
-              </div>
-            </AccordionTrigger>
-            <AccordionContent className="px-0 pb-0">
-              <div className="border-t border-border/60 px-5 pt-5 pb-5 sm:px-6 sm:pb-6">
-                <BasicsSection
-                  serviceName={serviceName}
-                  serviceSlug={serviceSlug}
-                  isPending={isPending}
-                  nameError={nameError}
-                  slugError={slugError}
-                  settingsSlug={settings.slug}
-                  onServiceNameChange={setServiceName}
-                  onServiceSlugChange={setServiceSlug}
-                />
-              </div>
-            </AccordionContent>
-          </AccordionItem>
-
-          <AccordionItem value="content" data-padding="none" className="section-panel border-none p-0">
-            <AccordionTrigger className="gap-4 px-5 py-4 hover:no-underline sm:px-6">
-              <div className="flex flex-col gap-0.5">
-                <span className="font-heading text-base font-semibold tracking-tight text-foreground">
-                  Content
-                </span>
-                <span className="text-sm font-normal text-muted-foreground">
-                  Headline, form heading, and page copy
-                </span>
-              </div>
-            </AccordionTrigger>
-            <AccordionContent className="px-0 pb-0">
-              <div className="border-t border-border/60 px-5 pt-5 pb-5 sm:px-6 sm:pb-6">
-                <ContentSection
-                  headline={headline}
-                  formTitle={formTitle}
-                  thankYouMessage={thankYouMessage}
-                  eyebrow={eyebrow}
-                  brandTagline={brandTagline}
-                  description={description}
-                  formDescription={formDescription}
-                  isPending={isPending}
-                  pageCustomizationLocked={pageCustomizationLocked}
-                  plan={settings.plan}
-                  businessName={settings.name}
-                  shortDescription={settings.shortDescription}
-                  headlineError={headlineError}
-                  formTitleError={formTitleError}
-                  thankYouMessageError={thankYouMessageError}
-                  eyebrowError={eyebrowError}
-                  brandTaglineError={brandTaglineError}
-                  descriptionError={descriptionError}
-                  formDescriptionError={formDescriptionError}
-                  onHeadlineChange={setHeadline}
-                  onFormTitleChange={setFormTitle}
-                  onThankYouMessageChange={setThankYouMessage}
-                  onEyebrowChange={setEyebrow}
-                  onBrandTaglineChange={setBrandTagline}
-                  onDescriptionChange={setDescription}
-                  onFormDescriptionChange={setFormDescription}
-                />
-              </div>
-            </AccordionContent>
-          </AccordionItem>
-
-          <AccordionItem value="layout" data-padding="none" className="section-panel border-none p-0">
-            <AccordionTrigger className="gap-4 px-5 py-4 hover:no-underline sm:px-6">
-              <div className="flex flex-col gap-0.5">
-                <span className="font-heading text-base font-semibold tracking-tight text-foreground">
-                  Layout
-                </span>
-                <span className="text-sm font-normal text-muted-foreground">
-                  Template, mobile layout, and branding
-                </span>
-              </div>
-            </AccordionTrigger>
-            <AccordionContent className="px-0 pb-0">
-              <div className="border-t border-border/60 px-5 pt-5 pb-5 sm:px-6 sm:pb-6">
-                <LayoutSection
-                  effectiveTemplate={effectiveTemplate}
-                  mobileLayout={mobileLayout}
-                  isPending={isPending}
-                  pageCustomizationLocked={pageCustomizationLocked}
-                  plan={settings.plan}
-                  templateError={templateError}
-                  logoPreviewUrl={logoPreviewUrl}
-                  generalSettingsHref={generalSettingsHref}
-                  settingsHref={settingsHref}
-                  businessName={settings.name}
-                  onTemplateChange={setTemplate}
-                  onMobileLayoutChange={setMobileLayout}
-                />
-              </div>
-            </AccordionContent>
-          </AccordionItem>
-
-          {(effectiveTemplate !== "no_supporting_cards" || pageCustomizationLocked) ? (
-            <AccordionItem value="cards" data-padding="none" className="section-panel border-none p-0">
-              <AccordionTrigger className="gap-4 px-5 py-4 hover:no-underline sm:px-6">
-                <div className="flex flex-col gap-0.5">
-                  <span className="font-heading text-base font-semibold tracking-tight text-foreground">
-                    Supporting cards
-                  </span>
-                  <span className="text-sm font-normal text-muted-foreground">
-                    Short prompts shown beside the form
-                    {cards.length > 0 ? ` · ${cards.length} card${cards.length === 1 ? "" : "s"}` : ""}
-                  </span>
-                </div>
-              </AccordionTrigger>
-              <AccordionContent className="px-0 pb-0">
-                <div className="border-t border-border/60 px-5 pt-5 pb-5 sm:px-6 sm:pb-6">
-                  <CardsSection
-                    cards={cards}
-                    effectiveShowSupportingCards={effectiveShowSupportingCards}
-                    isPending={isPending}
-                    pageCustomizationLocked={pageCustomizationLocked}
-                    plan={settings.plan}
-                    hasReachedCardLimit={hasReachedCardLimit}
-                    prefersReducedMotion={prefersReducedMotion}
-                    cardsError={cardsError}
-                    onAddCard={addCard}
-                    onRemoveCard={removeCard}
-                    onUpdateCard={updateCard}
-                    onCardDragEnd={handleCardDragEnd}
-                    onShowSupportingCardsChange={setShowSupportingCards}
-                  />
-                </div>
-              </AccordionContent>
-            </AccordionItem>
-          ) : null}
-
-          <AccordionItem value="showcase" data-padding="none" className="section-panel border-none p-0">
-            <AccordionTrigger className="gap-4 px-5 py-4 hover:no-underline sm:px-6">
-              <div className="flex flex-col gap-0.5">
-                <span className="font-heading text-base font-semibold tracking-tight text-foreground">
-                  Showcase image
-                </span>
-                <span className="text-sm font-normal text-muted-foreground">
-                  {effectiveShowShowcaseImage && showcaseImageUrl.trim()
-                    ? "Image visible on public page"
-                    : "Optional hero image"}
-                </span>
-              </div>
-            </AccordionTrigger>
-            <AccordionContent className="px-0 pb-0">
-              <div className="border-t border-border/60 px-5 pt-5 pb-5 sm:px-6 sm:pb-6">
-                <ShowcaseSection
-                  showcaseImageUrl={showcaseImageUrl}
-                  showcaseImageFrame={showcaseImageFrame}
-                  showcaseImageSize={showcaseImageSize}
-                  showcaseImageCrop={showcaseImageCrop}
-                  effectiveShowShowcaseImage={effectiveShowShowcaseImage}
-                  isPending={isPending}
-                  pageCustomizationLocked={pageCustomizationLocked}
-                  plan={settings.plan}
-                  showcaseImageUrlError={showcaseImageUrlError}
-                  showcaseImageFrameError={showcaseImageFrameError}
-                  showcaseImageSizeError={showcaseImageSizeError}
-                  cropError={null}
-                  showcaseImageCropXError={showcaseImageCropXError}
-                  showcaseImageCropYError={showcaseImageCropYError}
-                  showcaseImageCropZoomError={showcaseImageCropZoomError}
-                  onShowcaseImageUrlChange={setShowcaseImageUrl}
-                  onShowcaseImageFrameChange={setShowcaseImageFrame}
-                  onShowcaseImageSizeChange={setShowcaseImageSize}
-                  onShowShowcaseImageChange={setShowShowcaseImage}
-                  onOpenCropDialog={handleOpenCropDialog}
-                />
-              </div>
-            </AccordionContent>
-          </AccordionItem>
-
-          <AccordionItem value="contact" data-padding="none" className="section-panel border-none p-0">
-            <AccordionTrigger className="gap-4 px-5 py-4 hover:no-underline sm:px-6">
-              <div className="flex flex-col gap-0.5">
-                <span className="font-heading text-base font-semibold tracking-tight text-foreground">
-                  Business contact
-                </span>
-                <span className="text-sm font-normal text-muted-foreground">
-                  {showBusinessContact
-                    ? "Shown on the public form"
-                    : "Hidden from public page"}
-                </span>
-              </div>
-            </AccordionTrigger>
-            <AccordionContent className="px-0 pb-0">
-              <div className="border-t border-border/60 px-5 pt-5 pb-5 sm:px-6 sm:pb-6">
-                <ContactSection
-                  showBusinessContact={showBusinessContact}
-                  businessContactPhone={businessContactPhone}
-                  businessContactEmail={businessContactEmail}
-                  businessFacebookUrl={businessFacebookUrl}
-                  businessInstagramUrl={businessInstagramUrl}
-                  businessTwitterXUrl={businessTwitterXUrl}
-                  businessLinkedinUrl={businessLinkedinUrl}
-                  isPending={isPending}
-                  businessContactPhoneError={businessContactPhoneError}
-                  businessContactEmailError={businessContactEmailError}
-                  businessFacebookUrlError={businessFacebookUrlError}
-                  businessInstagramUrlError={businessInstagramUrlError}
-                  businessTwitterXUrlError={businessTwitterXUrlError}
-                  businessLinkedinUrlError={businessLinkedinUrlError}
-                  onShowBusinessContactChange={setShowBusinessContact}
-                  onBusinessContactPhoneChange={setBusinessContactPhone}
-                  onBusinessContactEmailChange={setBusinessContactEmail}
-                  onBusinessFacebookUrlChange={setBusinessFacebookUrl}
-                  onBusinessInstagramUrlChange={setBusinessInstagramUrl}
-                  onBusinessTwitterXUrlChange={setBusinessTwitterXUrl}
-                  onBusinessLinkedinUrlChange={setBusinessLinkedinUrl}
-                />
-              </div>
-            </AccordionContent>
-          </AccordionItem>
-        </Accordion>
+        <ServicePageAccordion
+          brandTagline={brandTagline}
+          brandTaglineError={brandTaglineError}
+          businessContactEmail={businessContactEmail}
+          businessContactEmailError={businessContactEmailError}
+          businessContactPhone={businessContactPhone}
+          businessContactPhoneError={businessContactPhoneError}
+          businessFacebookUrl={businessFacebookUrl}
+          businessFacebookUrlError={businessFacebookUrlError}
+          businessInstagramUrl={businessInstagramUrl}
+          businessInstagramUrlError={businessInstagramUrlError}
+          businessLinkedinUrl={businessLinkedinUrl}
+          businessLinkedinUrlError={businessLinkedinUrlError}
+          businessName={settings.name}
+          businessTwitterXUrl={businessTwitterXUrl}
+          businessTwitterXUrlError={businessTwitterXUrlError}
+          cards={cards}
+          cardsError={cardsError}
+          description={description}
+          descriptionError={descriptionError}
+          effectiveShowShowcaseImage={effectiveShowShowcaseImage}
+          effectiveShowSupportingCards={effectiveShowSupportingCards}
+          effectiveTemplate={effectiveTemplate}
+          eyebrow={eyebrow}
+          eyebrowError={eyebrowError}
+          formDescription={formDescription}
+          formDescriptionError={formDescriptionError}
+          formTitle={formTitle}
+          formTitleError={formTitleError}
+          generalSettingsHref={generalSettingsHref}
+          hasReachedCardLimit={hasReachedCardLimit}
+          headline={headline}
+          headlineError={headlineError}
+          isPending={isPending}
+          logoPreviewUrl={logoPreviewUrl}
+          mobileLayout={mobileLayout}
+          nameError={nameError}
+          onAddCard={addCard}
+          onBrandTaglineChange={setBrandTagline}
+          onBusinessContactEmailChange={setBusinessContactEmail}
+          onBusinessContactPhoneChange={setBusinessContactPhone}
+          onBusinessFacebookUrlChange={setBusinessFacebookUrl}
+          onBusinessInstagramUrlChange={setBusinessInstagramUrl}
+          onBusinessLinkedinUrlChange={setBusinessLinkedinUrl}
+          onBusinessTwitterXUrlChange={setBusinessTwitterXUrl}
+          onCardDragEnd={handleCardDragEnd}
+          onDescriptionChange={setDescription}
+          onEyebrowChange={setEyebrow}
+          onFormDescriptionChange={setFormDescription}
+          onFormTitleChange={setFormTitle}
+          onHeadlineChange={setHeadline}
+          onMobileLayoutChange={setMobileLayout}
+          onOpenCropDialog={handleOpenCropDialog}
+          onRemoveCard={removeCard}
+          onServiceNameChange={setServiceName}
+          onServiceSlugChange={setServiceSlug}
+          onShowBusinessContactChange={setShowBusinessContact}
+          onShowShowcaseImageChange={setShowShowcaseImage}
+          onShowSupportingCardsChange={setShowSupportingCards}
+          onShowcaseImageFrameChange={setShowcaseImageFrame}
+          onShowcaseImageSizeChange={setShowcaseImageSize}
+          onShowcaseImageUrlChange={setShowcaseImageUrl}
+          onTemplateChange={setTemplate}
+          onThankYouMessageChange={setThankYouMessage}
+          onUpdateCard={updateCard}
+          pageCustomizationLocked={pageCustomizationLocked}
+          plan={settings.plan}
+          prefersReducedMotion={prefersReducedMotion}
+          serviceName={serviceName}
+          serviceSlug={serviceSlug}
+          settingsHref={settingsHref}
+          settingsSlug={settings.slug}
+          shortDescription={settings.shortDescription}
+          showcaseImageCrop={showcaseImageCrop}
+          showcaseImageCropXError={showcaseImageCropXError}
+          showcaseImageCropYError={showcaseImageCropYError}
+          showcaseImageCropZoomError={showcaseImageCropZoomError}
+          showcaseImageFrame={showcaseImageFrame}
+          showcaseImageFrameError={showcaseImageFrameError}
+          showcaseImageSize={showcaseImageSize}
+          showcaseImageSizeError={showcaseImageSizeError}
+          showcaseImageUrl={showcaseImageUrl}
+          showcaseImageUrlError={showcaseImageUrlError}
+          showBusinessContact={showBusinessContact}
+          slugError={slugError}
+          templateError={templateError}
+          thankYouMessage={thankYouMessage}
+          thankYouMessageError={thankYouMessageError}
+        />
       </div>
 
       <FloatingFormActions
@@ -853,7 +665,7 @@ export function ServicePageForm({
   );
 }
 
-function normalizeOptionalTextDraft(value: string) {
+export function normalizeOptionalTextDraft(value: string) {
   const trimmedValue = value.trim();
   return trimmedValue ? trimmedValue : undefined;
 }

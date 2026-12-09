@@ -30,7 +30,7 @@ import { DataTable } from "../primitives/data-table";
 import { Funnel } from "../primitives/funnel";
 import { Stat, StatGrid } from "../primitives/stat";
 import { UsageMeter } from "../primitives/usage-meter";
-import { LazyFollowUpComparisonChart } from "../charts/lazy-charts";
+import { FollowUpComparisonChart } from "../charts/follow-up-comparison-chart";
 import { AnalyticsRangeEmpty } from "../states/analytics-empty";
 
 /**
@@ -145,7 +145,7 @@ export async function OperationsFollowUpRow(props: OperationsSectionProps) {
               <p className="text-sm text-foreground">
                 {effectivenessHeadline(data.effectiveness)}
               </p>
-              <LazyFollowUpComparisonChart
+              <FollowUpComparisonChart
                 effectiveness={data.effectiveness}
                 ariaLabel="Response and acceptance rates with and without follow-ups"
               />

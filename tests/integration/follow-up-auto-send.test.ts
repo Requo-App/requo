@@ -1,4 +1,4 @@
-import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { eq } from "drizzle-orm";
 
 /**
@@ -38,21 +38,9 @@ vi.mock("@/lib/env", async (importOriginal) => ({
 }));
 
 import { processAutomaticFollowUpSends } from "@/features/follow-ups/jobs/auto-send";
-import {
-  businesses,
-  businessSubscriptions,
-  followUps,
-  inquiries,
-  quotes,
-} from "@/lib/db/schema";
-import {
-  sendFollowUpAutoSendEmail,
-  sendQuoteAutoFollowUpEmail,
-} from "@/lib/email/transactional";
-import {
-  getDailyAutoFollowUpSendCount,
-  getMonthlyAutoFollowUpSendCount,
-} from "@/lib/plans/usage";
+import { businesses, businessSubscriptions, followUps, inquiries, quotes } from "@/lib/db/schema";
+import { sendFollowUpAutoSendEmail, sendQuoteAutoFollowUpEmail } from "@/lib/email/transactional";
+import { getDailyAutoFollowUpSendCount, getMonthlyAutoFollowUpSendCount } from "@/lib/plans/usage";
 
 import { closeTestDb, testDb } from "@/tests/support/db";
 import { derivePerFilePrefix } from "@/tests/support/prefix";
@@ -150,10 +138,7 @@ describe("follow-up auto-send job", () => {
 
   it("skips a business without the automatic-follow-up entitlement", async () => {
     await revokePlan();
-    await testDb
-      .update(businesses)
-      .set({ plan: "free" })
-      .where(eq(businesses.id, ids.businessId));
+    await testDb.update(businesses).set({ plan: "free" }).where(eq(businesses.id, ids.businessId));
 
     await insertAutomaticFollowUp("free_plan");
 
@@ -205,11 +190,12 @@ describe("follow-up auto-send job", () => {
 
   it("paginates past the first batch of existing rows", async () => {
     await revokePlan();
-    await testDb.update(businesses).set({ plan: "free" })
-      .where(eq(businesses.id, ids.businessId));
-    await Promise.all(Array.from({ length: 101 }, (_, index) =>
-      insertAutomaticFollowUp(`batch_${String(index).padStart(3, "0")}`),
-    ));
+    await testDb.update(businesses).set({ plan: "free" }).where(eq(businesses.id, ids.businessId));
+    await Promise.all(
+      Array.from({ length: 101 }, (_, index) =>
+        insertAutomaticFollowUp(`batch_${String(index).padStart(3, "0")}`),
+      ),
+    );
 
     const summary = await processAutomaticFollowUpSends();
 

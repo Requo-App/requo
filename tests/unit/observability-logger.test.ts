@@ -1,18 +1,10 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { runWithCorrelationId } from "@/lib/observability/correlation";
-import {
-  logDebug,
-  logError,
-  logInfo,
-  logWarn,
-  serializeError,
-} from "@/lib/observability/logger";
+import { logDebug, logError, logInfo, logWarn, serializeError } from "@/lib/observability/logger";
 
 function capture(spy: { mock: { calls: unknown[][] } }) {
-  return spy.mock.calls.map(
-    ([line]) => JSON.parse(String(line)) as Record<string, unknown>,
-  );
+  return spy.mock.calls.map(([line]) => JSON.parse(String(line)) as Record<string, unknown>);
 }
 
 afterEach(() => {
@@ -103,9 +95,7 @@ describe("structured logger", () => {
     const [entry] = capture(info);
 
     expect(entry.when).toBe("2026-01-02T03:04:05.000Z");
-    expect(entry.error).toEqual(
-      expect.objectContaining({ name: "Error", message: "boom" }),
-    );
+    expect(entry.error).toEqual(expect.objectContaining({ name: "Error", message: "boom" }));
     expect(entry.circular).toEqual({ name: "loop", self: "[circular]" });
   });
 
@@ -134,12 +124,8 @@ describe("structured logger", () => {
     logError("e", new Error("failed"));
     logDebug("d");
 
-    expect(capture(info)[0]).toEqual(
-      expect.objectContaining({ level: "info", event: "i" }),
-    );
-    expect(capture(warn)[0]).toEqual(
-      expect.objectContaining({ level: "warn", event: "w" }),
-    );
+    expect(capture(info)[0]).toEqual(expect.objectContaining({ level: "info", event: "i" }));
+    expect(capture(warn)[0]).toEqual(expect.objectContaining({ level: "warn", event: "w" }));
     expect(capture(error)[0]).toEqual(
       expect.objectContaining({
         level: "error",
@@ -147,9 +133,7 @@ describe("structured logger", () => {
         error: expect.objectContaining({ message: "failed" }),
       }),
     );
-    expect(capture(debug)[0]).toEqual(
-      expect.objectContaining({ level: "debug", event: "d" }),
-    );
+    expect(capture(debug)[0]).toEqual(expect.objectContaining({ level: "debug", event: "d" }));
   });
 
   it("drops debug lines in production", () => {
@@ -176,9 +160,7 @@ describe("structured logger", () => {
         const message =
           "Failed for alice+test@example.com and bob@example.org: Bearer abc.def-123_~+/= and bearer second-token";
 
-        expect(
-          serializeError(throwable(`${message}${newline}private request body`)),
-        ).toEqual(
+        expect(serializeError(throwable(`${message}${newline}private request body`))).toEqual(
           expect.objectContaining({
             message:
               "Failed for [redacted] and [redacted]: Bearer [redacted] and bearer [redacted]",
@@ -188,9 +170,7 @@ describe("structured logger", () => {
     );
 
     it("caps the scrubbed message at 500 characters", () => {
-      expect(serializeError(throwable("x".repeat(501))).message).toBe(
-        "x".repeat(500),
-      );
+      expect(serializeError(throwable("x".repeat(501))).message).toBe("x".repeat(500));
     });
   });
 
@@ -245,9 +225,7 @@ describe("structured logger", () => {
         }),
       }),
     );
-    expect(JSON.stringify(capture(error)[0])).not.toContain(
-      "private request body",
-    );
+    expect(JSON.stringify(capture(error)[0])).not.toContain("private request body");
   });
 
   it("preserves environment and correlation IDs when serialization fails", () => {

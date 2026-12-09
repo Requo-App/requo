@@ -1,9 +1,7 @@
 import type { PlanTier as plan } from "@/lib/plans/plans";
 import type {
   BillingCurrency,
-  BillingInterval,
   BillingProvider,
-  PaidPlan,
   SubscriptionStatus,
 } from "@/lib/billing/types";
 import type { PaymongoEligibility } from "@/lib/billing/paymongo-eligibility";
@@ -52,19 +50,5 @@ export type BusinessBillingOverview = {
 };
 
 /** Props for the checkout dialog. */
-export type CheckoutDialogProps = {
-  userId: string;
-  businessId: string;
-  businessName?: string;
-  businessSlug: string;
-  currentPlan: plan;
-  plan: PaidPlan;
-  interval?: BillingInterval;
-};
 
 /** Checkout action state for server action form submissions. */
-export type CheckoutActionState = {
-  error?: string;
-  success?: string;
-  checkoutUrl?: string;
-};

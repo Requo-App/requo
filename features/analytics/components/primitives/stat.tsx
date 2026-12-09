@@ -264,46 +264,5 @@ function dividerClasses(
 }
 
 /** A labelled group of stats. */
-export function StatGroup({
-  label,
-  children,
-  className,
-}: {
-  label: string;
-  children: ReactNode;
-  className?: string;
-}) {
-  return (
-    <div className={cn("flex min-w-0 flex-col gap-3", className)}>
-      <span className="meta-label">{label}</span>
-      {children}
-    </div>
-  );
-}
 
 /** A drill-down link rendered in the analytics vocabulary. */
-export function StatLink({
-  href,
-  children,
-  className,
-}: {
-  href: string;
-  children: ReactNode;
-  className?: string;
-}) {
-  return (
-    <Link
-      href={href}
-      className={cn(
-        "group/stat-link inline-flex min-w-0 items-center gap-1 rounded-sm text-sm font-medium text-foreground outline-none transition-colors hover:text-primary-ink focus-visible:ring-2 focus-visible:ring-ring",
-        className,
-      )}
-    >
-      <span className="truncate">{children}</span>
-      <ArrowUpRight
-        className="size-3.5 shrink-0 text-muted-foreground/70 transition-colors group-hover/stat-link:text-primary-ink"
-        aria-hidden
-      />
-    </Link>
-  );
-}

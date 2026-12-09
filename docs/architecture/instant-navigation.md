@@ -8,7 +8,7 @@ Before this system, every authenticated page awaited `params`, `getAppShellConte
 
 Three root causes:
 
-1. **Validation globally disabled.** Every page exported the legacy `unstable_instant` config with `unstable_disableValidation: true`, turning off the build-time check that verifies routes produce an instant static shell. (The installed Next.js 16.4 supports the `instant` export; the repo has been migrated.)
+1. **Validation globally disabled.** Every page exported the legacy `unstable_instant` config with `unstable_disableValidation: true`, turning off the build-time check that verifies routes produce an instant static shell. (The installed Next.js 16.5 supports the `instant` export; the repo has been migrated.)
 2. **Pages block on dynamic data above the return.** The awaits for session, params, and queries sat above `return`, so `<Suspense>` boundaries inside the JSX never reached the prefetchable static shell.
 3. **Unbounded router stale times.** `experimental.staleTimes` was set to 24 hours for both dynamic and static segments.
 
@@ -323,7 +323,7 @@ Current state: the registry is empty — all 20 admin console pages ship `instan
 1. Make the default export function synchronous (no `async`, no awaits above return).
 2. Return the structural shell with `<Suspense>` boundaries and skeleton fallbacks.
 3. Put all dynamic reads (`params`, `getAppShellContext`, queries) in async child server components inside those boundaries.
-4. Export `instant = true` (the supported Next.js 16.4 route segment config).
+4. Export `instant = true` (the supported Next.js 16.5 route segment config).
 5. Add the route to `IN_SCOPE_ROUTES` and run `npm run check` and `npm run build` so scope drift, validation, and static-shell checks all pass.
 
 ### Staging an existing detail page

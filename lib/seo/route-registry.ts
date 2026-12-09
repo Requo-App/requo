@@ -44,8 +44,6 @@ export const PRIVATE_ROUTE_PREFIXES = [
   "/verify-email",
 ] as const;
 
-export type PublicRoutePrefix = (typeof PUBLIC_ROUTE_PREFIXES)[number];
-export type PrivateRoutePrefix = (typeof PRIVATE_ROUTE_PREFIXES)[number];
 
 /**
  * Returns true when `pathname` either equals `prefix` exactly or sits beneath

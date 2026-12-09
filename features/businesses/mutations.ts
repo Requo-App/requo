@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, count, eq, isNull } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 
 import { writeAuditLog } from "@/features/audit/mutations";
 import type { BusinessRecordState } from "@/features/businesses/lifecycle";
@@ -455,10 +455,6 @@ type BusinessLifecycleMutationInput = {
   actorUserId: string;
 };
 
-type TrashBusinessInput = BusinessLifecycleMutationInput & {
-  confirmation: string | null;
-};
-
 type BusinessLifecycleResult =
   | {
       ok: true;
@@ -512,30 +508,6 @@ async function getBusinessLifecycleTarget(businessId: string) {
     .limit(1);
 
   return business ?? null;
-}
-
-async function getActiveBusinessCountForOwner(ownerUserId: string) {
-  const [row] = await db
-    .select({
-      value: count(),
-    })
-    .from(businesses)
-    .innerJoin(
-      businessMembers,
-      and(
-        eq(businessMembers.businessId, businesses.id),
-        eq(businessMembers.userId, ownerUserId),
-        eq(businessMembers.role, "owner"),
-      ),
-    )
-    .where(
-      and(
-        isNull(businesses.archivedAt),
-        isNull(businesses.deletedAt),
-      ),
-    );
-
-  return Number(row?.value ?? 0);
 }
 
 export async function archiveBusiness({
@@ -696,99 +668,6 @@ export async function unarchiveBusiness({
     ok: true,
     businessSlug: business.slug,
     nextState: "active",
-  };
-}
-
-export async function trashBusiness({
-  businessId,
-  actorUserId,
-  confirmation,
-}: TrashBusinessInput): Promise<BusinessLifecycleResult> {
-  if (!(await requireOwnerLifecycleMembership(businessId, actorUserId))) {
-    return {
-      ok: false,
-      reason: "not-found",
-    };
-  }
-
-  const business = await getBusinessLifecycleTarget(businessId);
-
-  if (!business) {
-    return {
-      ok: false,
-      reason: "not-found",
-    };
-  }
-
-  if (confirmation && confirmation.trim() !== business.name) {
-    return {
-      ok: false,
-      reason: "confirmation-mismatch",
-    };
-  }
-
-  if (business.deletedAt) {
-    return {
-      ok: false,
-      reason: "already-trash",
-    };
-  }
-
-  if (!business.archivedAt) {
-    const activeBusinessCount =
-      await getActiveBusinessCountForOwner(actorUserId);
-
-    if (activeBusinessCount <= 1) {
-      return {
-        ok: false,
-        reason: "last-active",
-      };
-    }
-  }
-
-  const now = new Date();
-
-  await db.transaction(async (tx) => {
-    await tx
-      .update(businesses)
-      .set({
-        archivedAt: null,
-        archivedBy: null,
-        deletedAt: now,
-        deletedBy: actorUserId,
-        updatedAt: now,
-      })
-      .where(eq(businesses.id, businessId));
-
-    await tx.insert(activityLogs).values({
-      id: newEntityId(),
-      businessId,
-      actorUserId,
-      type: "business.trashed",
-      summary: "Business moved to trash.",
-      metadata: {},
-      createdAt: now,
-      updatedAt: now,
-    });
-
-    await writeAuditLog(tx, {
-      businessId,
-      actorUserId,
-      entityType: "business",
-      entityId: businessId,
-      action: "business.trashed",
-      metadata: {
-        businessName: business.name,
-        businessSlug: business.slug,
-      },
-      createdAt: now,
-    });
-  });
-
-  return {
-    ok: true,
-    businessSlug: business.slug,
-    nextState: "trash",
   };
 }
 

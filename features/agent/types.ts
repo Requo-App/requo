@@ -12,7 +12,6 @@ export type AgentMessage = typeof agentMessages.$inferSelect;
 export type AgentRun = typeof agentRuns.$inferSelect;
 
 // Session status
-export type SessionStatus = "active" | "completed" | "human_handoff" | "abandoned";
 
 // Message role
 export type MessageRole = "user" | "assistant" | "tool" | "system";
@@ -139,50 +138,13 @@ export type AgentToolContext = {
 };
 
 // Tool execution result types
-export type ToolResult<T = unknown> = {
-  success: boolean;
-  data?: T;
-  error?: string;
-};
 
 // Search knowledge tool result
-export type SearchKnowledgeResult = {
-  found: boolean;
-  results?: Array<{
-    content: string;
-    relevance: number;
-    source?: string;
-  }>;
-  message?: string;
-};
 
 // Get business info result
-export type BusinessInfoResult = {
-  name: string;
-  description?: string;
-  contact?: string;
-  services?: string[];
-};
 
 // Get services result
-export type ServicesResult = {
-  services: Array<{
-    value: string;
-    label: string;
-    description?: string;
-    highlights?: string[];
-    url?: string;
-  }>;
-};
 
 // Create inquiry result
-export type CreateInquiryResult = {
-  inquiryId: string;
-  message: string;
-};
 
 // Request handoff result
-export type RequestHandoffResult = {
-  handoffRequested: true;
-  message: string;
-};

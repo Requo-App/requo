@@ -17,10 +17,7 @@ import {
   CalendarDays,
   ChartColumn,
   CircleAlert,
-  CircleCheck,
-  CircleDashed,
   CircleMinus,
-  Clock,
   CreditCard,
   Crown,
   Mail,
@@ -29,7 +26,6 @@ import {
   Tag,
 } from "lucide-react";
 
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Alert } from "@/components/ui/alert";
@@ -43,7 +39,6 @@ import {
 import { StartTrialButton } from "@/features/billing/components/start-trial-button";
 import { UpgradeButton } from "@/features/billing/components/upgrade-button";
 import { PaymentMethodIcon } from "@/features/billing/components/payment-method-icon";
-import type { BusinessBillingOverview } from "@/features/billing/types";
 import { getBusinessAnalyticsPath } from "@/features/businesses/routes";
 import { getPlanPriceLabel } from "@/lib/billing/plans";
 import { getPaymongoIneligibilityMessage, isPaidPlan } from "@/lib/billing/paymongo-eligibility";
@@ -51,20 +46,16 @@ import type { PaidPlan } from "@/lib/billing/types";
 import { planMeta } from "@/lib/plans";
 import { getUsageLimit } from "@/lib/plans/usage-limits";
 
-export type BillingPlanUsage = {
-  aiCredits: { used: number; limit: number };
-  /** Requo quote and invoice emails sent in the current month. */
-  emailsSent: number;
-  /** Automatic follow-up emails sent in the current month. */
-  autoFollowUpEmailsSent: number;
-};
-
-type BillingStatusCardProps = {
-  billing: BusinessBillingOverview;
-  planUsage: BillingPlanUsage;
-  /** Owners can change the plan; managers/staff get a read-only view. */
-  canManageBilling: boolean;
-};
+import {
+  DetailRow,
+  StatusBadge,
+  UsageBar,
+} from "./billing-status-card-rows";
+import {
+  formatBillingDate,
+  getPaymentMethodDisplay,
+  type BillingStatusCardProps,
+} from "./billing-status-card-utils";
 
 export function BillingStatusCard({
   billing,
@@ -631,181 +622,5 @@ export function BillingStatusCard({
         </DialogContent>
       </Dialog>
     </div>
-  );
-}
-
-/* ── Detail row ─────────────────────────────────────────────────────────── */
-
-function DetailRow({
-  icon: Icon,
-  label,
-  value,
-  detail,
-  leading,
-}: {
-  icon?: React.ElementType;
-  label: string;
-  value: string;
-  detail?: string;
-  leading?: React.ReactNode;
-}) {
-  return (
-    <div className="flex min-w-0 items-center gap-2">
-      {Icon ? (
-        <Icon
-          className="size-4 shrink-0 text-muted-foreground"
-          aria-hidden="true"
-        />
-      ) : null}
-      {leading}
-      <p className="min-w-0 truncate text-sm">
-        <span className="text-muted-foreground">{label} </span>
-        <span className="font-semibold text-foreground">{value}</span>
-        {detail ? (
-          <span className="text-muted-foreground"> ({detail})</span>
-        ) : null}
-      </p>
-    </div>
-  );
-}
-
-/* ── Usage bar ──────────────────────────────────────────────────────────── */
-
-function UsageBar({
-  ariaLabel,
-  used,
-  limit,
-  unit,
-  note,
-}: {
-  ariaLabel: string;
-  used: number;
-  limit: number;
-  unit: string;
-  note: string;
-}) {
-  // The bar represents the remaining allowance: it starts full and drains
-  // as the month's credits are consumed.
-  const usedPct =
-    limit > 0 ? Math.min(100, Math.round((used / limit) * 100)) : 0;
-  const remainingPct = Math.max(0, 100 - usedPct);
-
-  return (
-    <div className="flex flex-col gap-2">
-      <div
-        className="h-1.5 w-full overflow-hidden rounded-full bg-muted"
-        role="progressbar"
-        aria-label={ariaLabel}
-        aria-valuenow={remainingPct}
-        aria-valuemin={0}
-        aria-valuemax={100}
-      >
-        <div
-          className="h-full rounded-full bg-primary [transition:width_var(--motion-duration-slow)_var(--motion-ease-standard)] motion-reduce:transition-none"
-          style={{ width: `${remainingPct}%` }}
-        />
-      </div>
-      <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
-        <span>{note}</span>
-        <span className="tabular-nums">
-          {used.toLocaleString()} {unit} used · {remainingPct} % left
-        </span>
-      </div>
-    </div>
-  );
-}
-
-/* ── Helpers ────────────────────────────────────────────────────────────── */
-
-function formatBillingDate(date: Date | string | null | undefined): string {
-  if (!date) return "—";
-  return new Date(date).toLocaleDateString("en-US", {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-  });
-}
-
-function getPaymentMethodDisplay(provider: string, method?: string | null) {
-  if (!method) return "Credit or debit card";
-
-  switch (method.toLowerCase()) {
-    case "visa":
-      return "Visa";
-    case "mastercard":
-      return "Mastercard";
-    case "paypal":
-      return "PayPal";
-    case "qr ph":
-    case "qrph":
-      return "QR Ph";
-    case "apple_pay":
-      return "Apple Pay";
-    case "google_pay":
-      return "Google Pay";
-    case "amex":
-      return "American Express";
-    case "discover":
-      return "Discover";
-    case "diners_club":
-      return "Diners Club";
-    case "jcb":
-      return "JCB";
-    case "unionpay":
-      return "UnionPay";
-    case "card":
-      return "Credit Card";
-    default:
-      return method.charAt(0).toUpperCase() + method.slice(1);
-  }
-}
-
-/* ── Status badge ─────────────────────────────────────────────────────────── */
-
-const statusConfig: Record<
-  string,
-  { label: string; variant: "secondary" | "destructive" | "outline" }
-> = {
-  trialing: { label: "Trial", variant: "secondary" },
-  active: { label: "Active", variant: "secondary" },
-  canceled: { label: "Canceling", variant: "outline" },
-  past_due: { label: "Past due", variant: "destructive" },
-  paused: { label: "Paused", variant: "outline" },
-  pending: { label: "Pending", variant: "outline" },
-  expired: { label: "Expired", variant: "outline" },
-  incomplete: { label: "Incomplete", variant: "outline" },
-};
-
-function StatusBadge({
-  status,
-  canceled,
-}: {
-  status: string;
-  canceled?: boolean;
-}) {
-  // If active but canceledAt is set, show "Canceling" instead of "Active"
-  const effectiveStatus = status === "active" && canceled ? "canceled" : status;
-  const config = statusConfig[effectiveStatus];
-
-  if (!config) {
-    return <Badge variant="outline">Free</Badge>;
-  }
-
-  const Icon =
-    effectiveStatus === "active"
-      ? CircleCheck
-      : effectiveStatus === "past_due"
-        ? CircleAlert
-        : effectiveStatus === "pending"
-          ? Clock
-          : effectiveStatus === "incomplete"
-            ? CircleDashed
-            : CircleMinus;
-
-  return (
-    <Badge variant={config.variant}>
-      <Icon className="size-3" />
-      {config.label}
-    </Badge>
   );
 }

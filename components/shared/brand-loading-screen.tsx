@@ -1,5 +1,8 @@
+"use client";
+
 import Image from "next/image";
 
+import { useBrand } from "@/components/providers/brand-provider";
 import { BrandWordmark } from "@/components/shared/brand-wordmark";
 import { Spinner } from "@/components/ui/spinner";
 import { cn } from "@/lib/utils";
@@ -28,16 +31,20 @@ export function BrandLoadingScreen({
 }
 
 export function BrandLoadingMark() {
+  const { productName, logoMode } = useBrand();
+
   return (
     <div className="flex flex-col items-center gap-6 text-center">
       <div className="flex items-center gap-4">
-        <Image
-          src="/logo.svg"
-          alt="Requo"
-          width={64}
-          height={64}
-          className="size-16 object-contain"
-        />
+        {logoMode === "none" ? null : (
+          <Image
+            src="/logo.svg"
+            alt={productName}
+            width={64}
+            height={64}
+            className="size-16 object-contain"
+          />
+        )}
         <BrandWordmark size="hero" />
       </div>
       <Spinner className="size-5 text-primary-ink" />

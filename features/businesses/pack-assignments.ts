@@ -1,6 +1,6 @@
 import "server-only";
 
-import { desc, eq } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { revalidateTag } from "next/cache";
 import { cache } from "react";
 
@@ -61,25 +61,6 @@ async function _getPackAssignmentForBusiness(
 
 /** Request-scoped dedup around the NULL-tolerant reader. */
 export const getPackAssignmentForBusiness = cache(_getPackAssignmentForBusiness);
-
-export async function getPackAssignmentHistoryForBusiness(
-  businessId: string,
-  limit = 50,
-) {
-  return db
-    .select({
-      id: businessPackAssignmentHistory.id,
-      pack: businessPackAssignmentHistory.pack,
-      packVersion: businessPackAssignmentHistory.packVersion,
-      source: businessPackAssignmentHistory.source,
-      actorUserId: businessPackAssignmentHistory.actorUserId,
-      createdAt: businessPackAssignmentHistory.createdAt,
-    })
-    .from(businessPackAssignmentHistory)
-    .where(eq(businessPackAssignmentHistory.businessId, businessId))
-    .orderBy(desc(businessPackAssignmentHistory.createdAt))
-    .limit(limit);
-}
 
 function resolvePackOrThrow(pack: BehaviorPackKey | null): BehaviorPackKey | null {
   if (pack !== null && !isBehaviorPackKey(pack)) {

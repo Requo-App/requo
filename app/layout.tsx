@@ -7,6 +7,7 @@ import { Analytics } from "@vercel/analytics/next";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 
 import "./globals.css";
+import { BrandProvider } from "@/components/providers/brand-provider";
 import { DeploymentModeProvider } from "@/components/providers/deployment-mode-provider";
 import { ThemeProvider } from "@/components/providers/theme-provider";
 import { MotionProvider } from "@/components/providers/motion-provider";
@@ -21,6 +22,11 @@ import { Toaster } from "@/components/ui/sonner";
 import { getThemeInitScript } from "@/features/theme/init-script";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { legalConfig } from "@/features/legal/config";
+import { getIdentity } from "@/lib/config/identity";
+import { getAnalyticsIntegration } from "@/lib/config/features";
+import { getLimits } from "@/lib/config/limits";
+import { initializeServerConfig } from "@/lib/config/server-init";
+import { PlanLimitsProvider } from "@/components/providers/plan-limits-provider";
 import { getDeploymentMode } from "@/lib/deployment";
 import { env } from "@/lib/env";
 import { themeCookieKey, themeStorageKey } from "@/features/theme/types";
@@ -145,11 +151,18 @@ export default function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  initializeServerConfig();
+  const identity = getIdentity();
+  const analytics = getAnalyticsIntegration();
+  const limits = getLimits();
+  const [addressLocality, addressRegion] = identity.legal.address
+    .split(",")
+    .map((part) => part.trim());
   const organizationStructuredData = getOrganizationStructuredData({
     address: {
       addressCountry: legalConfig.country,
-      addressLocality: "Lucena City",
-      addressRegion: "Quezon",
+      addressLocality: addressLocality || "Lucena City",
+      addressRegion: addressRegion || "Quezon",
     },
     description: siteTagline,
     email: legalConfig.supportEmail,
@@ -197,18 +210,33 @@ export default function RootLayout({
             storageKey={themeStorageKey}
           >
             <DeploymentModeProvider mode={getDeploymentMode()}>
-              <Suspense fallback={null}>
-                <ScrollToTop />
-                <WebMCPProvider />
-              </Suspense>
-              <MotionProvider>
-                <TooltipProvider>{children}</TooltipProvider>
-                <Toaster />
-              </MotionProvider>
+              <PlanLimitsProvider limits={limits.tiers}>
+              <BrandProvider
+                value={{
+                  productName: identity.productName,
+                  logoMode: identity.logoMode,
+                  logoUrl: identity.logoUrl,
+                  subtitle: "Service workflow",
+                }}
+              >
+                <Suspense fallback={null}>
+                  <ScrollToTop />
+                  <WebMCPProvider />
+                </Suspense>
+                <MotionProvider>
+                  <TooltipProvider>{children}</TooltipProvider>
+                  <Toaster />
+                </MotionProvider>
+              </BrandProvider>
+              </PlanLimitsProvider>
             </DeploymentModeProvider>
           </ThemeProvider>
-          <Analytics />
-          <SpeedInsights />
+          {analytics === "vercel" ? (
+            <>
+              <Analytics />
+              <SpeedInsights />
+            </>
+          ) : null}
         </div>
       </body>
     </html>

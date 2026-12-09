@@ -1,4 +1,4 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect } from "vite-plus/test";
 
 import {
   MAX_MONEY_CENTS,
@@ -29,7 +29,10 @@ const validInvoice = (overrides: Record<string, unknown> = {}) => ({
 describe("features/invoices/schemas — quote-linked drafts", () => {
   it("rejects a discount above the subtotal on an editable invoice", () => {
     const result = invoiceSchema.safeParse(
-      validInvoice({ discountInCents: "5000.00", items: [{ description: "Work", quantity: 1, unitPriceInCents: "1000.00" }] }),
+      validInvoice({
+        discountInCents: "5000.00",
+        items: [{ description: "Work", quantity: 1, unitPriceInCents: "1000.00" }],
+      }),
     );
 
     expect(result.success).toBe(false);
@@ -40,7 +43,10 @@ describe("features/invoices/schemas — quote-linked drafts", () => {
     // server discards the submitted ones. Validating them against each
     // other would reject a legitimate edit of the customer-facing fields.
     const result = invoiceQuoteLinkedSchema.safeParse(
-      validInvoice({ discountInCents: "5000.00", items: [{ description: "locked", quantity: 1, unitPriceInCents: "0.00" }] }),
+      validInvoice({
+        discountInCents: "5000.00",
+        items: [{ description: "locked", quantity: 1, unitPriceInCents: "0.00" }],
+      }),
     );
 
     expect(result.success).toBe(true);
@@ -59,7 +65,9 @@ describe("features/invoices/schemas — quote-linked drafts", () => {
   });
 
   it.each([0, 1, 100, 101])("retains the item count limits for %i quote-linked items", (count) => {
-    const result = invoiceQuoteLinkedSchema.safeParse(validInvoice({ items: Array(count).fill(null) }));
+    const result = invoiceQuoteLinkedSchema.safeParse(
+      validInvoice({ items: Array(count).fill(null) }),
+    );
 
     expect(result.success).toBe(count >= 1 && count <= 100);
   });
@@ -90,7 +98,9 @@ describe("features/invoices/schemas — quote-linked drafts", () => {
 describe("features/invoices/schemas — money ceiling", () => {
   it("rejects a line total above the storage ceiling", () => {
     const result = invoiceSchema.safeParse(
-      validInvoice({ items: [{ description: "Bulk", quantity: 1_000_000, unitPriceInCents: "20000.00" }] }),
+      validInvoice({
+        items: [{ description: "Bulk", quantity: 1_000_000, unitPriceInCents: "20000.00" }],
+      }),
     );
 
     expect(result.success).toBe(false);
@@ -136,7 +146,9 @@ describe("features/invoices/schemas — money ceiling", () => {
 describe("features/invoices/schemas — void reason", () => {
   it("requires a reason", () => {
     expect(voidInvoiceSchema.safeParse({ reason: "", reasonDetail: "" }).success).toBe(false);
-    expect(voidInvoiceSchema.safeParse({ reason: "duplicate_entry", reasonDetail: "" }).success).toBe(true);
+    expect(
+      voidInvoiceSchema.safeParse({ reason: "duplicate_entry", reasonDetail: "" }).success,
+    ).toBe(true);
   });
 });
 

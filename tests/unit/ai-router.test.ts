@@ -1,8 +1,5 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
-import type {
-  LanguageModelV3,
-  LanguageModelV3GenerateResult,
-} from "@ai-sdk/provider";
+import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import type { LanguageModelV3, LanguageModelV3GenerateResult } from "@ai-sdk/provider";
 
 const mocks = vi.hoisted(() => ({
   generateText: vi.fn(),
@@ -61,9 +58,7 @@ const RESULT_USAGE = {
   outputTokens: { total: 2, text: 2, reasoning: undefined },
 };
 
-function model(
-  doGenerate: LanguageModelV3["doGenerate"],
-): LanguageModelV3 {
+function model(doGenerate: LanguageModelV3["doGenerate"]): LanguageModelV3 {
   return {
     specificationVersion: "v3",
     provider: "test",
@@ -101,15 +96,13 @@ beforeEach(() => {
   mocks.recordFailure.mockResolvedValue(undefined);
   mocks.markExhausted.mockResolvedValue(undefined);
   mocks.markDead.mockResolvedValue(undefined);
-  mocks.reserve.mockImplementation(
-    async (modelId: string, estimatedTokens: number) => ({
-      modelId,
-      estimatedTokens,
-      settle: mocks.settle,
-      releaseTokens: mocks.releaseTokens,
-      rollback: mocks.rollback,
-    }),
-  );
+  mocks.reserve.mockImplementation(async (modelId: string, estimatedTokens: number) => ({
+    modelId,
+    estimatedTokens,
+    settle: mocks.settle,
+    releaseTokens: mocks.releaseTokens,
+    rollback: mocks.rollback,
+  }));
   // Stand in for the SDK: run the model once and surface its usage/text.
   mocks.generateText.mockImplementation(
     async ({ model: languageModel }: { model: LanguageModelV3 }) => {
@@ -157,11 +150,9 @@ describe("generateWithFallback", () => {
     expect(mocks.reserve).toHaveBeenNthCalledWith(2, "openrouter:second", 100);
     expect(mocks.settle).toHaveBeenCalledWith({ inputTokens: 4, outputTokens: 2 });
     expect(mocks.recordFailure).toHaveBeenCalledWith("groq:first", "rate_limit");
-    expect(mocks.markExhausted).toHaveBeenCalledWith(
-      "groq:first",
-      expect.any(Error),
-      { turnAborted: false },
-    );
+    expect(mocks.markExhausted).toHaveBeenCalledWith("groq:first", expect.any(Error), {
+      turnAborted: false,
+    });
   });
 
   it("throws a provider error carrying the last attempted provider", async () => {
@@ -180,9 +171,7 @@ describe("generateWithFallback", () => {
       statusCode: 503,
       message: "service unavailable",
     });
-    await expect(generateWithFallback(request)).rejects.toBeInstanceOf(
-      AiProviderError,
-    );
+    await expect(generateWithFallback(request)).rejects.toBeInstanceOf(AiProviderError);
   });
 
   it("does not retry the same candidate inside the SDK", async () => {
@@ -190,9 +179,7 @@ describe("generateWithFallback", () => {
 
     await generateWithFallback(request);
 
-    expect(mocks.generateText).toHaveBeenCalledWith(
-      expect.objectContaining({ maxRetries: 0 }),
-    );
+    expect(mocks.generateText).toHaveBeenCalledWith(expect.objectContaining({ maxRetries: 0 }));
   });
 
   it("persists correlated fallback diagnostics without the prompt", async () => {

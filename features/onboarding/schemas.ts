@@ -8,7 +8,6 @@ import {
 } from "@/features/businesses/locale";
 import {
   starterWorkflowKeys,
-  type StarterWorkflowKey,
 } from "@/features/businesses/starter-workflows";
 import {
   businessServiceEntrySchema,
@@ -16,7 +15,6 @@ import {
 } from "@/features/businesses/schemas";
 import {
   businessTypes,
-  type BusinessType,
 } from "@/features/inquiries/business-types";
 
 export const jobTitleValues = [
@@ -35,46 +33,6 @@ export const jobTitleValues = [
   "Consultant",
   "Other",
 ] as const;
-
-export const jobTitleOptions = jobTitleValues.map((value) => ({
-  value,
-  label: value,
-}));
-
-export const companySizeValues = [
-  "Just me",
-  "2-5 people",
-  "6-10 people",
-  "11-25 people",
-  "26-50 people",
-  "51+ people",
-] as const;
-
-export const companySizeOptions = companySizeValues.map((value) => ({
-  value,
-  label: value,
-}));
-
-export const referralSourceValues = [
-  "Google Search",
-  "Product Hunt",
-  "YouTube",
-  "LinkedIn",
-  "X / Twitter",
-  "Reddit",
-  "Facebook",
-  "Instagram",
-  "TikTok",
-  "Friend or colleague",
-  "Community",
-  "Newsletter or blog",
-  "Other",
-] as const;
-
-export const referralSourceOptions = referralSourceValues.map((value) => ({
-  value,
-  label: value,
-}));
 
 export const customerContactChannelValues = [
   "phone",
@@ -168,7 +126,6 @@ export const onboardingServiceEntrySchema = businessServiceEntrySchema;
 /** Re-export shared parser for onboarding tests and call sites. */
 export const parseOnboardingServices = parseBusinessServiceNames;
 
-
 /**
  * Complete onboarding submission schema.
  * Merges all steps plus optional deferred fields. Services are parsed and
@@ -184,5 +141,3 @@ export const completeOnboardingSchema = z.object({
   referralSource: z.string().optional(),
 });
 
-export type OnboardingBusinessType = BusinessType;
-export type OnboardingStarterWorkflow = StarterWorkflowKey;

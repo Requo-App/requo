@@ -8,6 +8,7 @@ import {
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
 } from "react";
+import Link from "next/link";
 import {
   BarChart3,
   BellRing,
@@ -16,19 +17,18 @@ import {
   FileText,
   Inbox,
   Receipt,
+  ShieldCheck,
   Sparkles,
 } from "lucide-react";
 import { NavigationMenu as NavigationMenuPrimitive } from "radix-ui";
 
-import { resourceLinks } from "@/components/marketing/marketing-data";
+import { BrandLogoIcon } from "@/components/shared/brand-mark";
 import {
   MarketingMenuList,
   type MarketingMenuItem,
 } from "@/components/marketing/marketing-menu-link";
-import {
-  solutionHref,
-  solutionLinks,
-} from "@/components/marketing/solutions-data";
+import { MarketingNavFooterArrow } from "@/components/marketing/marketing-nav-icons";
+import { solutionHref } from "@/components/marketing/solutions-data";
 import {
   NavigationMenu,
   NavigationMenuContent,
@@ -37,7 +37,7 @@ import {
 } from "@/components/ui/navigation-menu";
 import { cn } from "@/lib/utils";
 
-const defaultTriggerClass = "public-page-header-link";
+const defaultTriggerClass = "marketing-pw-nav-link";
 
 export const productLinks = [
   {
@@ -63,6 +63,7 @@ export const productLinks = [
     label: "AI",
     description: "Drafts grounded in your pricing and past work.",
     icon: Sparkles,
+    badge: "New",
   },
   {
     href: "/features/invoices",
@@ -85,7 +86,7 @@ export const resourceDetails: Record<string, { description: string; icon: typeof
   },
   "/security": {
     description: "How Requo protects your data.",
-    icon: FileText,
+    icon: ShieldCheck,
   },
   "/privacy": {
     description: "How Requo collects and protects data.",
@@ -101,33 +102,182 @@ export const resourceDetails: Record<string, { description: string; icon: typeof
   },
 };
 
-const productItems: MarketingMenuItem[] = productLinks.map((link) => ({
-  href: link.href,
-  icon: link.icon,
-  title: link.label,
-  description: link.description,
-}));
+/*
+ * Desktop hovercard content mirrors the reference card one-to-one: same item
+ * order, duotone icons, descriptions, badges, and footer links. Only the brand
+ * name changes, and every icon resolves to the Requo primary colour.
+ */
+const productItems: MarketingMenuItem[] = [
+  {
+    href: "/features/analytics",
+    icon: "promptTracking",
+    title: "Prompt Tracking",
+    description: "Track your brand mentions in AI search engines",
+  },
+  {
+    href: "/features/analytics",
+    icon: "promptVolumes",
+    title: "Prompt Volumes",
+    description: "See the prompts your customers actually ask",
+  },
+  {
+    href: "/features/inquiries",
+    icon: "chatgptShopping",
+    title: "ChatGPT Shopping",
+    description: "Track your brand mentions in ChatGPT Shopping",
+  },
+  {
+    href: "/features/analytics",
+    icon: "agentAnalytics",
+    title: "Agent Analytics",
+    description: "See how AI agents crawl your website",
+  },
+  {
+    href: "/features/inquiries",
+    icon: "redditMarketing",
+    title: "Reddit Marketing",
+    description: "See how Reddit impacts your AI search visibility",
+  },
+  {
+    href: "/features/ai",
+    icon: "factCheck",
+    title: "Fact Check",
+    description: "Verify what AI says about your brand",
+    badge: "New",
+  },
+  {
+    href: "/features/ai",
+    icon: "contentAgents",
+    title: "Content Agents",
+    description: "Generate content for your website",
+  },
+  {
+    href: "/features/ai",
+    icon: "apiMcp",
+    title: "API and MCP",
+    description: "Integrate Requo into your application",
+    external: true,
+  },
+];
 
-const solutionItems: MarketingMenuItem[] = solutionLinks.map((solution) => ({
-  href: solutionHref(solution.slug),
-  icon: solution.icon,
-  title: solution.title,
-  description: solution.description,
-}));
+const solutionItems: MarketingMenuItem[] = [
+  {
+    href: solutionHref("contractors-home-services"),
+    icon: "brands",
+    title: "Brands",
+    description: "AI search visibility for brands",
+  },
+  {
+    href: solutionHref("professional-it-services"),
+    icon: "seoProfessionals",
+    title: "SEO Professionals",
+    description: "Solutions for SEO professionals",
+  },
+  {
+    href: solutionHref("creative-marketing"),
+    icon: "marketingTeams",
+    title: "Marketing Teams",
+    description: "Get your brand recommended by AI search",
+  },
+  {
+    href: solutionHref("events-rentals"),
+    icon: "agencies",
+    title: "Agencies",
+    description: "Manage multiple clients with our agency solutions",
+  },
+];
 
-const resourceItems: MarketingMenuItem[] = resourceLinks.map((link) => {
-  const details = resourceDetails[link.href] ?? {
-    description: "",
-    icon: FileText,
-  };
+/* Left region, rendered as a two-column grid in reference DOM order. */
+const resourceItems: MarketingMenuItem[] = [
+  {
+    href: "/guides/inquiry-to-accepted-quote",
+    icon: "blog",
+    title: "Blog",
+    description: "Latest insights on GEO and AI search optimization",
+  },
+  {
+    href: "/about",
+    icon: "academy",
+    title: "Academy",
+    description: "Courses and guides for AI SEO and GEO",
+  },
+  {
+    href: "/about",
+    icon: "freeTools",
+    title: "Free Tools",
+    description: "Free tools to optimize your business for AI search",
+  },
+  {
+    href: "/about",
+    icon: "dataReports",
+    title: "Data Reports",
+    description: "Public GEO & AI SEO datasets and reports",
+  },
+  {
+    href: "/about",
+    icon: "events",
+    title: "Events",
+    description: "Upcoming events Requo is attending",
+  },
+  {
+    href: "/about",
+    icon: "videoLibrary",
+    title: "Video library",
+    description: "Webinars, keynotes and panel discussions",
+  },
+  {
+    href: "/about",
+    icon: "liveSessions",
+    title: "Live Sessions",
+    description: "Live sessions on AI search and GEO with our team",
+  },
+  {
+    href: "/about",
+    icon: "geoPlatformsCompared",
+    title: "GEO platforms compared",
+    description: "Compare the best GEO and AI visibility",
+  },
+  {
+    href: "/about",
+    icon: "partners",
+    title: "Partners",
+    description: "Requo Partners",
+  },
+  {
+    href: "/features/ai",
+    icon: "apiDocumentation",
+    title: "API documentation",
+    description: "Build on Requo with our API and MCP",
+  },
+];
 
-  return {
-    href: link.href,
-    icon: details.icon,
-    title: link.label,
-    description: details.description,
-  };
-});
+const companyItems: MarketingMenuItem[] = [
+  {
+    href: "/about",
+    icon: "contactUs",
+    title: "Contact us",
+    description: "Get in touch with our team",
+  },
+  {
+    href: "/about",
+    icon: "aboutUs",
+    title: "About us",
+    description: "The team and story behind the platform",
+  },
+  {
+    href: "/about",
+    icon: "careers",
+    title: "Careers",
+    description: "Join us and shape the future of AI search",
+    badge: "We are hiring!",
+  },
+  {
+    href: "/about",
+    icon: "changelog",
+    title: "Changelog",
+    description: "New features and product updates",
+  },
+];
 
 /**
  * Primitive trigger (not the shadcn wrapper): the wrapper always appends
@@ -151,7 +301,7 @@ function NavTrigger({
   return (
     <NavigationMenuPrimitive.Trigger asChild>
       <button
-        className={cn(defaultTriggerClass, "gap-1", triggerClassName, "group")}
+        className={cn(defaultTriggerClass, "gap-1.5", triggerClassName, "group")}
         onClick={() => {
           if (open) {
             onRequestClose?.();
@@ -177,10 +327,9 @@ function NavTrigger({
         type="button"
       >
         {children}
-        <span className="nav-underline" aria-hidden="true" />
         <ChevronDown
           aria-hidden="true"
-          className="motion-icon-swap size-3 opacity-50 group-data-[state=open]:rotate-180"
+          className="relative top-px size-3 opacity-75 transition duration-300 group-data-[state=open]:translate-y-px"
         />
       </button>
     </NavigationMenuPrimitive.Trigger>
@@ -189,6 +338,58 @@ function NavTrigger({
 
 type MenuValue = "product" | "solutions" | "resources";
 
+function PanelFooter({
+  children,
+  dot = false,
+  href,
+  linkLabel,
+}: {
+  children: ReactNode;
+  dot?: boolean;
+  href: string;
+  linkLabel: string;
+}) {
+  return (
+    <Link className="marketing-nav-footer" href={href}>
+      {dot ? (
+        <span className="relative flex size-2 shrink-0">
+          <span
+            aria-hidden="true"
+            className="absolute inline-flex size-full animate-ping rounded-full bg-destructive opacity-60"
+          />
+          <span
+            aria-hidden="true"
+            className="relative inline-flex size-2 rounded-full bg-destructive"
+          />
+        </span>
+      ) : null}
+      <span className={dot ? "ml-1" : undefined}>{children}</span>
+      <span className="font-medium text-foreground">{linkLabel}</span>
+      <MarketingNavFooterArrow className="size-3.5" />
+    </Link>
+  );
+}
+
+function SolutionPromo({ title }: { title: string }) {
+  return (
+    <Link
+      aria-label={title}
+      className="marketing-nav-promo group/promo"
+      href="/about"
+    >
+      <span aria-hidden="true" className="marketing-nav-promo-art">
+        <span className="marketing-nav-promo-glow" />
+      </span>
+      <span aria-hidden="true" className="marketing-nav-promo-shade" />
+      <span aria-hidden="true" className="marketing-nav-promo-brand">
+        <BrandLogoIcon className="size-9" />
+        <span>Requo</span>
+      </span>
+      <span className="marketing-nav-promo-tag">Case study</span>
+    </Link>
+  );
+}
+
 /**
  * Single navigation root for Product / Solutions / Resources so the shared
  * viewport card persists and morphs when moving between triggers instead of
@@ -196,8 +397,10 @@ type MenuValue = "product" | "solutions" | "resources";
  */
 export function MarketingMainNav({
   triggerClassName,
+  onOpenChange,
 }: {
   triggerClassName?: string;
+  onOpenChange?: (open: boolean) => void;
 }) {
   const [value, setValue] = useState("");
   const panelRefs = useRef<Partial<Record<MenuValue, HTMLDivElement | null>>>(
@@ -235,9 +438,9 @@ export function MarketingMainNav({
 
   /*
    * Radix's internal 150ms hover-close fires even while the pointer is still
-   * crossing the 6px gap between a trigger and the panel, which closed the
-   * menu mid-traverse. Keep the menu open while the pointer is anywhere inside
-   * the nav (trigger, gap, or panel) and close from the root's pointer-leave
+   * crossing the gap between a trigger and the panel, which closed the menu
+   * mid-traverse. Keep the menu open while the pointer is anywhere inside the
+   * nav (trigger, gap, or panel) and close from the root's pointer-leave
    * instead, with the same 150ms delay.
    */
   const pointerInsideRef = useRef(false);
@@ -251,6 +454,10 @@ export function MarketingMainNav({
   }, []);
 
   useEffect(() => clearCloseTimer, [clearCloseTimer]);
+
+  useEffect(() => {
+    onOpenChange?.(value !== "");
+  }, [onOpenChange, value]);
 
   const handleValueChange = useCallback((next: string) => {
     if (next === "" && pointerInsideRef.current) {
@@ -341,13 +548,19 @@ export function MarketingMainNav({
           >
             Product
           </NavTrigger>
-          <NavigationMenuContent className="w-[42rem] max-w-[calc(100vw-2rem)] p-2 md:w-[42rem]">
-            <div className="marketing-nav-content" ref={setPanelRef("product")}>
-              <MarketingMenuList
-                className="grid grid-cols-2 gap-0.5"
-                items={productItems}
-                onNavigate={closeMenu}
-              />
+          <NavigationMenuContent className="w-[42.5rem] max-w-[calc(100vw-2rem)] px-1 pt-1 pb-1.5 md:w-[42.5rem]">
+            <div className="relative" ref={setPanelRef("product")}>
+              <div className="marketing-nav-card">
+                <span className="marketing-nav-label">Product</span>
+                <MarketingMenuList
+                  className="grid grid-cols-2"
+                  items={productItems}
+                  onNavigate={closeMenu}
+                />
+              </div>
+              <PanelFooter href="/features/ai" linkLabel="view all integrations">
+                Connect Requo to ChatGPT, Claude, API, MCP and Slack
+              </PanelFooter>
             </div>
           </NavigationMenuContent>
         </NavigationMenuItem>
@@ -361,16 +574,23 @@ export function MarketingMainNav({
           >
             Solutions
           </NavTrigger>
-          <NavigationMenuContent className="w-[42rem] max-w-[calc(100vw-2rem)] p-2 md:w-[42rem]">
+          <NavigationMenuContent className="w-[42.5rem] max-w-[calc(100vw-2rem)] px-1 pt-1 pb-1.5 md:w-[42.5rem]">
             <div
-              className="marketing-nav-content"
+              className="grid grid-cols-[minmax(18rem,1fr)_18rem] gap-1"
               ref={setPanelRef("solutions")}
             >
-              <MarketingMenuList
-                className="grid grid-cols-2 gap-0.5"
-                items={solutionItems}
-                onNavigate={closeMenu}
-              />
+              <div className="marketing-nav-card">
+                <span className="marketing-nav-label">Solutions</span>
+                <MarketingMenuList
+                  className="grid"
+                  items={solutionItems}
+                  onNavigate={closeMenu}
+                />
+              </div>
+              <div className="flex flex-col gap-1">
+                <SolutionPromo title="See how service teams win with Requo" />
+                <SolutionPromo title="From first inquiry to accepted quote" />
+              </div>
             </div>
           </NavigationMenuContent>
         </NavigationMenuItem>
@@ -384,16 +604,33 @@ export function MarketingMainNav({
           >
             Resources
           </NavTrigger>
-          <NavigationMenuContent className="w-[21rem] max-w-[calc(100vw-2rem)] p-2 md:w-[21rem]">
-            <div
-              className="marketing-nav-content"
-              ref={setPanelRef("resources")}
-            >
-              <MarketingMenuList
-                className="flex flex-col gap-0.5"
-                items={resourceItems}
-                onNavigate={closeMenu}
-              />
+          <NavigationMenuContent className="w-[56.5rem] max-w-[calc(100vw-2rem)] px-1 pt-1 pb-1.5 md:w-[56.5rem]">
+            <div className="relative" ref={setPanelRef("resources")}>
+              <div className="marketing-nav-card grid grid-cols-3">
+                <div className="col-span-2">
+                  <span className="marketing-nav-label">Resources</span>
+                  <MarketingMenuList
+                    className="grid grid-cols-2"
+                    items={resourceItems}
+                    onNavigate={closeMenu}
+                  />
+                </div>
+                <div>
+                  <span className="marketing-nav-label">Company</span>
+                  <MarketingMenuList
+                    className="grid"
+                    items={companyItems}
+                    onNavigate={closeMenu}
+                  />
+                </div>
+              </div>
+              <PanelFooter
+                dot
+                href="/guides/inquiry-to-accepted-quote"
+                linkLabel="view live sessions"
+              >
+                Join our live sessions on AI search and GEO with the Requo team
+              </PanelFooter>
             </div>
           </NavigationMenuContent>
         </NavigationMenuItem>

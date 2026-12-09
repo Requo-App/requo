@@ -26,17 +26,11 @@ export const changeOrderStateEnum = pgEnum("change_order_state", [
   "superseded",
 ]);
 
-export type ChangeOrderState =
-  (typeof changeOrderStateEnum.enumValues)[number];
-
 export const changeOrderTargetKindEnum = pgEnum("change_order_target_kind", [
   "line",
   "block",
   "schedule_item",
 ]);
-
-export type ChangeOrderTargetKind =
-  (typeof changeOrderTargetKindEnum.enumValues)[number];
 
 export const changeOrderChangeEnum = pgEnum("change_order_change", [
   "add",
@@ -149,4 +143,3 @@ export const changeOrderLines = pgTable(
   ],
 );
 
-export type ChangeOrderLine = typeof changeOrderLines.$inferSelect;

@@ -52,4 +52,3 @@ export const knowledgeFileUploadSchema = z.object({
   content: z.instanceof(ArrayBuffer).or(z.instanceof(Uint8Array)),
 });
 
-export type KnowledgeFileUploadInput = z.infer<typeof knowledgeFileUploadSchema>;

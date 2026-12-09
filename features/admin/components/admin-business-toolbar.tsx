@@ -28,11 +28,13 @@ import { Textarea } from "@/components/ui/textarea";
 import { ConfirmPasswordDialog } from "@/features/admin/components/confirm-password-dialog";
 import {
   archiveBusinessAction,
-  cancelBusinessSubscriptionAction,
   deleteBusinessAction,
-  overridePlanTierAction,
   restoreBusinessAction,
-} from "@/features/admin/mutations";
+} from "@/features/admin/mutations-businesses";
+import {
+  cancelBusinessSubscriptionAction,
+  overridePlanTierAction,
+} from "@/features/admin/mutations-billing";
 import type { AdminActionResult } from "@/features/admin/types";
 import { useDeferredRefresh } from "@/hooks/use-deferred-refresh";
 import type { SubscriptionStatus } from "@/lib/billing/types";

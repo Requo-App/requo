@@ -8,7 +8,7 @@ import { createClient } from "@supabase/supabase-js";
 import postgres from "postgres";
 
 import { pingRedisRestWithRetry } from "@/lib/admin/redis-health";
-import { isCustomAiConfigured } from "@/lib/ai/custom-provider";
+import { getAiProviders, isAiProviderConfigured } from "@/lib/config/ai";
 import { parseDeploymentMode } from "@/lib/deployment-mode";
 
 export type AdminHealthCheckStatus = "pass" | "fail" | "warn" | "skip";
@@ -128,26 +128,6 @@ function isEmailConfigured(): boolean {
   );
 }
 
-function isGroqConfigured(): boolean {
-  return Boolean(getEnv("GROQ_API_KEY"));
-}
-
-function isGeminiConfigured(): boolean {
-  return Boolean(getEnv("GEMINI_API_KEY"));
-}
-
-function isCloudflareAiConfigured(): boolean {
-  return Boolean(getEnv("CLOUDFLARE_ACCOUNT_ID") && getEnv("CLOUDFLARE_API_TOKEN"));
-}
-
-function isNvidiaNimConfigured(): boolean {
-  return Boolean(getEnv("NVIDIA_NIM_API_KEY"));
-}
-
-function isOpenRouterConfigured(): boolean {
-  return Boolean(getEnv("OPENROUTER_API_KEY"));
-}
-
 function isPolarConfigured(): boolean {
   return Boolean(
     getEnv("POLAR_ACCESS_TOKEN") &&
@@ -185,14 +165,11 @@ function isPushConfigured(): boolean {
 }
 
 export function getConfiguredAiProviderLabels(): string[] {
-  const providers: string[] = [];
-  if (isCustomAiConfigured()) providers.push("Custom");
-  if (isGroqConfigured()) providers.push("Groq");
-  if (isGeminiConfigured()) providers.push("Gemini");
-  if (isCloudflareAiConfigured()) providers.push("Cloudflare");
-  if (isNvidiaNimConfigured()) providers.push("NVIDIA NIM");
-  if (isOpenRouterConfigured()) providers.push("OpenRouter");
-  return providers;
+  // Derived from resolved configuration: only configured provider IDs and
+  // model counts are reported, never vendor marketing names.
+  return getAiProviders()
+    .filter((provider) => isAiProviderConfigured(provider.id))
+    .map((provider) => provider.id);
 }
 
 export function getConfiguredEmailProviderLabels(): string[] {
@@ -328,7 +305,7 @@ async function checkSupabase(): Promise<AdminHealthCheckResult> {
 
   if (!url || !key) {
     return {
-      name: "Supabase",
+      name: "Realtime & storage",
       status: "skip",
       message: "Not used",
       category: "core",
@@ -344,7 +321,7 @@ async function checkSupabase(): Promise<AdminHealthCheckResult> {
       if (error) throw error;
     });
     return {
-      name: "Supabase",
+      name: "Realtime & storage",
       status: "pass",
       message: "Connected",
       duration,
@@ -353,10 +330,10 @@ async function checkSupabase(): Promise<AdminHealthCheckResult> {
   } catch (err) {
     const error = err as Error;
     return {
-      name: "Supabase",
+      name: "Realtime & storage",
       status: "fail",
       message: error.message.split("\n")[0],
-      hint: "Check Supabase URL and service role key.",
+      hint: "Check the configured realtime/storage URL and service key.",
       category: "core",
     };
   }
@@ -474,7 +451,7 @@ async function checkBilling(): Promise<AdminHealthCheckResult> {
 
   if (driver === "paymongo") {
     return {
-      name: "Billing (PayMongo)",
+      name: "Billing",
       status: isPaymongoConfigured() ? "pass" : "warn",
       message: isPaymongoConfigured() ? "Configured" : "Not configured",
       hint: isPaymongoConfigured()
@@ -486,7 +463,7 @@ async function checkBilling(): Promise<AdminHealthCheckResult> {
 
   if (!getEnv("POLAR_ACCESS_TOKEN")) {
     return {
-      name: "Billing (Polar)",
+      name: "Billing",
       status: "warn",
       message: "Not configured",
       hint: "Set POLAR_ACCESS_TOKEN for subscription billing.",
@@ -496,7 +473,7 @@ async function checkBilling(): Promise<AdminHealthCheckResult> {
 
   if (!isPolarConfigured()) {
     return {
-      name: "Billing (Polar)",
+      name: "Billing",
       status: "warn",
       message: "Partially configured",
       hint: "Set POLAR_WEBHOOK_SECRET and product IDs.",
@@ -506,7 +483,7 @@ async function checkBilling(): Promise<AdminHealthCheckResult> {
 
   const server = getEnv("POLAR_SERVER") || "sandbox";
   return {
-    name: "Billing (Polar)",
+    name: "Billing",
     status: "pass",
     message: `Ready (${server})`,
     category: "billing",
@@ -757,11 +734,11 @@ export function getAdminConfigMatrix(): AdminConfigMatrixRow[] {
       notes: "Session and admin JWT signing",
     },
     {
-      integration: "Supabase",
+      integration: "Realtime",
       configured: Boolean(
         getEnv("NEXT_PUBLIC_SUPABASE_URL") && getEnv("SUPABASE_SERVICE_ROLE_KEY"),
       ),
-      notes: "Optional storage and realtime provider",
+      notes: "Optional realtime provider",
     },
     {
       integration: "Object storage",
@@ -808,7 +785,7 @@ export function getAdminConfigMatrix(): AdminConfigMatrixRow[] {
       configured: Boolean(
         getEnv("UPSTASH_REDIS_REST_URL") && getEnv("UPSTASH_REDIS_REST_TOKEN"),
       ),
-      notes: "Upstash REST · AI cache layer · embedding cache",
+      notes: "Optional remote cache · AI cache layer · embedding cache",
     },
     {
       integration: "Billing",
@@ -821,12 +798,10 @@ export function getAdminConfigMatrix(): AdminConfigMatrixRow[] {
         billingDriver === "none"
           ? "Not used"
           : billingDriver === "polar"
-            ? getEnv("POLAR_ACCESS_TOKEN")
-              ? `Polar · ${getEnv("POLAR_SERVER") || "sandbox"}`
-              : "Polar · not configured"
+            ? `${getEnv("POLAR_ACCESS_TOKEN") ? "Provider configured" : "Provider not configured"}${getEnv("POLAR_ACCESS_TOKEN") ? ` · ${getEnv("POLAR_SERVER") || "sandbox"}` : ""}`
             : isPaymongoConfigured()
-              ? "PayMongo · configured"
-              : "PayMongo · not configured",
+              ? "Provider configured"
+              : "Provider not configured",
     },
     {
       integration: "Push (VAPID)",

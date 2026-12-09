@@ -8,7 +8,7 @@ import { ServicesPageSkeleton } from "@/components/shell/services-page-skeleton"
 import {
   createServiceAction,
   unarchiveServiceAction,
-} from "@/features/settings/actions";
+} from "@/features/settings/actions-services";
 import { ServicesList } from "@/features/settings/components/services-list";
 import { getServicesSettingsForBusiness } from "@/features/settings/queries";
 import { createNoIndexMetadata } from "@/lib/seo/site";

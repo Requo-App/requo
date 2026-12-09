@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import {
   CORRELATION_ID_HEADER,
@@ -112,9 +112,7 @@ describe("withRequestCorrelation", () => {
       { scheduler: "vercel-cron" },
     );
 
-    expect(response.headers.get(CORRELATION_ID_HEADER)).toBe(
-      "caller-supplied",
-    );
+    expect(response.headers.get(CORRELATION_ID_HEADER)).toBe("caller-supplied");
     expect(response.headers.get("content-type")).toBe("application/json");
     expect(response.status).toBe(202);
     await expect(response.json()).resolves.toEqual({ ok: true });

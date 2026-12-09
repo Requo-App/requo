@@ -2,6 +2,42 @@
 
 Open inconsistencies plus resolved items kept as a record. Only the **Remaining** items are actionable; resolved items stay for context.
 
+## 0. Deployment configurability (phased)
+
+- **Resolved — Phase 0/1/2 foundation and AI data.** `lib/config/` loads and
+  validates inline env, a mounted file, and checked-in defaults under
+  `config/`. The model catalog, routing, providers, embeddings, and extraction
+  identifiers are data in `config/ai.catalog.json`; `lib/ai/catalog.ts`,
+  `routing-profiles.ts`, `registry.ts`, `model-options.ts`, and the capacity
+  selector derive from it while keeping their historical exports. Cloud
+  defaults are generated verbatim from the pre-change TypeScript data.
+- **Resolved — Phase 3/4 identity and gating.** Identity, legal mode, and email
+  sender come from config; brand components receive identity through a provider.
+  Cloud marketing routes are gated by `REQUO_MARKETING_ENABLED` (default off for
+  self-hosted), with a minimal landing at `/` and external/generic legal modes.
+- **Resolved — Phase 5/6 limits and integrations.** Plan limits, trial length,
+  and entitlement policy are configurable; CSP origins, Vercel analytics,
+  social providers, the Inngest app ID, and admin health labels are derived
+  from resolved config. A read-only resolved-config panel is shown in admin.
+- **Resolved — Phase 7/8 embeddings and docs.** Embeddings resolve the provider
+  from config (Google and OpenAI-compatible). Migration `0050_embedding_metadata`
+  adds nullable model/dimension columns; retrieval skips mismatched vectors,
+  and `npm run db:backfill-embeddings` re-embeds them additively. Self-hosting
+  guides live under `docs/self-hosting/` with an example config and a
+  `npm run audit:configurability` guardrail.
+- **Resolved — extraction adapters.** `features/importer/extraction-adapters.ts`
+  defines the `{ pdf, images, jsonMode }` capability interface. The Gemini
+  adapter keeps native PDF/vision/JSON mode; an OpenAI-compatible adapter
+  handles text and vision and converts PDFs locally with `unpdf` rather than
+  sending bytes it cannot read. Unsupported providers are skipped and the UI
+  gets a clear disable message. Covered by
+  `tests/unit/ai-extraction-capabilities.test.ts`.
+- **Resolved — enforcement audit.** `npm run audit:configurability` now fails
+  on deployment-specific literals in enforced self-hosted-rendered paths and
+  is wired into `npm run check`; `--report-only` retains the full inventory.
+  A `build-self-hosted` CI job validates config and builds with a custom
+  identity and no AI/billing keys.
+
 ## 1. Duplicated `0021` migration prefix
 
 - Evidence: `drizzle/0021_invoice_payment_tracking.sql` + `drizzle/0021_invoice_notifications.sql` (30 files total; no `0019`).
@@ -30,3 +66,9 @@ Open inconsistencies plus resolved items kept as a record. Only the **Remaining*
 - **Resolved — raw palette on non-pill surfaces.** The archived-record banner, upgrade accent, quote-editor alerts, public quote option cards, marketing illustrations, and status tones now resolve through semantic, status, or preview tokens. The remaining colour literals are static surfaces that cannot follow the theme (email HTML, PDF, canvas service thumbnails, brand marks, Open Graph, standalone error pages, and the plan illustration); `scripts/audit-color-system.ts` lists them explicitly and rejects any new raw palette or black/white utility, ink-token fill, or colour literal elsewhere. Files that mix static artwork with live UI allow only their exact static literals, so the live remainder is still scanned.
 - **Remaining — the same cascade-order bug outside status.** `!bg-sidebar-accent` (`components/shared/dashboard-sidebar.tsx`) is the identical failure mode the status migration removed: a custom class in `@layer utilities` setting a colour that a utility then cannot override. Fix by giving the custom class a variant that does not set colour (as `Badge variant="status"` does), not by keeping the `!`.
 - **Resolved — marketing `meta-label`.** The colourless `meta-label-plain` variant now backs the marketing eyebrows that set their own tone (`marketing-hero.tsx`, `marketing-feature-row.tsx`, `editorial-page.tsx`); the `meta-label !text-primary` overrides are gone.
+
+## 5. ~~`lib/config` unused getters~~ (resolved — deleted with owner authorization)
+
+- Evidence (2026-12 dead-export scan over app/features/lib/components/hooks/emails + tests/scripts): 16 exports in the untracked `lib/config/` package occur exactly once in the whole tree (definition site only): `getModelCatalogFromConfig` (`ai.ts`); `isAiFeatureEnabled`, `isBillingFeatureEnabled` (`features.ts`); `getCompanyName`, `getPrivacyEmail`, `getSecurityEmail`, `getSiteDomain`, `getSocialLinks`, `getSubprocessors` (`identity.ts`); `getCspOrigins`, `getInngestAppId`, `getInngestBaseUrl`, `getIntegratedAnalytics`, `getIntegrations` (`integrations.ts`); `getConfiguredUsageLimit`, `getTrialDays` (`limits.ts`). The barrel `lib/config/index.ts` is likewise imported nowhere yet (`@/lib/config/limits` etc. are imported directly).
+- Disposition: **deleted 2026-12 with explicit owner authorization** (asked directly; owner chose delete over keep-as-WIP/wire). All 16 getters and `lib/config/index.ts` were removed in one pass; lint/typecheck stayed clean and the dead-export scan's untracked-WIP category dropped to zero. If a §0 phase later needs one of these getters, re-add it with its first caller.
+- The only other scan survivors are the three schema-parity exports kept deliberately for migrations (`assistantSessionsRelations`, `assistantMessagesRelations`, `dataExports` in `lib/db/schema/`): removing them would make `db:generate` drop live tables/relations, so they stay until the schema/migration pair is restructured together. **Owner confirmed keep (2026-12-10)** when asked directly; the scan fixed point at DELETABLE=3 is the accepted steady state.

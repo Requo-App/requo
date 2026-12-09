@@ -3,10 +3,14 @@
 import { useId, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ArrowRight, type LucideIcon } from "lucide-react";
 import { motion, useReducedMotion } from "motion/react";
 import { NavigationMenu as NavigationMenuPrimitive } from "radix-ui";
 
+import {
+  MarketingNavExternalArrow,
+  MarketingNavIcon,
+  type MarketingNavIconKey,
+} from "@/components/marketing/marketing-nav-icons";
 import { cn } from "@/lib/utils";
 
 const highlightTransition = {
@@ -18,9 +22,12 @@ const highlightTransition = {
 
 export type MarketingMenuItem = {
   href: string;
-  icon: LucideIcon;
+  icon: MarketingNavIconKey;
   title: string;
   description: string;
+  badge?: string;
+  /** Renders the reference card's muted outbound arrow in the third column. */
+  external?: boolean;
 };
 
 /**
@@ -49,11 +56,13 @@ export function MarketingMenuList({
   return (
     <ul className={className}>
       {items.map((item) => (
-        <li key={item.href}>
+        <li className="min-w-0" key={item.title}>
           <MarketingMenuLink
+            badge={item.badge}
             current={pathname === item.href}
             description={item.description}
-            highlighted={highlightedHref === item.href}
+            external={item.external}
+            highlighted={highlightedHref === item.title}
             href={item.href}
             icon={item.icon}
             // A reduced-motion visitor gets the same highlight without the
@@ -64,12 +73,12 @@ export function MarketingMenuList({
                 : `marketing-nav-highlight-${highlightId}`
             }
             onBlur={() =>
-              setFocused((current) => (current === item.href ? null : current))
+              setFocused((current) => (current === item.title ? null : current))
             }
-            onFocus={() => setFocused(item.href)}
-            onHover={() => setHovered(item.href)}
+            onFocus={() => setFocused(item.title)}
+            onHover={() => setHovered(item.title)}
             onHoverEnd={() =>
-              setHovered((current) => (current === item.href ? null : current))
+              setHovered((current) => (current === item.title ? null : current))
             }
             onNavigate={onNavigate}
             title={item.title}
@@ -82,9 +91,11 @@ export function MarketingMenuList({
 
 export function MarketingMenuLink({
   href,
-  icon: Icon,
+  icon,
   title,
   description,
+  badge,
+  external = false,
   current = false,
   highlighted = false,
   layoutId,
@@ -110,7 +121,12 @@ export function MarketingMenuLink({
       <Link
         aria-current={current ? "page" : undefined}
         className={cn(
-          "marketing-nav-item relative flex items-start gap-3 rounded-lg px-2.5 py-2.5",
+          /*
+           * The reference row is a three-column grid: icon, text, outbound
+           * arrow. The empty third column still claims its 14px gap, which is
+           * why the text column measures 247px inside a 331px row.
+           */
+          "marketing-nav-item group relative grid min-w-0 grid-cols-[auto_1fr_auto] items-center gap-3.5 p-2 outline-none",
           className,
         )}
         data-slot="marketing-menu-link"
@@ -132,37 +148,40 @@ export function MarketingMenuLink({
         {current ? (
           <span
             aria-hidden="true"
-            className="marketing-nav-row-highlight pointer-events-none absolute inset-0 rounded-lg"
+            className="marketing-nav-row-highlight pointer-events-none absolute inset-0"
           />
         ) : null}
 
         {highlighted && !current ? (
           <motion.span
             aria-hidden="true"
-            className="marketing-nav-row-highlight pointer-events-none absolute inset-0 rounded-lg"
+            className="marketing-nav-row-highlight pointer-events-none absolute inset-0"
             layoutId={layoutId}
             transition={highlightTransition}
           />
         ) : null}
 
-        <span className="marketing-nav-tile relative z-10 flex size-9 shrink-0 items-center justify-center rounded-lg">
-          <Icon aria-hidden="true" className="size-4" />
+        <span className="marketing-nav-tile relative z-10 flex size-10 shrink-0 items-center justify-center">
+          <MarketingNavIcon className="size-4 text-primary" icon={icon} />
         </span>
 
-        <span className="relative z-10 flex min-w-0 flex-col gap-0.5">
-          <span className="flex min-w-0 items-center gap-1.5">
-            <span className="text-sm leading-snug font-semibold text-foreground">
+        <div className="relative z-10 min-w-0 space-y-0.5">
+          <div className="flex min-w-0 items-center gap-2">
+            <span className="truncate text-sm leading-5 font-medium text-foreground">
               {title}
             </span>
-            <ArrowRight
-              aria-hidden="true"
-              className="marketing-nav-arrow size-3.5 shrink-0"
-            />
-          </span>
-          <span className="marketing-nav-description text-xs leading-snug">
+            {badge ? (
+              <span className="marketing-nav-badge shrink-0">{badge}</span>
+            ) : null}
+          </div>
+          <p className="marketing-nav-description line-clamp-1 text-xs">
             {description}
-          </span>
-        </span>
+          </p>
+        </div>
+
+        {external ? (
+          <MarketingNavExternalArrow className="marketing-nav-arrow relative z-10 size-4 shrink-0" />
+        ) : null}
       </Link>
     </NavigationMenuPrimitive.Link>
   );

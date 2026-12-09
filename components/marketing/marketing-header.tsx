@@ -10,6 +10,11 @@ import { SheetClose } from "@/components/ui/sheet";
 import { homePath } from "@/features/businesses/routes";
 import { authClient } from "@/lib/auth/client";
 
+const demoButtonClass =
+  "marketing-pw-outline-button marketing-pw-nav-demo h-7 border border-transparent bg-background px-3 text-xs transition-none hover:bg-muted/50";
+const trialButtonClass =
+  "h-7 gap-2 border-[0.5px] border-primary-foreground/25 bg-primary px-3 text-xs text-primary-foreground ring-1 ring-primary/40 hover:bg-primary/90";
+
 /**
  * Marketing site header. Uses client-side session detection so marketing
  * pages can be statically generated at build time without calling headers()
@@ -33,7 +38,7 @@ function DesktopActions() {
 
   if (session?.user) {
     return (
-      <Button asChild size="sm">
+      <Button asChild className={trialButtonClass} size="sm">
         <Link href={homePath}>
           Dashboard
           <ArrowRight data-icon="inline-end" />
@@ -44,18 +49,11 @@ function DesktopActions() {
 
   return (
     <>
-      <BookDemoDialog
-        size="sm"
-        variant="ghost"
-        className="marketing-button-ghost px-2 text-sm font-medium text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring focus-visible:[outline-style:solid]"
-      >
-        Book a demo
+      <BookDemoDialog className={demoButtonClass} size="sm" variant="outline">
+        Book a Demo
       </BookDemoDialog>
-      <Button asChild size="sm">
-        <Link href="/signup">
-          Start free
-          <ArrowRight data-icon="inline-end" />
-        </Link>
+      <Button asChild className={trialButtonClass} size="sm">
+        <Link href="/signup">Start Free Trial</Link>
       </Button>
     </>
   );
@@ -64,17 +62,11 @@ function DesktopActions() {
 function DesktopActionsFallback() {
   return (
     <>
-      <Button
-        className="marketing-button-ghost px-2 text-sm font-medium text-muted-foreground"
-        size="sm"
-        variant="ghost"
-        disabled
-      >
-        Book a demo
+      <Button className={demoButtonClass} size="sm" variant="outline" disabled>
+        Book a Demo
       </Button>
-      <Button size="sm" disabled>
-        Start free
-        <ArrowRight data-icon="inline-end" />
+      <Button className={trialButtonClass} size="sm" disabled>
+        Start Free Trial
       </Button>
     </>
   );
@@ -105,26 +97,23 @@ function MobileActions() {
       <SheetClose asChild>
         <div>
           <BookDemoDialog
+            className="h-11 w-full text-sm font-medium"
             size="lg"
-            variant="ghost"
-            className="marketing-button-ghost h-11 w-full text-sm font-medium text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring focus-visible:[outline-style:solid]"
+            variant="outline"
           >
-            Book a demo
+            Book a Demo
           </BookDemoDialog>
         </div>
       </SheetClose>
       <SheetClose asChild>
         <Button asChild className="h-11 w-full" size="lg">
-          <Link href="/signup">
-            Start free
-            <ArrowRight data-icon="inline-end" />
-          </Link>
+          <Link href="/signup">Start Free Trial</Link>
         </Button>
       </SheetClose>
       <SheetClose asChild>
         <Link
-          href="/login"
           className="text-center text-xs font-medium text-muted-foreground hover:text-foreground"
+          href="/login"
         >
           Already have an account? Log in
         </Link>
@@ -139,14 +128,13 @@ function MobileActionsFallback() {
       <Button
         className="h-11 w-full text-sm font-medium"
         size="lg"
-        variant="ghost"
+        variant="outline"
         disabled
       >
-        Book a demo
+        Book a Demo
       </Button>
       <Button className="h-11 w-full" size="lg" disabled>
-        Start free
-        <ArrowRight data-icon="inline-end" />
+        Start Free Trial
       </Button>
     </>
   );

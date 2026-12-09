@@ -15,7 +15,7 @@ import {
   getQuoteListCountForBusiness,
   getQuoteListPageForBusiness,
 } from "@/features/quotes/queries";
-import { restoreArchivedQuoteAction } from "@/features/quotes/actions";
+import { restoreArchivedQuoteAction } from "@/features/quotes/actions-lifecycle";
 import { quoteListFiltersSchema } from "@/features/quotes/schemas";
 import {
   getBusinessQuotesPath,

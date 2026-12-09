@@ -66,12 +66,10 @@ test("public inquiry page accepts a new submission @smoke", async ({ page }) => 
     );
   // The print/signage recipe marks these as critical, so the public form makes
   // them required even though the seeded form config did not include them.
-  await page
-    .locator("#inquiry-custom_recipe-dimensions:visible")
-    .fill("24 x 36 in");
-  await page
-    .locator("#inquiry-custom_recipe-material:visible")
-    .fill("13 oz vinyl");
+  // Recipe-critical fields get a stable hashed id suffix, so select them by
+  // their accessible label rather than a hardcoded input id.
+  await page.getByRole("textbox", { name: "Dimensions" }).fill("24 x 36 in");
+  await page.getByRole("textbox", { name: "Material" }).fill("13 oz vinyl");
 
   await page.getByRole("button", { name: "Send" }).click();
 

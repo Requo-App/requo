@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 const mocks = vi.hoisted(() => ({
   business: vi.fn(),
@@ -38,7 +38,7 @@ vi.mock("next/cache", () => ({
 }));
 vi.mock("next/navigation", () => ({ redirect: mocks.redirect }));
 
-import { submitPublicInquiryAction } from "@/features/inquiries/actions";
+import { submitPublicInquiryAction } from "@/features/inquiries/actions-public";
 import { signInquiryAttachmentUploadToken } from "@/features/inquiries/attachment-tokens";
 import { createInquiryFormConfigDefaults } from "@/features/inquiries/form-config";
 
@@ -109,12 +109,7 @@ describe("public inquiry attachment binding", () => {
 
   it("accepts an upload token issued for the submitted business", async () => {
     await expect(
-      submitPublicInquiryAction(
-        business.slug,
-        null,
-        {},
-        submission(tokenFor(business.id)),
-      ),
+      submitPublicInquiryAction(business.slug, null, {}, submission(tokenFor(business.id))),
     ).rejects.toThrow("redirect");
 
     expect(mocks.create).toHaveBeenCalledWith(
@@ -126,8 +121,6 @@ describe("public inquiry attachment binding", () => {
         }),
       }),
     );
-    expect(mocks.redirect).toHaveBeenCalledWith(
-      "/inquire/test-business?submitted=1",
-    );
+    expect(mocks.redirect).toHaveBeenCalledWith("/inquire/test-business?submitted=1");
   });
 });

@@ -4,10 +4,7 @@ import { Fragment, useTransition } from "react";
 import { MonitorCog, MoonStar, Sun } from "lucide-react";
 
 import { useTheme } from "@/components/providers/theme-provider";
-import { Button } from "@/components/ui/button";
 import {
-  DropdownMenu,
-  DropdownMenuContent,
   DropdownMenuLabel,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
@@ -15,7 +12,6 @@ import {
   DropdownMenuSub,
   DropdownMenuSubContent,
   DropdownMenuSubTrigger,
-  DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { updateThemePreferenceAction } from "@/features/theme/actions";
 import {
@@ -34,47 +30,9 @@ const themePreferenceIcons = {
   system: MonitorCog,
 } satisfies Record<ThemePreference, typeof Sun>;
 
-type AppearanceMenuProps = {
-  className?: string;
-  align?: "start" | "center" | "end";
-  userId: string;
-  iconOnly?: boolean;
-};
-
 type AppearanceMenuRadioGroupProps = {
   userId: string;
 };
-
-export function AppearanceMenu({
-  className,
-  align = "end",
-  userId,
-  iconOnly = false,
-}: AppearanceMenuProps) {
-  return (
-    <DropdownMenu modal={false}>
-      <DropdownMenuTrigger asChild>
-        <Button
-          aria-label="Open appearance menu"
-          className={className}
-          size={iconOnly ? "icon" : "default"}
-          type="button"
-          variant="outline"
-        >
-          <MonitorCog data-icon="inline-start" />
-          {iconOnly ? <span className="sr-only">Appearance</span> : "Appearance"}
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align={align} className="w-52 rounded-xl">
-        <DropdownMenuLabel className="px-2 py-2.5">
-          Appearance
-        </DropdownMenuLabel>
-        <DropdownMenuSeparator />
-        <AppearanceMenuRadioGroup userId={userId} />
-      </DropdownMenuContent>
-    </DropdownMenu>
-  );
-}
 
 export function AppearanceMenuSubmenu({
   userId,

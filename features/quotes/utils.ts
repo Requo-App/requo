@@ -27,6 +27,11 @@ import type {
 } from "@/features/quotes/types";
 import type { PlanTier } from "@/lib/plans/plans";
 import { prefixedId } from "@/lib/ids";
+import { getDefaultContactChannel } from "@/lib/contact-method";
+import { getCachedCurrencyFormat, formatIsoCalendarDate } from "@/lib/intl-format";
+import { getTodayUtcDateString } from "@/lib/calendar";
+
+export { getTodayUtcDateString };
 
 /**
  * Server-side readiness for a quote that carries AI pricing provenance.
@@ -144,9 +149,6 @@ export const quoteReminderTones: Record<QuoteReminderKind, StatusTone> = {
   expiring_soon: "warning",
 };
 
-export const quoteFollowUpReminderDays = 3;
-export const quoteExpiringSoonReminderDays = 7;
-
 export function getQuoteStatusLabel(status: QuoteStatus) {
   return quoteStatusLabels[status];
 }
@@ -186,39 +188,54 @@ export function getPublicQuoteUrl(token: string) {
 }
 
 export function formatQuoteMoney(amountInCents: number, currency = "USD") {
-  return new Intl.NumberFormat("en-US", {
-    style: "currency",
-    currency,
-    minimumFractionDigits: 2,
-  }).format(amountInCents / 100);
+  return getCachedCurrencyFormat("en-US", currency).format(amountInCents / 100);
 }
 
-export function formatQuoteDate(value: Date | string) {
-  const date = typeof value === "string" ? new Date(`${value}T00:00:00`) : value;
+/**
+ * Module-level formatter: `Intl.DateTimeFormat` construction costs far more
+ * than formatting, and every quote row renders a date. The option shape is
+ * fixed, so one instance serves the whole process.
+ */
+const quoteDateFormatter = new Intl.DateTimeFormat("en-US", {
+  month: "short",
+  day: "numeric",
+  year: "numeric",
+});
 
-  if (Number.isNaN(date.getTime())) {
+export function formatQuoteDate(value: Date | string) {
+  if (typeof value === "string") {
+    // Date-only strings are calendar dates, not instants: format them
+    // directly and skip both the Date allocation and the Intl formatter.
+    const calendarDate = formatIsoCalendarDate(value);
+    if (calendarDate) return calendarDate;
+
+    const parsed = new Date(`${value}T00:00:00`);
+    return Number.isNaN(parsed.getTime())
+      ? "Set a date"
+      : quoteDateFormatter.format(parsed);
+  }
+
+  if (Number.isNaN(value.getTime())) {
     return "Set a date";
   }
 
-  return new Intl.DateTimeFormat("en-US", {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-  }).format(date);
+  return quoteDateFormatter.format(value);
 }
+
+const quoteDateTimeFormatter = new Intl.DateTimeFormat("en-US", {
+  month: "short",
+  day: "numeric",
+  year: "numeric",
+  hour: "numeric",
+  minute: "2-digit",
+});
 
 export function formatQuoteDateTime(value: Date) {
   if (Number.isNaN(value.getTime())) {
     return "Unavailable";
   }
 
-  return new Intl.DateTimeFormat("en-US", {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-    hour: "numeric",
-    minute: "2-digit",
-  }).format(value);
+  return quoteDateTimeFormatter.format(value);
 }
 
 export function centsToMoneyInput(amountInCents: number) {
@@ -290,13 +307,17 @@ export function parseCurrencyInputToCents(value: string) {
     return 0;
   }
 
-  return Math.round(Number(normalized) * 100);
+  const parsed = Number(normalized);
+  // Very long digit strings overflow Number to Infinity; fold to 0 like
+  // other invalid display input instead of poisoning downstream totals.
+  return Number.isFinite(parsed) ? Math.round(parsed * 100) : 0;
 }
 
 /**
  * Strict money parser for untrusted input. Returns `null` for anything that
- * is not a positive decimal amount with at most two decimals — unlike
- * `parseCurrencyInputToCents`, which folds bad input to `0` for display.
+ * is not a non-negative decimal amount with at most two decimals (blank input
+ * means "no amount" and stays `0`) — unlike `parseCurrencyInputToCents`,
+ * which folds bad input to `0` for display.
  */
 export function parseQuoteMoneyAmountToCents(value: string): number | null {
   const normalized = value.trim().replace(/,/g, "");
@@ -321,13 +342,19 @@ export function parseQuoteMoneyAmountToCents(value: string): number | null {
 /**
  * Strict percentage parser for untrusted input. Returns `null` for anything
  * outside `0`–`100`, so the caller can reject the value instead of silently
- * treating it as zero.
+ * treating it as zero. Only decimal notation is accepted: `Number()` would
+ * also read `0x10` as 16, which the editor total (using decimal parsing)
+ * would then disagree with.
  */
 export function parseQuoteMoneyPercentage(value: string): number | null {
   const normalized = value.trim();
 
   if (!normalized) {
     return 0;
+  }
+
+  if (!/^(?:\d+(?:\.\d*)?|\.\d+)$/.test(normalized)) {
+    return null;
   }
 
   const parsed = Number(normalized);
@@ -361,8 +388,8 @@ export function calculateQuoteDiscountAndTax(input: {
 
   let parsedDiscount = 0;
   if (input.discountType === "percentage") {
-    const percentage = Number.parseFloat(input.discountValue.trim());
-    if (Number.isFinite(percentage) && percentage > 0) {
+    const percentage = parseQuoteMoneyPercentage(input.discountValue);
+    if (percentage !== null && percentage > 0) {
       parsedDiscount = Math.round((subtotalInCents * percentage) / 100);
     }
   } else {
@@ -374,8 +401,8 @@ export function calculateQuoteDiscountAndTax(input: {
 
   let parsedTax = 0;
   if (input.taxType === "percentage") {
-    const percentage = Number.parseFloat(input.taxValue.trim());
-    if (Number.isFinite(percentage) && percentage > 0) {
+    const percentage = parseQuoteMoneyPercentage(input.taxValue);
+    if (percentage !== null && percentage > 0) {
       parsedTax = Math.round((taxableAmount * percentage) / 100);
     }
   } else {
@@ -520,10 +547,6 @@ export function getQuoteEditorInitialValuesFromDetail(
   };
 }
 
-export function getTodayUtcDateString() {
-  return new Date().toISOString().slice(0, 10);
-}
-
 export function isQuotePastValidityDate(validUntil: string) {
   return validUntil < getTodayUtcDateString();
 }
@@ -539,6 +562,10 @@ export function getQuoteReminderKinds(input: {
   sentAt: Date | null;
   customerRespondedAt: Date | null;
   validUntil: string;
+  /** Days after sending before a follow-up is due (from config on the server). */
+  followUpReminderDays: number;
+  /** Days before validity expiry that count as "expiring soon" (from config). */
+  expiringSoonReminderDays: number;
   now?: Date;
 }) {
   if (input.status !== "sent" || input.customerRespondedAt) {
@@ -548,9 +575,16 @@ export function getQuoteReminderKinds(input: {
   const now = input.now ?? new Date();
   const reminderKinds: QuoteReminderKind[] = [];
   const followUpDueAt = new Date(
-    now.getTime() - quoteFollowUpReminderDays * 24 * 60 * 60 * 1000,
+    now.getTime() - input.followUpReminderDays * 24 * 60 * 60 * 1000,
   );
-  const expiringSoonCutoff = getFutureUtcDateString(quoteExpiringSoonReminderDays);
+  // Cutoff derives from the same `now` as `today` below — previously it
+  // read the wall clock again via getFutureUtcDateString, so a caller
+  // passing an explicit `now` (tests, backfills) got a mixed window.
+  const expiringSoonCutoff = new Date(
+    now.getTime() + input.expiringSoonReminderDays * 24 * 60 * 60 * 1000,
+  )
+    .toISOString()
+    .slice(0, 10);
   const today = now.toISOString().slice(0, 10);
 
   if (input.sentAt && input.sentAt <= followUpDueAt) {
@@ -568,14 +602,6 @@ export function getQuoteReminderKinds(input: {
  * Send channel helpers
  * --------------------------------------------------------------------------- */
 
-import {
-  AtSign,
-  MessageCircle,
-  MessageSquare,
-  Phone,
-  Smartphone,
-  Link2,
-} from "lucide-react";
 
 import type { QuoteSendChannel } from "@/features/quotes/types";
 
@@ -589,34 +615,10 @@ export const quoteSendChannelLabels: Record<QuoteSendChannel, string> = {
   other: "Other",
 };
 
-export const quoteSendChannelIcons: Record<
-  QuoteSendChannel,
-  typeof AtSign
-> = {
-  email: AtSign,
-  sms: Smartphone,
-  whatsapp: MessageCircle,
-  messenger: MessageSquare,
-  instagram: AtSign,
-  phone: Phone,
-  other: Link2,
-};
 
-export function getSendChannelLabel(channel: QuoteSendChannel) {
-  return quoteSendChannelLabels[channel];
-}
 
 export function getDefaultSendChannel(contactMethod: string): QuoteSendChannel {
-  const normalized = contactMethod.toLowerCase().trim();
-
-  if (normalized === "email") return "email";
-  if (normalized === "sms" || normalized === "text") return "sms";
-  if (normalized === "whatsapp") return "whatsapp";
-  if (normalized === "messenger" || normalized === "facebook") return "messenger";
-  if (normalized === "instagram") return "instagram";
-  if (normalized === "phone" || normalized === "call") return "phone";
-
-  return "other";
+  return getDefaultContactChannel(contactMethod);
 }
 
 /* ---------------------------------------------------------------------------
@@ -660,26 +662,6 @@ export function generateQuoteFollowUpMessage(input: MessageTemplateInput) {
 Let us know if you have any questions.`;
 }
 
-export function getChannelPrimaryAction(
-  channel: QuoteSendChannel,
-): { label: string; variant: "email" | "copy" } {
-  switch (channel) {
-    case "email":
-      return { label: "Open in Email App", variant: "email" };
-    case "sms":
-      return { label: "Copy SMS Message", variant: "copy" };
-    case "whatsapp":
-      return { label: "Copy WhatsApp Message", variant: "copy" };
-    case "messenger":
-    case "instagram":
-      return { label: "Copy Chat Message", variant: "copy" };
-    case "phone":
-      return { label: "Copy Quote Link", variant: "copy" };
-    case "other":
-    default:
-      return { label: "Copy Quote Link", variant: "copy" };
-  }
-}
 
 export function getChannelMessage(
   channel: QuoteSendChannel,

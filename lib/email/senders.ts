@@ -4,6 +4,7 @@ import { z } from "zod";
 
 import type { EmailType } from "@/lib/email/types";
 import { env } from "@/lib/env";
+import { getProductName } from "@/lib/config/identity";
 
 const consumerMailboxProviderDomains = new Set([
   "gmail.com",
@@ -98,7 +99,7 @@ export function getEmailSender(type: EmailType = "notification") {
   const defaultSender =
     env.EMAIL_FROM_DEFAULT ??
     env.RESEND_FROM_EMAIL ??
-    `Requo Notifications <notifications@${env.EMAIL_DOMAIN}>`;
+    `${getProductName()} Notifications <notifications@${env.EMAIL_DOMAIN}>`;
 
   switch (type) {
     case "quote":

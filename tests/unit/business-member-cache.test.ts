@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 const updateTag = vi.hoisted(() => vi.fn());
 
@@ -9,11 +9,7 @@ import {
   updateMembershipChangeCacheTags,
 } from "@/features/business-members/cache";
 
-const businessTags = [
-  "business:b1",
-  "business:b1:settings",
-  "business:b1:members",
-];
+const businessTags = ["business:b1", "business:b1:settings", "business:b1:members"];
 
 describe("membership change cache tags", () => {
   beforeEach(() => {
@@ -27,18 +23,11 @@ describe("membership change cache tags", () => {
         businessSlug: "acme",
         userId: "u1",
       }),
-    ).toEqual([
-      ...businessTags,
-      "user:u1",
-      "user:u1:memberships",
-      "user:u1:business-context:acme",
-    ]);
+    ).toEqual([...businessTags, "user:u1", "user:u1:memberships", "user:u1:business-context:acme"]);
   });
 
   it("omits user-scoped tags when the affected user is unknown", () => {
-    expect(getMembershipChangeCacheTags({ businessId: "b1" })).toEqual(
-      businessTags,
-    );
+    expect(getMembershipChangeCacheTags({ businessId: "b1" })).toEqual(businessTags);
   });
 
   it("updates every unique tag and any extra tags exactly once", () => {

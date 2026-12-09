@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import {
   EXTRACTION_MODEL_IDS,
@@ -62,19 +62,13 @@ describe("AI catalog invariants", () => {
   });
 
   it("keeps the direct NVIDIA production fallback", () => {
-    const nvidia = catalog.filter(
-      (entry) => providerOf(entry.modelId) === "nvidia",
-    );
-    expect(nvidia.map((entry) => entry.modelId)).toEqual([
-      "nvidia:openai/gpt-oss-20b",
-    ]);
+    const nvidia = catalog.filter((entry) => providerOf(entry.modelId) === "nvidia");
+    expect(nvidia.map((entry) => entry.modelId)).toEqual(["nvidia:openai/gpt-oss-20b"]);
     expect(nvidia[0]?.toolCapable).toBe(false);
   });
 
   it("keeps OpenRouter entries on free routes", () => {
-    const openRouter = catalog.filter(
-      (entry) => providerOf(entry.modelId) === "openrouter",
-    );
+    const openRouter = catalog.filter((entry) => providerOf(entry.modelId) === "openrouter");
     expect(openRouter.length).toBeGreaterThan(0);
     for (const entry of openRouter) {
       expect(entry.modelId.endsWith(":free"), entry.modelId).toBe(true);
@@ -84,9 +78,7 @@ describe("AI catalog invariants", () => {
   it("publishes a positive limit for every shared quota dimension", () => {
     for (const entry of catalog) {
       for (const dimension of entry.sharedWithProvider) {
-        expect(entry.limits[dimension], `${entry.modelId} ${dimension}`).toBeGreaterThan(
-          0,
-        );
+        expect(entry.limits[dimension], `${entry.modelId} ${dimension}`).toBeGreaterThan(0);
       }
     }
   });
@@ -94,9 +86,7 @@ describe("AI catalog invariants", () => {
   it("models the neuron pool only for Cloudflare", () => {
     for (const entry of catalog) {
       const isCloudflare = providerOf(entry.modelId) === "cloudflare";
-      expect(Boolean(entry.limits.neuronsPerMillion), entry.modelId).toBe(
-        isCloudflare,
-      );
+      expect(Boolean(entry.limits.neuronsPerMillion), entry.modelId).toBe(isCloudflare);
     }
   });
 
@@ -106,9 +96,7 @@ describe("AI catalog invariants", () => {
       expect(entry.quality, entry.modelId).toBeLessThanOrEqual(10);
       expect(entry.contextWindow, entry.modelId).toBeGreaterThan(0);
       expect(entry.maxOutputTokens, entry.modelId).toBeGreaterThan(0);
-      expect(entry.maxOutputTokens, entry.modelId).toBeLessThanOrEqual(
-        entry.contextWindow,
-      );
+      expect(entry.maxOutputTokens, entry.modelId).toBeLessThanOrEqual(entry.contextWindow);
       expect(entry.limits.rpm, entry.modelId).toBeGreaterThan(0);
       expect(entry.limits.rpd, entry.modelId).toBeGreaterThanOrEqual(0);
       expect(entry.limits.tpm, entry.modelId).toBeGreaterThanOrEqual(0);
@@ -122,16 +110,12 @@ describe("AI catalog invariants", () => {
 describe("AI routing profile invariants", () => {
   it("names only catalog models", () => {
     const routingCatalog = getModelCatalog();
-    const routingCatalogIds = new Set(
-      routingCatalog.map((entry) => entry.modelId),
-    );
+    const routingCatalogIds = new Set(routingCatalog.map((entry) => entry.modelId));
 
     for (const [profile, definition] of Object.entries(ROUTING_PROFILES)) {
       expect(definition.order.length, profile).toBeGreaterThan(0);
       for (const modelId of definition.order) {
-        expect(routingCatalogIds.has(modelId), `${profile} → ${modelId}`).toBe(
-          true,
-        );
+        expect(routingCatalogIds.has(modelId), `${profile} → ${modelId}`).toBe(true);
       }
     }
   });
@@ -141,9 +125,7 @@ describe("AI routing profile invariants", () => {
 
     for (const [profile, definition] of Object.entries(ROUTING_PROFILES)) {
       for (const modelId of definition.order) {
-        const entry = routingCatalog.find(
-          (candidate) => candidate.modelId === modelId,
-        );
+        const entry = routingCatalog.find((candidate) => candidate.modelId === modelId);
         expect(entry, `${profile} → ${modelId}`).toBeDefined();
         if (!entry) continue;
 
@@ -165,9 +147,7 @@ describe("AI routing profile invariants", () => {
 
   it("has no duplicate candidates within a profile", () => {
     for (const [profile, definition] of Object.entries(ROUTING_PROFILES)) {
-      expect(new Set(definition.order).size, profile).toBe(
-        definition.order.length,
-      );
+      expect(new Set(definition.order).size, profile).toBe(definition.order.length);
     }
   });
 
@@ -175,9 +155,7 @@ describe("AI routing profile invariants", () => {
     for (const modelId of EXTRACTION_MODEL_IDS) {
       expect(catalogIds.has(modelId), modelId).toBe(true);
     }
-    expect(ROUTING_PROFILES.extraction.order).toEqual([
-      ...EXTRACTION_MODEL_IDS,
-    ]);
+    expect(ROUTING_PROFILES.extraction.order).toEqual([...EXTRACTION_MODEL_IDS]);
     for (const modelId of ROUTING_PROFILES.extraction.order) {
       expect(providerOf(modelId), modelId).toBe("google");
     }
@@ -195,9 +173,7 @@ describe("AI provider quota overrides", () => {
     expect(getProviderOverride("google", "tpm", 1_000)).toBe(123_456);
     expect(getProviderOverride("gemini", "tpm", 1_000)).toBe(123_456);
     expect(
-      getModelCatalog().find(
-        (entry) => entry.modelId === "google:gemini-3.8-flash",
-      )?.limits.tpm,
+      getModelCatalog().find((entry) => entry.modelId === "google:gemini-3.8-flash")?.limits.tpm,
     ).toBe(123_456);
   });
 

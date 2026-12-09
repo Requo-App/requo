@@ -9,43 +9,15 @@ import {
   useRef,
   useState,
 } from "react";
-import { ChevronDown, FileText, Plus, Sparkles } from "lucide-react";
 import { toast } from "@/components/shared/notify";
 
 import {
-  DashboardMetaPill,
-  DashboardSection,
   DashboardSidebarStack,
 } from "@/components/shared/dashboard-layout";
 import {
   FloatingFormActions,
   useFloatingUnsavedChanges,
 } from "@/components/shared/floating-form-actions";
-import { Button } from "@/components/ui/button";
-import { DatePicker } from "@/components/ui/date-picker";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import {
-  Field,
-  FieldContent,
-  FieldError,
-  FieldGroup,
-  FieldLabel,
-} from "@/components/ui/field";
-import { Input } from "@/components/ui/input";
-import { Combobox } from "@/components/ui/combobox";
-import { Spinner } from "@/components/ui/spinner";
-import { Separator } from "@/components/ui/separator";
-import { Textarea } from "@/components/ui/textarea";
-import {
-  inquiryContactMethods,
-  inquiryContactMethodLabels,
-  type InquiryContactMethod,
-} from "@/features/inquiries/form-config";
 import { QuotePreview } from "@/features/quotes/components/quote-preview";
 import type {
   DashboardQuoteLibraryEntry,
@@ -58,14 +30,11 @@ import {
   createQuoteEditorLineItem,
   createQuoteEditorLineItemFromLibraryItem,
   createQuoteEditorLineItemValue,
-  formatQuoteMoney,
   isQuoteEditorLineItemBlank,
   parseCurrencyInputToCents,
   applyTemplateToQuoteForm,
 } from "@/features/quotes/utils";
 import { saveQuoteLineItemToPricingLibrary } from "@/features/quotes/quote-library-actions";
-import { AiMissingInfoPanel } from "@/features/quotes/components/ai-missing-info-panel";
-import { AiPricingReviewPanel } from "@/features/quotes/components/ai-pricing-review-panel";
 import { ApplyTemplateConfirmDialog } from "@/features/quotes/components/apply-template-confirm-dialog";
 import { generateQuoteDraftAction } from "@/features/quote-drafting/actions";
 import type { AiQuoteDraft, AiQuoteReadiness } from "@/features/quote-drafting/types";
@@ -82,12 +51,10 @@ import {
   getVisibleEditorItems,
   getQuotePreviewItems,
   getEffectiveCustomerEmail,
-  getQuoteContactHandleLabel,
 } from "./utils";
-import { LinkedInquiryPanel } from "./linked-inquiry-panel";
-import { LineItemCard } from "./line-item-row";
-import { QuoteLineItemsReorderGroup } from "./quote-line-items-reorder-group";
-import { TotalsRow } from "./totals-row";
+import { QuoteDetailsSection } from "./details-section";
+import { QuoteLineItemsSection } from "./line-items-section";
+import { QuotePricingNotesSection } from "./pricing-notes-section";
 
 const initialState: QuoteEditorActionState = {};
 const LazyQuoteLibrarySheet = dynamic(() =>
@@ -193,8 +160,7 @@ export function QuoteEditor({
       }),
     [visibleItems],
   );
-  const hasItemsNeedingReview = itemsNeedingReview.length > 0;
-  const currentValues = useMemo<QuoteEditorValues>(
+    const currentValues = useMemo<QuoteEditorValues>(
     () => ({
       title,
       customerName,
@@ -691,523 +657,81 @@ export function QuoteEditor({
       <input name="notes" type="hidden" value={notes} />
 
       <DashboardSidebarStack className="min-w-0">
-        <DashboardSection
-          action={
-            <>
-              {quoteNumber ? (
-                <DashboardMetaPill className="text-foreground">
-                  {quoteNumber}
-                </DashboardMetaPill>
-              ) : null}
-              <DashboardMetaPill>{currency}</DashboardMetaPill>
-            </>
+        <QuoteDetailsSection
+          businessSlug={businessSlug}
+          currency={currency}
+          customerContactHandle={customerContactHandle}
+          customerContactMethod={customerContactMethod}
+          customerFieldsLocked={customerFieldsLocked}
+          customerName={customerName}
+          fieldErrors={state.fieldErrors}
+          isPending={isPending}
+          linkedInquiry={linkedInquiry}
+          quoteNumber={quoteNumber}
+          setCustomerContactHandle={setCustomerContactHandle}
+          setCustomerContactMethod={setCustomerContactMethod}
+          setCustomerName={setCustomerName}
+          setTitle={setTitle}
+          title={title}
+        />
+        <QuoteLineItemsSection
+          aiClarificationMessage={aiClarificationMessage}
+          aiGenerateDisabled={
+            isPending ||
+            isAiGenerating ||
+            (!linkedInquiry && !title.trim() && !notes.trim())
           }
-          contentClassName="flex flex-col gap-5"
-          title="Quote details"
-        >
-          {linkedInquiry ? (
-            <LinkedInquiryPanel
-              businessSlug={businessSlug}
-              inquiry={linkedInquiry}
-            />
-          ) : null}
-
-          <FieldGroup>
-            <Field data-invalid={Boolean(state.fieldErrors?.title) || undefined}>
-              <FieldLabel htmlFor="quote-title">Quote title</FieldLabel>
-              <FieldContent>
-                <Input
-                  id="quote-title"
-                  maxLength={160}
-                  minLength={2}
-                  name="title"
-                  value={title}
-                  onChange={(event) => setTitle(event.currentTarget.value)}
-                  placeholder="Website design proposal, banner printing quote"
-                  required
-                  disabled={isPending}
-                />
-                <FieldError
-                  errors={
-                    state.fieldErrors?.title?.[0]
-                      ? [{ message: state.fieldErrors.title[0] }]
-                      : undefined
-                  }
-                />
-              </FieldContent>
-            </Field>
-
-            {customerFieldsLocked ? (
-              <>
-                <input type="hidden" name="customerName" value={customerName} />
-                <input type="hidden" name="customerContactHandle" value={customerContactHandle} />
-              </>
-            ) : null}
-
-            <div className="grid gap-5 sm:grid-cols-2">
-              <Field
-                data-invalid={Boolean(state.fieldErrors?.customerName) || undefined}
-              >
-                <FieldLabel htmlFor="quote-customer-name">
-                  Customer name
-                </FieldLabel>
-                <FieldContent>
-                  <Input
-                    id="quote-customer-name"
-                    maxLength={120}
-                    minLength={2}
-                    name={customerFieldsLocked ? undefined : "customerName"}
-                    value={customerName}
-                    onChange={(event) =>
-                      setCustomerName(event.currentTarget.value)
-                    }
-                    placeholder="Jordan Rivera"
-                    required
-                    disabled={isPending || customerFieldsLocked}
-                  />
-                  <FieldError
-                    errors={
-                      state.fieldErrors?.customerName?.[0]
-                        ? [{ message: state.fieldErrors.customerName[0] }]
-                        : undefined
-                    }
-                  />
-                </FieldContent>
-              </Field>
-
-              <Field
-                data-invalid={
-                  Boolean(state.fieldErrors?.customerContactHandle) || undefined
-                }
-              >
-                <FieldLabel htmlFor="quote-customer-contact-handle">
-                  {getQuoteContactHandleLabel(customerContactMethod)}
-                </FieldLabel>
-                <FieldContent>
-                  <Input
-                    key={customerContactMethod}
-                    disabled={isPending || customerFieldsLocked}
-                    id="quote-customer-contact-handle"
-                    maxLength={320}
-                    name={customerFieldsLocked ? undefined : "customerContactHandle"}
-                    type={customerContactMethod === "email" ? "email" : "text"}
-                    autoComplete={customerContactMethod === "email" ? "email" : "off"}
-                    inputMode={customerContactMethod === "phone" || customerContactMethod === "whatsapp" ? "tel" : "text"}
-                    placeholder={
-                      customerContactMethod === "email"
-                        ? "jordan@example.com"
-                        : customerContactMethod === "phone" || customerContactMethod === "whatsapp"
-                          ? "+1 (555) 000-0000"
-                          : customerContactMethod === "facebook"
-                            ? "facebook.com/username"
-                            : customerContactMethod === "instagram"
-                              ? "@username"
-                              : "Details"
-                    }
-                    required
-                    value={customerContactHandle}
-                    onChange={(event) =>
-                      setCustomerContactHandle(event.currentTarget.value)
-                    }
-                  />
-                  <FieldError
-                    errors={
-                      state.fieldErrors?.customerContactHandle?.[0]
-                        ? [{ message: state.fieldErrors.customerContactHandle[0] }]
-                        : undefined
-                    }
-                  />
-                </FieldContent>
-              </Field>
-            </div>
-
-            <Field
-              data-invalid={
-                Boolean(state.fieldErrors?.customerContactMethod) || undefined
-              }
-            >
-              <FieldLabel htmlFor="quote-customer-contact-method">
-                Preferred channel
-              </FieldLabel>
-              <FieldContent>
-                <input type="hidden" name="customerContactMethod" value={customerContactMethod} />
-                <Combobox
-                  disabled={isPending || customerFieldsLocked}
-                  id="quote-customer-contact-method"
-                  onValueChange={(value) => {
-                    if (value) {
-                      setCustomerContactMethod(value as InquiryContactMethod);
-                    }
-                  }}
-                  options={inquiryContactMethods.map((method) => ({
-                    label: inquiryContactMethodLabels[method],
-                    value: method,
-                  }))}
-                  placeholder="Select..."
-                  value={customerContactMethod}
-                />
-                <FieldError
-                  errors={
-                    state.fieldErrors?.customerContactMethod?.[0]
-                      ? [{ message: state.fieldErrors.customerContactMethod[0] }]
-                      : undefined
-                  }
-                />
-              </FieldContent>
-            </Field>
-
-          </FieldGroup>
-        </DashboardSection>
-
-        {/* ─── Section 2: Line items ─── */}
-        <DashboardSection
-          className={cn(isAiGenerating && "ai-glow-section")}
-          action={
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => {
-                const nextItem = createQuoteEditorLineItem();
-                setItems((currentItems) => [...currentItems, nextItem]);
-                scheduleItemEnter(nextItem.id);
-              }}
-              disabled={isPending}
-            >
-              <Plus data-icon="inline-start" />
-              Add item
-            </Button>
-          }
-          contentClassName="flex flex-col gap-3"
-          title="Line items"
-        >
-          {/* Quick actions toolbar */}
-          {(canUseAiGenerator || pricingLibrary.length > 0) ? (
-            <div className="flex flex-wrap items-center gap-2">
-              {canUseAiGenerator ? (
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="secondary"
-                  onClick={generateWithAi}
-                  disabled={
-                    isPending ||
-                    isAiGenerating ||
-                    (!linkedInquiry && !title.trim() && !notes.trim())
-                  }
-                >
-                  {isAiGenerating ? (
-                    <>
-                      <Spinner aria-hidden="true" data-icon="inline-start" />
-                      Generating...
-                    </>
-                  ) : (
-                    <>
-                      <Sparkles data-icon="inline-start" />
-                      Generate with AI
-                    </>
-                  )}
-                </Button>
-              ) : null}
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button type="button" size="sm" variant="ghost" disabled={isPending}>
-                    <FileText data-icon="inline-start" />
-                    Library
-                    <ChevronDown data-icon="inline-end" />
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="start">
-                  <DropdownMenuItem
-                    onClick={() => {
-                      setLibraryInitialTab("template");
-                      setHasLoadedLibrary(true);
-                      setIsLibraryOpen(true);
-                    }}
-                  >
-                    Use template
-                  </DropdownMenuItem>
-                  {pricingLibrary.some((e) => e.kind !== "template") ? (
-                    <DropdownMenuItem onClick={() => handleLibraryOpenChange(true)}>
-                      Insert saved pricing
-                    </DropdownMenuItem>
-                  ) : null}
-                </DropdownMenuContent>
-              </DropdownMenu>
-            </div>
-          ) : null}
-
-          {aiMissingInfo.length ? (
-            <AiMissingInfoPanel
-              clarificationMessage={aiClarificationMessage}
-              missingInfo={aiMissingInfo}
-            />
-          ) : null}
-
-          {hasItemsNeedingReview ? (
-            <AiPricingReviewPanel
-              itemCount={itemsNeedingReview.length}
-              items={itemsNeedingReview}
-            />
-          ) : null}
-
-          <QuoteLineItemsReorderGroup
-            items={items}
-            onReorder={setItems}
-          >
-            {items.map((item, index) => {
-              const unitPriceInCents = parseCurrencyInputToCents(item.unitPrice);
-              const quantity = Number.parseInt(item.quantity.trim(), 10);
-              const safeQuantity =
-                Number.isFinite(quantity) && quantity > 0 ? quantity : 0;
-
-              return (
-                <LineItemCard
-                  key={item.id}
-                  item={item}
-                  index={index}
-                  currency={currency}
-                  unitPriceInCents={unitPriceInCents}
-                  safeQuantity={safeQuantity}
-                  isPending={isPending}
-                  canRemove={visibleItems.length > 1}
-                  canSaveToPricing={canUseQuoteLibrary}
-                  onSaveToPricing={saveLineItemToPricing}
-                  onUpdate={updateItem}
-                  onRemove={removeItem}
-                  formatMoney={formatQuoteMoney}
-                />
-              );
-            })}
-          </QuoteLineItemsReorderGroup>
-
-          {/* Totals summary */}
-          <div className="mt-2 flex flex-col gap-2.5 border-t border-border/60 pt-4">
-            <TotalsRow
-              label="Subtotal"
-              value={formatQuoteMoney(totals.subtotalInCents, currency)}
-            />
-            {totals.discountInCents > 0 ? (
-              <TotalsRow
-                label="Discount"
-                value={`-${formatQuoteMoney(totals.discountInCents, currency)}`}
-              />
-            ) : null}
-            {totals.taxInCents > 0 ? (
-              <TotalsRow
-                label="Tax"
-                value={formatQuoteMoney(totals.taxInCents, currency)}
-              />
-            ) : null}
-            <Separator />
-            <TotalsRow
-              label="Total"
-              value={formatQuoteMoney(totals.totalInCents, currency)}
-              strong
-            />
-          </div>
-        </DashboardSection>
-
-        {/* ─── Section 3: Pricing & notes ─── */}
-        <DashboardSection
-          contentClassName="flex flex-col gap-5"
-          title="Pricing & notes"
-          footer={
-            showFloatingUnsavedChanges ? undefined : (
-              <Button disabled={isPending} size="lg" type="submit">
-                {isPending ? (
-                  <>
-                    <Spinner data-icon="inline-start" aria-hidden="true" />
-                    {submitPendingLabel}
-                  </>
-                ) : (
-                  submitLabel
-                )}
-              </Button>
-            )
-          }
-          footerClassName="w-full sm:justify-end"
-        >
-          <FieldGroup>
-            <div className="grid gap-5 sm:grid-cols-3">
-              <Field
-                data-invalid={Boolean(state.fieldErrors?.validUntil) || undefined}
-              >
-                <FieldLabel htmlFor="quote-valid-until">Valid until</FieldLabel>
-                <FieldContent>
-                  <DatePicker
-                    id="quote-valid-until"
-                    name="validUntil"
-                    onChange={setValidUntil}
-                    required
-                    value={validUntil}
-                    disabled={isPending}
-                  />
-                  <FieldError
-                    errors={
-                      state.fieldErrors?.validUntil?.[0]
-                        ? [{ message: state.fieldErrors.validUntil[0] }]
-                        : undefined
-                    }
-                  />
-                </FieldContent>
-              </Field>
-
-              <Field
-                data-invalid={Boolean(state.fieldErrors?.discount) || undefined}
-              >
-                <FieldLabel htmlFor="quote-discount">Discount</FieldLabel>
-                <FieldContent>
-                  <input name="discount" type="hidden" value={discount} />
-                  <input
-                    name="discountType"
-                    type="hidden"
-                    value={discountType}
-                  />
-                  <div className="relative">
-                    <Input
-                      id="quote-discount"
-                      className="pr-14"
-                      inputMode="decimal"
-                      max={discountType === "percentage" ? "100" : "1000000"}
-                      placeholder={discountType === "percentage" ? "10" : "0.00"}
-                      type="number"
-                      min="0"
-                      step={discountType === "percentage" ? "1" : "0.01"}
-                      value={discount}
-                      onChange={(event) => setDiscount(event.currentTarget.value)}
-                      disabled={isPending}
-                    />
-                    <div className="absolute inset-y-1 right-1 flex items-center">
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setDiscountType((prev) =>
-                            prev === "percentage" ? "amount" : "percentage",
-                          )
-                        }
-                        className="flex h-full w-10 items-center justify-center rounded bg-muted/60 text-xs font-semibold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                        aria-label="Toggle discount type"
-                      >
-                        {discountType === "percentage"
-                          ? "%"
-                          : currency === "USD"
-                            ? "$"
-                            : currency}
-                      </button>
-                    </div>
-                  </div>
-                  <FieldError
-                    errors={
-                      state.fieldErrors?.discount?.[0]
-                        ? [{ message: state.fieldErrors.discount[0] }]
-                        : undefined
-                    }
-                  />
-                </FieldContent>
-              </Field>
-
-              <Field
-                data-invalid={Boolean(state.fieldErrors?.tax) || undefined}
-              >
-                <FieldLabel htmlFor="quote-tax">Tax</FieldLabel>
-                <FieldContent>
-                  <input name="tax" type="hidden" value={tax} />
-                  <input name="taxType" type="hidden" value={taxType} />
-                  <input
-                    name="taxLabel"
-                    type="hidden"
-                    value={taxLabel}
-                  />
-                  <div className="relative">
-                    <Input
-                      id="quote-tax"
-                      className="pr-14"
-                      inputMode="decimal"
-                      max={taxType === "percentage" ? "100" : "1000000"}
-                      placeholder={taxType === "percentage" ? "10" : "0.00"}
-                      type="number"
-                      min="0"
-                      step={taxType === "percentage" ? "1" : "0.01"}
-                      value={tax}
-                      onChange={(event) => setTax(event.currentTarget.value)}
-                      disabled={isPending}
-                    />
-                    <div className="absolute inset-y-1 right-1 flex items-center">
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setTaxType((prev) =>
-                            prev === "percentage" ? "amount" : "percentage",
-                          )
-                        }
-                        className="flex h-full w-10 items-center justify-center rounded bg-muted/60 text-xs font-semibold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                        aria-label="Toggle tax type"
-                      >
-                        {taxType === "percentage"
-                          ? "%"
-                          : currency === "USD"
-                            ? "$"
-                            : currency}
-                      </button>
-                    </div>
-                  </div>
-                  <FieldError
-                    errors={
-                      state.fieldErrors?.tax?.[0]
-                        ? [{ message: state.fieldErrors.tax[0] }]
-                        : undefined
-                    }
-                  />
-                </FieldContent>
-              </Field>
-            </div>
-
-            <Field data-invalid={Boolean(state.fieldErrors?.notes) || undefined}>
-              <FieldLabel htmlFor="quote-notes">Customer-facing notes</FieldLabel>
-              <FieldContent>
-                <Textarea
-                  id="quote-notes"
-                  maxLength={4000}
-                  rows={2}
-                  value={notes}
-                  onChange={(event) => setNotes(event.currentTarget.value)}
-                  placeholder="Additional context visible to the customer on the quote."
-                  disabled={isPending}
-                />
-                <FieldError
-                  errors={
-                    state.fieldErrors?.notes?.[0]
-                      ? [{ message: state.fieldErrors.notes[0] }]
-                      : undefined
-                  }
-                />
-              </FieldContent>
-            </Field>
-
-            <Field data-invalid={Boolean(state.fieldErrors?.terms) || undefined}>
-              <FieldLabel htmlFor="quote-terms">Terms & conditions</FieldLabel>
-              <FieldContent>
-                <Textarea
-                  id="quote-terms"
-                  maxLength={4000}
-                  name="terms"
-                  rows={3}
-                  value={terms}
-                  onChange={(event) => setTerms(event.currentTarget.value)}
-                  placeholder="Payment terms, warranty, cancellation policy."
-                  disabled={isPending}
-                />
-                <FieldError
-                  errors={
-                    state.fieldErrors?.terms?.[0]
-                      ? [{ message: state.fieldErrors.terms[0] }]
-                      : undefined
-                  }
-                />
-              </FieldContent>
-            </Field>
-          </FieldGroup>
-        </DashboardSection>
+          aiMissingInfo={aiMissingInfo}
+          canRemoveItems={visibleItems.length > 1}
+          canSaveToPricing={canUseQuoteLibrary}
+          canUseAiGenerator={canUseAiGenerator}
+          currency={currency}
+          isAiGenerating={isAiGenerating}
+          isPending={isPending}
+          items={items}
+          itemsNeedingReview={itemsNeedingReview}
+          onAddItem={() => {
+            const nextItem = createQuoteEditorLineItem();
+            setItems((currentItems) => [...currentItems, nextItem]);
+            scheduleItemEnter(nextItem.id);
+          }}
+          onGenerateWithAi={generateWithAi}
+          onOpenPricingLibrary={() => handleLibraryOpenChange(true)}
+          onOpenTemplateLibrary={() => {
+            setLibraryInitialTab("template");
+            setHasLoadedLibrary(true);
+            setIsLibraryOpen(true);
+          }}
+          onRemove={removeItem}
+          onReorder={setItems}
+          onSaveToPricing={saveLineItemToPricing}
+          onUpdate={updateItem}
+          pricingLibrary={pricingLibrary}
+          totals={totals}
+        />
+        <QuotePricingNotesSection
+          currency={currency}
+          discount={discount}
+          discountType={discountType}
+          fieldErrors={state.fieldErrors}
+          isPending={isPending}
+          notes={notes}
+          setDiscount={setDiscount}
+          setDiscountType={setDiscountType}
+          setNotes={setNotes}
+          setTax={setTax}
+          setTaxType={setTaxType}
+          setTerms={setTerms}
+          setValidUntil={setValidUntil}
+          showFloatingUnsavedChanges={!!showFloatingUnsavedChanges}
+          submitLabel={submitLabel}
+          submitPendingLabel={submitPendingLabel}
+          tax={tax}
+          taxLabel={taxLabel}
+          taxType={taxType}
+          terms={terms}
+          validUntil={validUntil}
+        />
       </DashboardSidebarStack>
 
       <FloatingFormActions

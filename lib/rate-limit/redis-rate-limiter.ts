@@ -353,52 +353,10 @@ export async function assertBusinessActionRateLimit(
  *
  * Uses Redis-first with DB fallback. On fallback, metadata is estimated.
  */
-export async function checkPublicActionRateLimit(
-  config: RateLimitConfig,
-): Promise<RateLimitResult> {
-  const { action, scope, limit, windowMs } = config;
-
-  try {
-    const fingerprint = await getPublicActionFingerprint(scope);
-    const key = buildRedisKey(action, fingerprint);
-    return await checkRateLimitRedis(key, limit, windowMs);
-  } catch (error) {
-    const reason: FallbackReason =
-      error instanceof Error && error.message.includes("timed out")
-        ? "timeout"
-        : "redis_error";
-
-    logFallbackWarning(
-      reason,
-      `Public action '${action}' metadata check falling back to DB: ${error instanceof Error ? error.message : String(error)}`,
-    );
-
-    // Fallback: use DB-based check and construct approximate metadata
-    const allowed = await dbAssertPublicActionRateLimit({ action, scope, limit, windowMs }).catch(
-      () => false,
-    );
-
-    return {
-      allowed,
-      metadata: {
-        limit,
-        remaining: allowed ? limit - 1 : 0,
-        reset: Math.ceil((Date.now() + windowMs) / 1000),
-      },
-    };
-  }
-}
 
 /**
  * Generates response headers from rate limit metadata.
  */
-export function rateLimitHeaders(metadata: RateLimitResult["metadata"]): HeadersInit {
-  return {
-    "X-RateLimit-Limit": String(metadata.limit),
-    "X-RateLimit-Remaining": String(metadata.remaining),
-    "X-RateLimit-Reset": String(metadata.reset),
-  };
-}
 
 // ---------------------------------------------------------------------------
 // Testing utilities
@@ -417,6 +375,3 @@ export function _resetRateLimitRedisClient(): void {
  * Exposes buildRedisKey for testing. Used for testing only.
  * @internal
  */
-export function _buildRedisKey(action: PublicActionType, fingerprint: string): string {
-  return buildRedisKey(action, fingerprint);
-}

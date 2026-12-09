@@ -4,6 +4,8 @@
  * KPI row, chart axes, tooltips, and CSV exports read the same.
  */
 
+import { getCachedNumberFormat } from "@/lib/intl-format";
+
 export type DeltaDirection = "up" | "down" | "flat";
 
 /** A human-readable delta label plus the direction the metric moved. */
@@ -52,31 +54,10 @@ export function formatMoney(
 }
 
 /** Full-value money with cents, for tooltips and CSV cells. */
-export function formatMoneyExact(
-  amountInCents: number | null | undefined,
-  currency = "USD",
-): string {
-  if (amountInCents === null || amountInCents === undefined) return "—";
-  if (!Number.isFinite(amountInCents)) return "—";
-  return new Intl.NumberFormat("en-US", {
-    style: "currency",
-    currency,
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  }).format(amountInCents / 100);
-}
 
 export function formatNumber(value: number | null | undefined): string {
   if (value === null || value === undefined || !Number.isFinite(value)) return "—";
-  return new Intl.NumberFormat("en-US").format(value);
-}
-
-export function formatCompactNumber(value: number | null | undefined): string {
-  if (value === null || value === undefined || !Number.isFinite(value)) return "—";
-  return new Intl.NumberFormat("en-US", {
-    notation: "compact",
-    maximumFractionDigits: 1,
-  }).format(value);
+  return getCachedNumberFormat("en-US", {}).format(value);
 }
 
 /**
@@ -146,11 +127,6 @@ const monthFormatter = new Intl.DateTimeFormat("en-US", {
   timeZone: "UTC",
 });
 
-const monthOnlyFormatter = new Intl.DateTimeFormat("en-US", {
-  month: "short",
-  timeZone: "UTC",
-});
-
 /** "May 4" for day/week bucket starts. */
 export function formatDayLabel(date: Date | string): string {
   return dayFormatter.format(typeof date === "string" ? new Date(`${date}T00:00:00Z`) : date);
@@ -164,11 +140,6 @@ export function formatMonthLabel(date: Date | string): string {
 }
 
 /** "May" for a 12-month axis. */
-export function formatMonthName(date: Date | string): string {
-  return monthOnlyFormatter.format(
-    typeof date === "string" ? new Date(`${date}T00:00:00Z`) : date,
-  );
-}
 
 /** "May 1 – May 31, 2026" for the toolbar range label. */
 export function formatRangeLabel(since: Date, untilExclusive: Date): string {

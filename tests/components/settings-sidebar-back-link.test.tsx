@@ -1,5 +1,5 @@
 import { render, screen } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 
 vi.mock("next/navigation", () => ({
   usePathname: () => "/acme/settings/general",
@@ -47,8 +47,9 @@ describe("BoarduiSettingsSidebar", () => {
       />,
     );
 
-    expect(
-      screen.getByRole("link", { name: "Back to dashboard" }),
-    ).toHaveAttribute("href", "/acme/home");
+    expect(screen.getByRole("link", { name: "Back to dashboard" })).toHaveAttribute(
+      "href",
+      "/acme/home",
+    );
   });
 });

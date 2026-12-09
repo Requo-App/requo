@@ -119,18 +119,6 @@ export async function getPaymongoCheckoutIntentForUser({
   return intent;
 }
 
-export async function findPaymongoCheckoutIntentBySessionId(
-  providerSessionId: string,
-): Promise<PaymongoCheckoutIntent | null> {
-  const [intent] = await db
-    .select()
-    .from(paymongoCheckoutIntents)
-    .where(eq(paymongoCheckoutIntents.providerSessionId, providerSessionId))
-    .limit(1);
-
-  return intent ?? null;
-}
-
 /**
  * Resolves an intent from either the session id or the reference number
  * (which is the intent id). The fallback covers a session created by PayMongo

@@ -4,7 +4,6 @@ import {
   DashboardDetailLayout,
   DashboardPage,
   DashboardSidebarStack,
-  DashboardStatsGrid,
 } from "@/components/shared/dashboard-layout";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
@@ -146,62 +145,6 @@ export function DashboardQuoteEditorSkeleton() {
   );
 }
 
-export function DashboardInquiryEditorSkeleton() {
-  return (
-    <DashboardPage>
-      <div className="flex flex-col gap-3">
-        <Skeleton className="h-4 w-24 rounded-md" />
-        <Skeleton className="h-6 w-full max-w-lg rounded-lg sm:h-7" />
-        <Skeleton className="h-4 w-full max-w-2xl rounded-md" />
-      </div>
-
-      <div className="dashboard-detail-layout items-start xl:grid-cols-[minmax(0,1.08fr)_0.92fr]">
-        <DashboardSidebarStack className="min-w-0">
-          <SectionSkeleton
-            action={
-              <>
-                <Skeleton className="h-9 w-24 rounded-full" />
-                <Skeleton className="h-9 w-28 rounded-full" />
-              </>
-            }
-            titleWidth="w-32"
-            descriptionWidth="w-64"
-          >
-            <FieldStack />
-          </SectionSkeleton>
-
-          <SectionSkeleton titleWidth="w-32" descriptionWidth="w-48">
-            <TwoFieldGrid />
-            <FieldStack />
-          </SectionSkeleton>
-
-          <SectionSkeleton titleWidth="w-32" descriptionWidth="w-64">
-            <div className="grid gap-4 sm:grid-cols-2">
-              <FieldStack />
-              <FieldStack />
-              <FieldStack />
-              <FieldStack area />
-            </div>
-          </SectionSkeleton>
-
-          <SectionSkeleton titleWidth="w-28" descriptionWidth="w-52">
-            <FieldStack />
-          </SectionSkeleton>
-
-          <SectionSkeleton titleWidth="w-24" descriptionWidth="w-60">
-            <ContentPanel lines={2} labelWidth="w-24" />
-            <div className="dashboard-actions justify-between">
-              <Skeleton className="h-4 w-64 rounded-md" />
-              <Skeleton className="h-9 w-full rounded-md sm:h-8 sm:w-40" />
-            </div>
-          </SectionSkeleton>
-        </DashboardSidebarStack>
-
-        <InquiryPreviewSkeleton className="xl:sticky xl:top-6 xl:self-start" />
-      </div>
-    </DashboardPage>
-  );
-}
 
 function InquiryDetailSkeleton() {
   return (
@@ -574,40 +517,3 @@ function QuotePreviewSkeleton({ className }: { className?: string }) {
   );
 }
 
-function InquiryPreviewSkeleton({ className }: { className?: string }) {
-  // Document preview keeps customer-document proportions (opt-out of baked panel padding).
-  return (
-    <article data-padding="none" className={cn("section-panel overflow-hidden p-5 sm:p-6", className)}>
-      <div className="flex flex-col gap-4">
-        <div className="flex flex-col gap-4 border-b border-border/80 pb-5">
-          <div className="flex flex-wrap items-start justify-between gap-4">
-            <div className="flex flex-col gap-2">
-              <Skeleton className="h-4 w-28 rounded-md" />
-              <Skeleton className="h-9 w-52 rounded-md sm:h-8" />
-              <Skeleton className="h-4 w-36 rounded-md" />
-            </div>
-            <ContentPanel lines={2} labelWidth="w-20" />
-          </div>
-          <div className="dashboard-detail-header-meta">
-            <Skeleton className="h-9 w-28 rounded-full" />
-            <Skeleton className="h-9 w-28 rounded-full" />
-          </div>
-        </div>
-
-        <DashboardStatsGrid className="xl:!grid-cols-2">
-          <InfoTileSkeleton compact />
-          <InfoTileSkeleton compact />
-          <InfoTileSkeleton compact />
-          <InfoTileSkeleton compact />
-        </DashboardStatsGrid>
-
-        <ContentPanel lines={4} labelWidth="w-24" />
-
-        <div className="grid gap-3 sm:grid-cols-2">
-          <InfoTileSkeleton />
-          <InfoTileSkeleton />
-        </div>
-      </div>
-    </article>
-  );
-}

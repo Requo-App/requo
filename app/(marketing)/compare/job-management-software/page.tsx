@@ -9,6 +9,7 @@ import {
   getBreadcrumbListStructuredData,
   getFaqPageStructuredData,
 } from "@/lib/seo/structured-data";
+import { requireMarketingEnabled } from "@/lib/config/gating";
 
 export const metadata: Metadata = createPageMetadata({
   description:
@@ -73,7 +74,12 @@ const compareFaqs = [
   },
 ] as const;
 
-export default async function CompareJobManagementPage() {
+export default function CompareJobManagementPage() {
+  requireMarketingEnabled();
+  return <CachedCompareJobManagementPage  />;
+}
+
+async function CachedCompareJobManagementPage() {
   "use cache";
   cacheLife("hours");
 

@@ -220,8 +220,6 @@ export const inquiryPageCardIconKeys = [
 
 export type InquiryPageCardIcon = (typeof inquiryPageCardIconKeys)[number];
 
-
-
 export const inquiryPageCardSchema = z.object({
   id: z
     .string()
@@ -341,10 +339,6 @@ export const inquiryPageShowcaseImageSchema = z.object({
   size: z.enum(inquiryPageShowcaseImageSizes),
   crop: inquiryPageShowcaseImageCropSchema.optional(),
 });
-
-export type InquiryPageShowcaseImage = z.infer<
-  typeof inquiryPageShowcaseImageSchema
->;
 
 export const inquiryPageConfigSchema = z.object({
   template: inquiryPageTemplateSchema,

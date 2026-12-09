@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
+import { getCachedDateTimeFormat } from "@/lib/intl-format";
 
 function parseDateString(value: string): Date | undefined {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
@@ -45,7 +46,7 @@ function formatDateLabel(value: string): string {
     return value;
   }
 
-  return new Intl.DateTimeFormat(undefined, {
+  return getCachedDateTimeFormat(undefined, {
     day: "numeric",
     month: "short",
     year: "numeric",

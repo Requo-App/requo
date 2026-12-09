@@ -30,8 +30,6 @@ import type { PlanTier } from "@/lib/plans/plans";
 import {
   type BusinessMemberRole,
   businessMemberRoleMeta,
-  canManageBusinessAdministration,
-  canManageBusinessMembers,
   canManageOperationalBusinessSettings,
   hasBusinessRoleAccess,
 } from "@/lib/business-members";
@@ -504,19 +502,6 @@ export const requireCurrentBusinessContext = cache(async () => {
   };
 });
 
-export async function requireOwnerBusinessContext() {
-  const { user, businessContext } = await requireCurrentBusinessContext();
-
-  if (!canManageBusinessAdministration(businessContext.role)) {
-    throw new Error("The current user does not have owner access.");
-  }
-
-  return {
-    user,
-    businessContext,
-  };
-}
-
 export async function getCurrentBusinessRequestContext() {
   const session = await getOptionalSession();
 
@@ -643,20 +628,8 @@ export async function getMemberBusinessActionContext() {
   });
 }
 
-export async function getOwnerBusinessLifecycleActionContext() {
-  return getBusinessActionContext({
-    minimumRole: "owner",
-    requireActiveBusiness: false,
-    unauthorizedMessage: "Only the business owner can do that.",
-  });
-}
-
 export function hasOperationalBusinessAccess(role: BusinessMemberRole) {
   return canManageOperationalBusinessSettings(role);
-}
-
-export function hasBusinessMemberManagementAccess(role: BusinessMemberRole) {
-  return canManageBusinessMembers(role);
 }
 
 export const getBusinessOwnerEmails = cache(async (businessId: string) => {

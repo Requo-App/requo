@@ -1,4 +1,4 @@
-import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 
 vi.mock("@/lib/db/client", async () => {
@@ -15,7 +15,7 @@ vi.mock("next/cache", () => ({
 }));
 
 vi.mock("@/lib/db/business-access", async (importOriginal) => ({
-  ...await importOriginal<typeof import("@/lib/db/business-access")>(),
+  ...(await importOriginal<typeof import("@/lib/db/business-access")>()),
   getOperationalBusinessActionContext: async () => ({
     ok: true,
     user: { id: ids.ownerUserId },
@@ -88,9 +88,10 @@ function invoiceInput(overrides: Record<string, unknown> = {}) {
 }
 
 async function createInvoice(overrides: Record<string, unknown> = {}) {
-  const created = (await createInvoiceForBusiness(
-    invoiceInput(overrides),
-  )) as { id: string; invoiceNumber: string };
+  const created = (await createInvoiceForBusiness(invoiceInput(overrides))) as {
+    id: string;
+    invoiceNumber: string;
+  };
 
   return created;
 }
@@ -154,10 +155,14 @@ async function createAcceptedQuote(discountInCents: number) {
 
 async function cleanupInvoiceFixture() {
   const businessIds = [ids.businessId, ids.otherBusinessId, ids.archivedBusinessId];
-  await testDb.delete(businessNotifications).where(inArray(businessNotifications.businessId, businessIds));
+  await testDb
+    .delete(businessNotifications)
+    .where(inArray(businessNotifications.businessId, businessIds));
   await testDb.delete(activityLogs).where(inArray(activityLogs.businessId, businessIds));
   await testDb.delete(payments).where(inArray(payments.businessId, businessIds));
-  await testDb.delete(businessPaymentCounters).where(inArray(businessPaymentCounters.businessId, businessIds));
+  await testDb
+    .delete(businessPaymentCounters)
+    .where(inArray(businessPaymentCounters.businessId, businessIds));
   await testDb.delete(invoiceLineItems).where(inArray(invoiceLineItems.businessId, businessIds));
   await testDb.delete(invoices).where(inArray(invoices.businessId, businessIds));
   await testDb.delete(quotes).where(inArray(quotes.businessId, businessIds));
@@ -202,11 +207,16 @@ describe("invoice lifecycle", () => {
       tax: "123.45",
       taxLabel: "Tampered",
       items: JSON.stringify([null, { description: "", quantity: -1, unitPriceInCents: "invalid" }]),
-    })) formData.set(key, value);
+    }))
+      formData.set(key, value);
 
     const result = await updateInvoiceDraftAction(created.id, {}, formData);
 
-    expect(result).toEqual({ success: "Invoice updated.", invoiceId: created.id, invoiceNumber: created.invoiceNumber });
+    expect(result).toEqual({
+      success: "Invoice updated.",
+      invoiceId: created.id,
+      invoiceNumber: created.invoiceNumber,
+    });
 
     const [updated] = await testDb.select().from(invoices).where(eq(invoices.id, created.id));
     expect(updated.title).toBe("Roof repair - February");
@@ -215,7 +225,10 @@ describe("invoice lifecycle", () => {
     expect(updated.subtotalInCents).toBe(500000);
     expect(updated.totalInCents).toBe(495000);
 
-    const items = await testDb.select().from(invoiceLineItems).where(eq(invoiceLineItems.invoiceId, created.id));
+    const items = await testDb
+      .select()
+      .from(invoiceLineItems)
+      .where(eq(invoiceLineItems.invoiceId, created.id));
     expect(items).toHaveLength(1);
     expect(items[0].description).toBe("Roof repair");
     expect(items[0].lineTotalInCents).toBe(500000);
@@ -227,7 +240,9 @@ describe("invoice lifecycle", () => {
     });
 
     try {
-      await expect(updateInvoiceDraftAction("missing_invoice", {}, new FormData())).resolves.toEqual({
+      await expect(
+        updateInvoiceDraftAction("missing_invoice", {}, new FormData()),
+      ).resolves.toEqual({
         error: "Unable to update invoice. Please try again.",
       });
     } finally {
@@ -414,9 +429,7 @@ describe("invoice lifecycle", () => {
       .from(payments)
       .where(and(eq(payments.businessId, ids.businessId), isNull(payments.voidedAt)))
       .groupBy(payments.invoiceId);
-    const paidByInvoice = new Map(
-      paidRows.map((row) => [row.invoiceId, Number(row.total ?? 0)]),
-    );
+    const paidByInvoice = new Map(paidRows.map((row) => [row.invoiceId, Number(row.total ?? 0)]));
 
     const expectedByStatus = new Map<string, string[]>();
     for (const row of stored) {
@@ -427,10 +440,7 @@ describe("invoice lifecycle", () => {
         lifecycleStatus: row.status,
         today,
       }).status;
-      expectedByStatus.set(derived, [
-        ...(expectedByStatus.get(derived) ?? []),
-        row.id,
-      ]);
+      expectedByStatus.set(derived, [...(expectedByStatus.get(derived) ?? []), row.id]);
     }
 
     // Every state the derivation can produce is reachable through a filter —

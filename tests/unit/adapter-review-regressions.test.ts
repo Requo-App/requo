@@ -1,23 +1,32 @@
 import { EventEmitter } from "node:events";
 
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 const mocks = vi.hoisted(() => ({
   connect: vi.fn(),
   headers: new Headers(),
   list: vi.fn(),
   put: vi.fn(),
-  createTransport: vi.fn((_options: Record<string, unknown>) => ({ sendMail: vi.fn(async () => ({ messageId: "sent" })) })),
+  createTransport: vi.fn((_options: Record<string, unknown>) => ({
+    sendMail: vi.fn(async () => ({ messageId: "sent" })),
+  })),
 }));
 vi.mock("next/headers", () => ({ headers: async () => mocks.headers }));
 vi.mock("@/lib/supabase/admin", () => ({
   createSupabaseAdminClient: () => ({ storage: { from: () => ({ list: mocks.list }) } }),
 }));
 vi.mock("@/lib/storage", () => ({ getObjectStorage: () => ({ put: mocks.put }) }));
-vi.mock("@/lib/storage/upload-token", () => ({ verifyStorageUploadToken: () => ({ bucket: "inquiry-attachments", path: "test", contentType: "text/plain", maxBytes: 5 }) }));
+vi.mock("@/lib/storage/upload-token", () => ({
+  verifyStorageUploadToken: () => ({
+    bucket: "inquiry-attachments",
+    path: "test",
+    contentType: "text/plain",
+    maxBytes: 5,
+  }),
+}));
 vi.mock("node:net", async (importOriginal) => ({
-  ...await importOriginal<typeof import("node:net")>(),
-  default: { ...await importOriginal<typeof import("node:net")>(), connect: mocks.connect },
+  ...(await importOriginal<typeof import("node:net")>()),
+  default: { ...(await importOriginal<typeof import("node:net")>()), connect: mocks.connect },
 }));
 vi.mock("nodemailer", () => ({ default: { createTransport: mocks.createTransport } }));
 
@@ -36,7 +45,9 @@ describe("billing provider selection", () => {
       vi.resetModules();
       const { isBillingProviderEnabled } = await import("@/lib/deployment");
       for (const provider of ["polar", "paymongo"] as const) {
-        expect(isBillingProviderEnabled(provider)).toBe(driver ? driver === provider : mode === "cloud");
+        expect(isBillingProviderEnabled(provider)).toBe(
+          driver ? driver === provider : mode === "cloud",
+        );
       }
     }
   });
@@ -56,9 +67,13 @@ it("does not trust fallback geo headers when a custom header is configured", asy
 
 it.each([undefined, "", "123456"])("rejects invalid upload size for %j", async (body) => {
   const { PUT } = await import("@/app/api/storage/upload/route");
-  const response = await PUT(new Request("https://requo.test/api/storage/upload?token=test", { method: "PUT", body }));
+  const response = await PUT(
+    new Request("https://requo.test/api/storage/upload?token=test", { method: "PUT", body }),
+  );
   expect(response.status).toBe(body ? 413 : 400);
-  expect(await response.json()).toEqual({ error: body ? "That file is too large." : "The upload body is empty." });
+  expect(await response.json()).toEqual({
+    error: body ? "That file is too large." : "The upload body is empty.",
+  });
   expect(mocks.put).not.toHaveBeenCalled();
 });
 
@@ -77,19 +92,35 @@ it.each([
   ["127.0.0.1", "587", "", "1", false, false],
   ["::1", "587", "", "true", false, false],
   ["localhost.example.com", "587", "", "true", true, true],
-])("requires STARTTLS for relay settings %s/%s/%s/%s/auth=%s", async (host, port, secure, optOut, authenticated, requireTLS) => {
-  vi.stubEnv("SMTP_HOST", host);
-  vi.stubEnv("SMTP_PORT", port);
-  vi.stubEnv("SMTP_USER", authenticated ? "test" : "");
-  vi.stubEnv("SMTP_PASSWORD", authenticated ? "test" : "");
-  vi.stubEnv("SMTP_SECURE", secure);
-  vi.stubEnv("SMTP_ALLOW_INSECURE_AUTH", optOut);
-  const { smtpEmailProvider } = await import("@/lib/email/providers/smtp");
-  await smtpEmailProvider.send({ from: "test@example.com", to: ["test@example.com"], emailType: "system", metadata: {}, subject: "test", html: "test", idempotencyKey: "test" });
-  expect(mocks.createTransport).toHaveBeenCalledWith(expect.objectContaining({ requireTLS }));
-  expect(typeof mocks.createTransport.mock.calls[0][0].getSocket).toBe(!requireTLS && !secure && port !== "465" ? "function" : "undefined");
-  expect(mocks.createTransport.mock.calls[0][0]).not.toHaveProperty("tls.rejectUnauthorized", false);
-});
+])(
+  "requires STARTTLS for relay settings %s/%s/%s/%s/auth=%s",
+  async (host, port, secure, optOut, authenticated, requireTLS) => {
+    vi.stubEnv("SMTP_HOST", host);
+    vi.stubEnv("SMTP_PORT", port);
+    vi.stubEnv("SMTP_USER", authenticated ? "test" : "");
+    vi.stubEnv("SMTP_PASSWORD", authenticated ? "test" : "");
+    vi.stubEnv("SMTP_SECURE", secure);
+    vi.stubEnv("SMTP_ALLOW_INSECURE_AUTH", optOut);
+    const { smtpEmailProvider } = await import("@/lib/email/providers/smtp");
+    await smtpEmailProvider.send({
+      from: "test@example.com",
+      to: ["test@example.com"],
+      emailType: "system",
+      metadata: {},
+      subject: "test",
+      html: "test",
+      idempotencyKey: "test",
+    });
+    expect(mocks.createTransport).toHaveBeenCalledWith(expect.objectContaining({ requireTLS }));
+    expect(typeof mocks.createTransport.mock.calls[0][0].getSocket).toBe(
+      !requireTLS && !secure && port !== "465" ? "function" : "undefined",
+    );
+    expect(mocks.createTransport.mock.calls[0][0]).not.toHaveProperty(
+      "tls.rejectUnauthorized",
+      false,
+    );
+  },
+);
 
 describe("SMTP cleartext peer verification", () => {
   it.each([
@@ -115,9 +146,19 @@ describe("SMTP cleartext peer verification", () => {
     });
     mocks.connect.mockReturnValue(socket);
     const { smtpEmailProvider } = await import("@/lib/email/providers/smtp");
-    await smtpEmailProvider.send({ from: "test@example.com", to: ["test@example.com"], emailType: "system", metadata: {}, subject: "test", html: "test", idempotencyKey: "test" });
+    await smtpEmailProvider.send({
+      from: "test@example.com",
+      to: ["test@example.com"],
+      emailType: "system",
+      metadata: {},
+      subject: "test",
+      html: "test",
+      idempotencyKey: "test",
+    });
     const options = mocks.createTransport.mock.calls[0][0];
-    const getSocket = options.getSocket as NonNullable<import("nodemailer/lib/smtp-transport").Options["getSocket"]>;
+    const getSocket = options.getSocket as NonNullable<
+      import("nodemailer/lib/smtp-transport").Options["getSocket"]
+    >;
     const callback = vi.fn();
     getSocket({}, callback);
     expect(mocks.connect).toHaveBeenCalledTimes(1);
@@ -130,7 +171,10 @@ describe("SMTP cleartext peer verification", () => {
       expect(socket.destroy).not.toHaveBeenCalled();
     } else {
       expect(socket.destroy).toHaveBeenCalled();
-      expect(callback).toHaveBeenCalledWith(expect.objectContaining({ message: "Cleartext SMTP requires a loopback peer." }), {});
+      expect(callback).toHaveBeenCalledWith(
+        expect.objectContaining({ message: "Cleartext SMTP requires a loopback peer." }),
+        {},
+      );
     }
   });
 });
@@ -138,9 +182,12 @@ describe("SMTP cleartext peer verification", () => {
 it("lists later pages and nested folders while preserving the result limit", async () => {
   const file = (name: string) => ({ id: name, name, metadata: {} });
   mocks.list.mockImplementation(async (folder, { offset }) => ({
-    data: folder === "nested" ? [file("child")] : offset === 0
-      ? Array.from({ length: 100 }, (_, index) => file(String(index)))
-      : [{ id: null, name: "nested" }, file("last")],
+    data:
+      folder === "nested"
+        ? [file("child")]
+        : offset === 0
+          ? Array.from({ length: 100 }, (_, index) => file(String(index)))
+          : [{ id: null, name: "nested" }, file("last")],
     error: null,
   }));
   const { SupabaseObjectStorage } = await import("@/lib/storage/supabase");
@@ -148,7 +195,9 @@ it("lists later pages and nested folders while preserving the result limit", asy
   const results = await storage.list({ bucket: "inquiry-attachments" });
   expect(results).toHaveLength(102);
   expect(results.map(({ path }) => path)).toContain("nested/child");
-  expect((await storage.list({ bucket: "inquiry-attachments", limit: 101 }))).toHaveLength(101);
+  expect(await storage.list({ bucket: "inquiry-attachments", limit: 101 })).toHaveLength(101);
   mocks.list.mockResolvedValueOnce({ data: null, error: { message: "unavailable" } });
-  await expect(storage.list({ bucket: "inquiry-attachments" })).rejects.toThrow("Failed to list inquiry-attachments: unavailable");
+  await expect(storage.list({ bucket: "inquiry-attachments" })).rejects.toThrow(
+    "Failed to list inquiry-attachments: unavailable",
+  );
 });

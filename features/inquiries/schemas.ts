@@ -19,7 +19,6 @@ import {
   firstString,
   isValidDateInput,
 } from "@/lib/zod-helpers";
-import { getPublicInquiryAttachmentHelpText } from "@/features/inquiries/plan-rules";
 import {
   inquiryRecordViews,
   inquirySourceFilterValues,
@@ -47,9 +46,6 @@ export {
   publicInquiryExtensionToMimeType,
   publicInquiryMaxAttachmentSize,
 };
-
-export const publicInquiryAttachmentLabel =
-  getPublicInquiryAttachmentHelpText("free");
 
 /**
  * The attachment is uploaded to storage before the inquiry is submitted, so

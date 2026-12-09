@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, desc, eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { cache } from "react";
 
 import { db } from "@/lib/db/client";
@@ -59,32 +59,3 @@ export async function getApprovalArtifactForTokenView(view: ApprovalTokenView): 
   return artifact ?? null;
 }
 
-export async function listChainHistoryForBusiness(input: {
-  businessId: string;
-  chainId: string;
-}) {
-  return db
-    .select()
-    .from(approvals)
-    .where(
-      and(
-        eq(approvals.businessId, input.businessId),
-        eq(approvals.chainId, input.chainId),
-      ),
-    )
-    .orderBy(desc(approvals.version));
-}
-
-export async function listPendingApprovalsForBusiness(businessId: string) {
-  return db
-    .select({ approval: approvals, chain: approvalChains })
-    .from(approvals)
-    .innerJoin(approvalChains, eq(approvals.chainId, approvalChains.id))
-    .where(
-      and(
-        eq(approvals.businessId, businessId),
-        eq(approvals.state, "pending"),
-      ),
-    )
-    .orderBy(desc(approvals.createdAt));
-}

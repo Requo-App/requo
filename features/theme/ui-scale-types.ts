@@ -18,18 +18,11 @@ export type UiScale = (typeof uiScales)[number];
 export const uiScaleStorageKey = "requo-ui-scale";
 export const uiScaleCookieKey = "requo-ui-scale";
 export const uiScaleCookieMaxAgeSeconds = 60 * 60 * 24 * 365;
-export const uiScaleDatasetAttribute = "ui-scale";
 
 export const uiScaleLabels: Record<UiScale, string> = {
   small: "Small",
   default: "Default • 100%",
   large: "Large",
-};
-
-export const uiScaleDescriptions: Record<UiScale, string> = {
-  small: "Compact 13px interface.",
-  default: "Standard 14px interface.",
-  large: "Roomier 15px interface.",
 };
 
 /** Root font-size percentage that yields the scale's body target. */
@@ -45,6 +38,3 @@ export function isUiScale(value: string): value is UiScale {
   return uiScales.includes(value as UiScale);
 }
 
-export function resolveUiScale(value: string | null | undefined): UiScale {
-  return value && isUiScale(value) ? value : defaultUiScale;
-}

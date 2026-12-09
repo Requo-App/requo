@@ -1,4 +1,4 @@
-import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { eq, like } from "drizzle-orm";
 
 vi.mock("@/lib/db/client", async () => {
@@ -12,11 +12,11 @@ vi.mock("next/cache", () => ({
 }));
 
 import { createBusinessForUser } from "@/features/businesses/mutations";
-import { evaluateIntakeReadiness, getPackFollowUpHint } from "@/features/businesses/intake-bindings";
 import {
-  createQuoteForBusiness,
-  markQuoteSentForBusiness,
-} from "@/features/quotes/mutations";
+  evaluateIntakeReadiness,
+  getPackFollowUpHint,
+} from "@/features/businesses/intake-bindings";
+import { createQuoteForBusiness, markQuoteSentForBusiness } from "@/features/quotes/mutations";
 import type { QuoteEditorInput } from "@/features/quotes/schemas";
 import {
   auditLogs,
@@ -152,7 +152,9 @@ describe("send gates", () => {
 
     const readiness = await evaluateIntakeReadiness({ businessId, inquiryId: thinInquiryId });
     expect(readiness.ready).toBe(false);
-    expect(readiness.blockedReasons.some((reason) => reason.includes("Service location"))).toBe(true);
+    expect(readiness.blockedReasons.some((reason) => reason.includes("Service location"))).toBe(
+      true,
+    );
 
     const thinQuote = await createQuoteForBusiness({
       businessId,
@@ -227,9 +229,7 @@ describe("send gates", () => {
 
     // Simulate a business created before pack assignments/recipe rows existed:
     // required kinds must still resolve from the business-type code defaults.
-    await testDb
-      .delete(packRecipes)
-      .where(eq(packRecipes.businessId, businessId));
+    await testDb.delete(packRecipes).where(eq(packRecipes.businessId, businessId));
     await testDb
       .delete(businessPackAssignmentHistory)
       .where(eq(businessPackAssignmentHistory.businessId, businessId));
@@ -245,9 +245,7 @@ describe("send gates", () => {
       quote: quoteInput(),
     });
 
-    const { upsertScopeBlockForQuote } = await import(
-      "@/features/scope-blocks/mutations"
-    );
+    const { upsertScopeBlockForQuote } = await import("@/features/scope-blocks/mutations");
     const saved = await upsertScopeBlockForQuote({
       businessId,
       quoteId: quote!.id,
@@ -268,9 +266,7 @@ describe("send gates", () => {
     });
 
     expect(blocked).toMatchObject({ changed: false, blocked: true });
-    expect(
-      (blocked as { blockers: string[] }).blockers,
-    ).toContainEqual(
+    expect((blocked as { blockers: string[] }).blockers).toContainEqual(
       expect.stringContaining('Required scope section "exclusions" is incomplete'),
     );
   }, 30_000);
@@ -300,7 +296,11 @@ describe("send gates", () => {
       config: {
         version: 1,
         criticalFields: [
-          { label: "Project details", criticality: "critical", behaviors: ["readiness", "teleport"] },
+          {
+            label: "Project details",
+            criticality: "critical",
+            behaviors: ["readiness", "teleport"],
+          },
         ],
       },
       effectiveAt: now,
@@ -339,7 +339,8 @@ describe("send gates", () => {
     ).toBe(true);
   }, 30_000);
 
-  it("exposes pack follow-up hints for packed businesses only", async () => {    const packed = await setupPackedBusiness("r3");
+  it("exposes pack follow-up hints for packed businesses only", async () => {
+    const packed = await setupPackedBusiness("r3");
     expect(await getPackFollowUpHint(packed.businessId)).toContain("site readiness");
 
     const userId = `${prefix}_owner_r4`;

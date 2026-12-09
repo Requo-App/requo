@@ -39,7 +39,8 @@ export type UsageLimitKey = (typeof usageLimitKeys)[number];
 
 type PlanUsageLimits = Record<UsageLimitKey, number | null>;
 
-const planUsageLimits: Record<PlanTier, PlanUsageLimits> = {
+/** Checked-in defaults. Runtime overrides come from the client-safe store. */
+const defaultPlanUsageLimits: Record<PlanTier, PlanUsageLimits> = {
   free: {
     aiWeightedCreditsPerMonth: 30,
     assistantMessagesPerDay: 25,
@@ -102,14 +103,22 @@ const planUsageLimits: Record<PlanTier, PlanUsageLimits> = {
   },
 };
 
+import { getUsageLimitsStore } from "./usage-limits-store";
+
 /**
  * Returns the usage limit for a plan and key, or `null` if unlimited.
+ * Resolved configuration wins over the checked-in defaults when initialized.
  */
 export function getUsageLimit(
   plan: PlanTier,
   key: UsageLimitKey,
 ): number | null {
-  return planUsageLimits[plan][key];
+  const override = getUsageLimitsStore();
+  const overridden = override?.[plan];
+  if (overridden && key in overridden) {
+    return overridden[key];
+  }
+  return defaultPlanUsageLimits[plan][key];
 }
 
 /**
@@ -119,7 +128,7 @@ export function isUsageLimited(
   plan: PlanTier,
   key: UsageLimitKey,
 ): boolean {
-  return planUsageLimits[plan][key] !== null;
+  return getUsageLimit(plan, key) !== null;
 }
 
 /** Human-readable labels for usage limit keys. */

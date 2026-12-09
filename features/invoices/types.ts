@@ -160,8 +160,6 @@ export type InvoiceBulkActionState = {
   skipped?: number;
 };
 
-export type InvoiceDeliveryMethod = "requo" | "manual";
-
 export type PaymentActionState = {
   error?: string;
   success?: string;

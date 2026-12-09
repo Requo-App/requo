@@ -6,6 +6,9 @@
  * identical to the original inline stubs.
  */
 export function installDomStubs(): void {
+  // Node-environment projects (unit tier) have no DOM; stubs are jsdom-only.
+  if (typeof window === "undefined") return;
+
   global.ResizeObserver = class ResizeObserver {
     observe() {}
     unobserve() {}

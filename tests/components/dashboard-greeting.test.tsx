@@ -1,5 +1,5 @@
 import { render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import { DashboardGreeting } from "@/features/businesses/components/dashboard-greeting";
 import type { BusinessOverviewCounts } from "@/features/businesses/types";
@@ -30,11 +30,7 @@ describe("DashboardGreeting", () => {
 
   it("greets the owner by first name", () => {
     render(
-      <DashboardGreeting
-        counts={counts}
-        followUpCounts={followUpCounts}
-        userName="Morgan Lee"
-      />,
+      <DashboardGreeting counts={counts} followUpCounts={followUpCounts} userName="Morgan Lee" />,
     );
 
     const heading = screen.getByRole("heading", { level: 1 });
@@ -43,17 +39,11 @@ describe("DashboardGreeting", () => {
 
   it("summarises the urgent and new counts", () => {
     render(
-      <DashboardGreeting
-        counts={counts}
-        followUpCounts={followUpCounts}
-        userName="Morgan Lee"
-      />,
+      <DashboardGreeting counts={counts} followUpCounts={followUpCounts} userName="Morgan Lee" />,
     );
 
     expect(
-      screen.getByText(
-        "1 urgent item and 3 new items since your last visit.",
-      ),
+      screen.getByText("1 urgent item and 3 new items since your last visit."),
     ).toBeInTheDocument();
   });
 
