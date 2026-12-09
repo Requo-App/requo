@@ -193,9 +193,17 @@ import {
   type QuotaDimension,
 } from "@/lib/ai/catalog";
 import {
+  AGENT_ATTACHMENT_MAX_CHARS_PER_TURN,
+  AGENT_ATTACHMENT_MAX_FILES_PER_TURN,
+  ASSISTANT_ATTACHMENT_MAX_CHARS_PER_TURN,
+  ASSISTANT_ATTACHMENT_MAX_FILES_PER_TURN,
+  ATTACHMENT_METADATA_KEY,
   CHAT_ATTACHMENT_MAX_BYTES,
   ChatAttachmentError,
   decodeChatFilePart,
+  processChatAttachments,
+  type ChatAttachmentCode,
+  type RawChatAttachment,
 } from "@/lib/ai/chat-attachments";
 import { filterAiOutput } from "@/lib/ai/output-filter";
 import { checkQualityGate, type QualityGateEvent } from "@/lib/ai/quality-gate";
@@ -228,7 +236,14 @@ import {
 } from "@/lib/ai/ai-cache";
 import { belongsToNewerWindow } from "@/lib/ai/cache-layer";
 import { diffCatalogAgainstLive } from "@/lib/ai/catalog-drift";
-import { cosineSimilarity } from "@/lib/ai/embeddings";
+import {
+  EMBEDDING_MAX_ATTEMPTS_READ,
+  cosineSimilarity,
+  generateEmbedding,
+  generateEmbeddings,
+  getEmbeddingSettings,
+  invalidateEmbeddingCache,
+} from "@/lib/ai/embeddings";
 import {
   AiProviderError,
   classifyExhaustionScope,
@@ -341,7 +356,11 @@ import {
   getConfiguredAiProviderLabels,
   getConfiguredEmailProviderLabels,
 } from "@/lib/admin/health-checks";
-import { getAiProviders, isAiProviderConfigured } from "@/lib/config/ai";
+import {
+  getAiProviders,
+  getEmbeddingsConfig,
+  isAiProviderConfigured,
+} from "@/lib/config/ai";
 import {
   isRetryableRedisPingError,
   pingRedisRestWithRetry,
@@ -460,6 +479,72 @@ import {
 } from "@/features/inquiries/qualification/duplicate-detection";
 import type { RecentInquiryInput } from "@/features/inquiries/qualification/types";
 import { getInquirySubmittedFieldValueDisplay } from "@/features/inquiries/form-config";
+import {
+  aiProviderNames,
+  aiQualityTiers,
+  type AiProviderName,
+  type AiQualityTier,
+} from "@/lib/ai/model-options";
+import {
+  DEFAULT_EMAIL_BLOCK_ORDER,
+  DEFAULT_EMAIL_SUBJECT,
+  DEFAULT_FOLLOW_UP_BLOCK_ORDER,
+  DEFAULT_FOLLOW_UP_EMAIL_SUBJECT,
+  DEFAULT_INVOICE_BLOCK_ORDER,
+  DEFAULT_INVOICE_EMAIL_SUBJECT,
+  EMAIL_TEMPLATE_KIND_DESCRIPTIONS,
+  EMAIL_TEMPLATE_KIND_LABELS,
+  EMAIL_TEMPLATE_KINDS,
+  MAX_EMAIL_TEMPLATE_BLOCKS,
+  createEmailBlockId,
+  defaultEmailBlocks,
+  defaultInvoiceEmailTemplate,
+  defaultQuoteEmailTemplate,
+  defaultQuoteFollowUpTemplate,
+  emailBlockTypes,
+  getDefaultContentForBlockType,
+  getMergeTagsForKind,
+  invoiceEmailMergeTags,
+  invoiceEmailSampleMergeValues,
+  isSingletonEmailBlockType,
+  migrateLegacyConfigToBlocks,
+  normalizeEmailTemplateForKind,
+  normalizeInvoiceEmailTemplate,
+  normalizeQuoteEmailTemplate,
+  normalizeQuoteFollowUpTemplate,
+  quoteEmailMergeTags,
+  quoteEmailSampleMergeValues,
+  replaceInvoiceMergeTags,
+  replaceMergeTags,
+  singletonEmailBlockTypes,
+  type EmailBlockType,
+  type EmailTemplateBlock,
+  type EmailTemplateKind,
+} from "@/features/settings/email-templates";
+import {
+  getDefaultReplyToEmail,
+  getEmailSender,
+  getEmailSenderConfigurationError,
+  parseEmailAddress,
+} from "@/lib/email/senders";
+import {
+  EMAIL_PROVIDER_TIMEOUT_MS,
+  createHttpProviderError,
+  readProviderError,
+  toProviderAddress,
+  toProviderAddresses,
+} from "@/lib/email/providers/utils";
+import {
+  getConfigurationError,
+  getFallbackReplyTo,
+  getResendFromEmailConfigurationError,
+} from "@/lib/email/transactional-shared";
+import { getProductName } from "@/lib/config/identity";
+import { env } from "@/lib/env";
+import {
+  CHAT_ATTACHMENT_ACCEPT_EXTENSIONS,
+  CHAT_ATTACHMENT_ACCEPT_MIME_TYPES,
+} from "@/components/shared/chat/attachment-text";
 
 const NUM_RUNS = 100;
 
@@ -6798,6 +6883,1778 @@ describe("grounded draft schema match-type invariants", () => {
       items: [{ description: "Countertops", quantity: 2 }],
     });
     expect(missing.success).toBe(false);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Round 67: gap pins missed by earlier rounds — chat-attachment processing
+// (budgets, validation order, truncation), resolved embedding settings and
+// blank-input shortcuts, the legacy model-options catalogues, email
+// provider/sender delegate helpers, and the quote/invoice/follow-up email
+// template model (catalogues, merge tags, legacy migration, normalization).
+// One counterexample was fixed in production: getDefaultContentForBlockType
+// indexed its plain default-content records directly, so runtime block-type
+// strings like "constructor" resolved through the prototype chain to
+// inherited values instead of "" (own-property lookup now).
+// ---------------------------------------------------------------------------
+
+describe("chat attachment processing invariants (round 67)", () => {
+  const expectedChatAttachmentCodes: readonly ChatAttachmentCode[] = [
+    "too_many",
+    "image",
+    "unsupported_type",
+    "too_large",
+    "unreadable",
+    "empty",
+    "unsafe",
+  ];
+
+  async function expectChatAttachmentError(
+    promise: Promise<unknown>,
+    code: ChatAttachmentCode,
+    message: string,
+  ): Promise<void> {
+    let caught: unknown = null;
+    try {
+      await promise;
+    } catch (error) {
+      caught = error;
+    }
+    expect(caught).toBeInstanceOf(ChatAttachmentError);
+    const chatError = caught as ChatAttachmentError;
+    expect(chatError.code).toBe(code);
+    expect(chatError.message).toBe(message);
+  }
+
+  function expectedAttachmentBlock(
+    fileName: string,
+    kind: string,
+    charCount: number,
+    truncated: boolean,
+    text: string,
+  ): string {
+    const safeName =
+      fileName.replace(/[\r\n"]+/g, " ").trim().slice(0, 120) || "file";
+    const head =
+      `[Attached file: "${safeName}" (${kind}, ` +
+      `${charCount.toLocaleString("en-US")} chars${truncated ? ", truncated" : ""})]`;
+    return `${head}\n${text}\n[End of attached file: "${safeName}"]`;
+  }
+
+  function textFile(fileName: string, text: string): RawChatAttachment {
+    return {
+      fileName,
+      mimeType: "text/plain",
+      bytes: Buffer.from(text, "utf8"),
+    };
+  }
+
+  const acceptedTextPairs: ReadonlyArray<{
+    fileName: string;
+    mimeType: string;
+  }> = [
+    { fileName: "notes.txt", mimeType: "text/plain" },
+    { fileName: "data.csv", mimeType: "text/csv" },
+    { fileName: "README.md", mimeType: "text/markdown" },
+  ];
+
+  it("pins the per-turn char/file budgets and the metadata marker key", () => {
+    expect(ASSISTANT_ATTACHMENT_MAX_CHARS_PER_TURN).toBe(10_000);
+    expect(AGENT_ATTACHMENT_MAX_CHARS_PER_TURN).toBe(5_000);
+    expect(AGENT_ATTACHMENT_MAX_CHARS_PER_TURN).toBe(
+      ASSISTANT_ATTACHMENT_MAX_CHARS_PER_TURN / 2,
+    );
+    expect(ASSISTANT_ATTACHMENT_MAX_FILES_PER_TURN).toBe(2);
+    expect(AGENT_ATTACHMENT_MAX_FILES_PER_TURN).toBe(1);
+    expect(ATTACHMENT_METADATA_KEY).toBe("attachmentCount");
+  });
+
+  it("ChatAttachmentError carries name, code, and message verbatim for every code", () => {
+    fc.assert(
+      fc.property(
+        fc.record({
+          code: fc.constantFrom(...expectedChatAttachmentCodes),
+          message: fc.string({ maxLength: 40 }),
+        }),
+        ({ code, message }) => {
+          const error = new ChatAttachmentError(code, message);
+          expect(error).toBeInstanceOf(Error);
+          expect(error).toBeInstanceOf(ChatAttachmentError);
+          expect(error.name).toBe("ChatAttachmentError");
+          expect(error.code).toBe(code);
+          expect(error.message).toBe(message);
+        },
+      ),
+      { numRuns: NUM_RUNS },
+    );
+    for (const code of expectedChatAttachmentCodes) {
+      expect(new ChatAttachmentError(code, "m").code).toBe(code);
+    }
+  });
+
+  it("processes zero files to the exact empty result regardless of budgets", async () => {
+    fc.assert(
+      fc.asyncProperty(
+        fc.record({
+          maxFiles: fc.integer({ min: -2, max: 5 }),
+          maxCharsPerTurn: fc.integer({ min: -10, max: 100 }),
+        }),
+        async ({ maxFiles, maxCharsPerTurn }) => {
+          expect(
+            await processChatAttachments({ files: [], maxFiles, maxCharsPerTurn }),
+          ).toEqual({
+            block: "",
+            fileCount: 0,
+            charCount: 0,
+            truncated: false,
+          });
+        },
+      ),
+      { numRuns: NUM_RUNS },
+    );
+  });
+
+  it("rejects too many files before any per-file validation, with singular/plural copy", async () => {
+    fc.assert(
+      fc.asyncProperty(
+        fc.record({
+          maxFiles: fc.integer({ min: 0, max: 4 }),
+          extra: fc.integer({ min: 1, max: 3 }),
+        }),
+        async ({ maxFiles, extra }) => {
+          // Image files on purpose: the count check must fire first.
+          const files: RawChatAttachment[] = Array.from(
+            { length: maxFiles + extra },
+            () => ({
+              fileName: "photo.png",
+              mimeType: "image/png",
+              bytes: Buffer.from("x"),
+            }),
+          );
+          await expectChatAttachmentError(
+            processChatAttachments({
+              files,
+              maxFiles,
+              maxCharsPerTurn: 10_000,
+            }),
+            "too_many",
+            maxFiles === 1
+              ? "Attach one file per message."
+              : `Attach no more than ${maxFiles} files per message.`,
+          );
+        },
+      ),
+      { numRuns: NUM_RUNS },
+    );
+  });
+
+  it("rejects images (by mime or extension) as image before type/size checks", async () => {
+    const imagePairs: ReadonlyArray<{
+      fileName: string;
+      mimeType: string;
+    }> = [
+      { fileName: "photo.png", mimeType: "text/plain" },
+      { fileName: "photo.JPG", mimeType: "application/octet-stream" },
+      { fileName: "photo.heic", mimeType: "application/pdf" },
+      { fileName: "notes.txt", mimeType: "image/png" },
+      { fileName: "notes", mimeType: "IMAGE/JPEG" },
+    ];
+    fc.assert(
+      fc.asyncProperty(
+        fc.record({ pair: fc.constantFrom(...imagePairs) }),
+        async ({ pair }) => {
+          await expectChatAttachmentError(
+            processChatAttachments({
+              files: [
+                {
+                  fileName: pair.fileName,
+                  mimeType: pair.mimeType,
+                  bytes: Buffer.from("hello"),
+                },
+              ],
+              maxFiles: 2,
+              maxCharsPerTurn: 10_000,
+            }),
+            "image",
+            "IMAGE_NOT_SUPPORTED",
+          );
+        },
+      ),
+      { numRuns: NUM_RUNS },
+    );
+    // Image also wins over the empty-bytes size check.
+    await expectChatAttachmentError(
+      processChatAttachments({
+        files: [
+          { fileName: "photo.png", mimeType: "text/plain", bytes: Buffer.alloc(0) },
+        ],
+        maxFiles: 1,
+        maxCharsPerTurn: 10_000,
+      }),
+      "image",
+      "IMAGE_NOT_SUPPORTED",
+    );
+  });
+
+  it("rejects non-image files whose extension/mime is not accepted as unsupported_type", async () => {
+    fc.assert(
+      fc.asyncProperty(
+        fc.record({
+          prefix: fc.string({ maxLength: 10 }),
+          extension: fc.constantFrom("exe", "bin", "zip", "mp3"),
+          mimeType: fc.constantFrom(
+            "application/octet-stream",
+            "text/plain",
+            "application/zip",
+            "video/mp4",
+            "",
+          ),
+        }),
+        async ({ prefix, extension, mimeType }) => {
+          await expectChatAttachmentError(
+            processChatAttachments({
+              files: [
+                {
+                  fileName: `${prefix}.${extension}`,
+                  mimeType,
+                  bytes: Buffer.from("hello"),
+                },
+              ],
+              maxFiles: 1,
+              maxCharsPerTurn: 10_000,
+            }),
+            "unsupported_type",
+            "Upload a PDF, DOCX, CSV, TXT, or Markdown file.",
+          );
+        },
+      ),
+      { numRuns: NUM_RUNS },
+    );
+    // An allowed extension with a disallowed mime is still unsupported
+    // (blank/octet-stream mimes are the only passes besides listed mimes).
+    await expectChatAttachmentError(
+      processChatAttachments({
+        files: [
+          {
+            fileName: "notes.txt",
+            mimeType: "application/zip",
+            bytes: Buffer.from("hello"),
+          },
+        ],
+        maxFiles: 1,
+        maxCharsPerTurn: 10_000,
+      }),
+      "unsupported_type",
+      "Upload a PDF, DOCX, CSV, TXT, or Markdown file.",
+    );
+    expect(
+      isAcceptedFileType(
+        { name: "notes.txt", type: "application/zip" },
+        {
+          allowedExtensions: [...CHAT_ATTACHMENT_ACCEPT_EXTENSIONS],
+          allowedMimeTypes: [...CHAT_ATTACHMENT_ACCEPT_MIME_TYPES],
+        },
+      ),
+    ).toBe(false);
+  });
+
+  it("rejects empty and oversized accepted files as too_large, after the type check", async () => {
+    fc.assert(
+      fc.asyncProperty(
+        fc.record({ pair: fc.constantFrom(...acceptedTextPairs) }),
+        async ({ pair }) => {
+          await expectChatAttachmentError(
+            processChatAttachments({
+              files: [
+                { fileName: pair.fileName, mimeType: pair.mimeType, bytes: Buffer.alloc(0) },
+              ],
+              maxFiles: 1,
+              maxCharsPerTurn: 10_000,
+            }),
+            "too_large",
+            "That file is empty.",
+          );
+        },
+      ),
+      { numRuns: NUM_RUNS },
+    );
+    await expectChatAttachmentError(
+      processChatAttachments({
+        files: [
+          {
+            fileName: "notes.txt",
+            mimeType: "text/plain",
+            bytes: Buffer.alloc(CHAT_ATTACHMENT_MAX_BYTES + 1),
+          },
+        ],
+        maxFiles: 1,
+        maxCharsPerTurn: 10_000,
+      }),
+      "too_large",
+      "That file is too large for chat. Keep files under 2 MB.",
+    );
+    // Type rejection precedes the size check: an unsupported empty file is
+    // unsupported_type, not "empty".
+    await expectChatAttachmentError(
+      processChatAttachments({
+        files: [
+          { fileName: "evil.exe", mimeType: "application/zip", bytes: Buffer.alloc(0) },
+        ],
+        maxFiles: 1,
+        maxCharsPerTurn: 10_000,
+      }),
+      "unsupported_type",
+      "Upload a PDF, DOCX, CSV, TXT, or Markdown file.",
+    );
+  });
+
+  it("rejects whitespace-only text content as empty after extraction trims it", async () => {
+    fc.assert(
+      fc.asyncProperty(
+        fc.record({
+          pair: fc.constantFrom(...acceptedTextPairs),
+          pieces: fc.array(fc.constantFrom(" ", "\n", "\t", "\r"), {
+            minLength: 1,
+            maxLength: 12,
+          }),
+        }),
+        async ({ pair, pieces }) => {
+          await expectChatAttachmentError(
+            processChatAttachments({
+              files: [
+                {
+                  fileName: pair.fileName,
+                  mimeType: pair.mimeType,
+                  bytes: Buffer.from(pieces.join(""), "utf8"),
+                },
+              ],
+              maxFiles: 1,
+              maxCharsPerTurn: 10_000,
+            }),
+            "empty",
+            "That file contained no readable text.",
+          );
+        },
+      ),
+      { numRuns: NUM_RUNS },
+    );
+  });
+
+  it("truncates one text file to the per-turn budget and formats the exact block", async () => {
+    fc.assert(
+      fc.asyncProperty(
+        fc.record({
+          pieces: fc.array(fc.constantFrom("a", "b", "c", "x", "7"), {
+            minLength: 1,
+            maxLength: 36,
+          }),
+          maxCharsPerTurn: fc.integer({ min: -5, max: 44 }),
+          padded: fc.boolean(),
+          fileName: fc.constantFrom("notes.txt", "NOTES.TXT"),
+        }),
+        async ({ pieces, maxCharsPerTurn, padded, fileName }) => {
+          const text = pieces.join("");
+          const content = padded ? ` \n${text}\t ` : text;
+          const promise = processChatAttachments({
+            files: [textFile(fileName, content)],
+            maxFiles: ASSISTANT_ATTACHMENT_MAX_FILES_PER_TURN,
+            maxCharsPerTurn,
+          });
+          if (maxCharsPerTurn <= 0) {
+            await expectChatAttachmentError(
+              promise,
+              "too_large",
+              "Those files contain more text than fits in one message. Try a smaller file.",
+            );
+            return;
+          }
+          const slice = text.slice(0, maxCharsPerTurn);
+          const wasTruncated = text.length > maxCharsPerTurn;
+          expect(await promise).toEqual({
+            block: expectedAttachmentBlock(fileName, "txt", slice.length, wasTruncated, slice),
+            fileCount: 1,
+            charCount: slice.length,
+            truncated: wasTruncated,
+          });
+        },
+      ),
+      { numRuns: NUM_RUNS },
+    );
+  });
+
+  it("shares the char budget across files in order and stops when it is spent", async () => {
+    fc.assert(
+      fc.asyncProperty(
+        fc.record({
+          firstPieces: fc.array(fc.constantFrom("a", "b", "c", "x", "7"), {
+            minLength: 1,
+            maxLength: 20,
+          }),
+          secondPieces: fc.array(fc.constantFrom("a", "b", "c", "x", "7"), {
+            minLength: 1,
+            maxLength: 20,
+          }),
+          maxCharsPerTurn: fc.integer({ min: 0, max: 44 }),
+        }),
+        async ({ firstPieces, secondPieces, maxCharsPerTurn }) => {
+          const entries: ReadonlyArray<{ fileName: string; text: string }> = [
+            { fileName: "a.txt", text: firstPieces.join("") },
+            { fileName: "b.txt", text: secondPieces.join("") },
+          ];
+          const promise = processChatAttachments({
+            files: entries.map((entry) => textFile(entry.fileName, entry.text)),
+            maxFiles: ASSISTANT_ATTACHMENT_MAX_FILES_PER_TURN,
+            maxCharsPerTurn,
+          });
+          let usedChars = 0;
+          let truncated = false;
+          const blocks: string[] = [];
+          for (const entry of entries) {
+            const remaining = maxCharsPerTurn - usedChars;
+            if (remaining <= 0) {
+              truncated = true;
+              break;
+            }
+            const slice = entry.text.slice(0, remaining);
+            const wasTruncated = entry.text.length > remaining;
+            if (wasTruncated) truncated = true;
+            usedChars += slice.length;
+            blocks.push(
+              expectedAttachmentBlock(entry.fileName, "txt", slice.length, wasTruncated, slice),
+            );
+          }
+          if (blocks.length === 0) {
+            await expectChatAttachmentError(
+              promise,
+              "too_large",
+              "Those files contain more text than fits in one message. Try a smaller file.",
+            );
+            return;
+          }
+          expect(await promise).toEqual({
+            block: blocks.join("\n\n"),
+            fileCount: blocks.length,
+            charCount: usedChars,
+            truncated,
+          });
+        },
+      ),
+      { numRuns: NUM_RUNS },
+    );
+  });
+});
+
+describe("resolved embedding settings invariants (round 67)", () => {
+  it("getEmbeddingSettings mirrors the resolved embeddings config exactly", () => {
+    const config = getEmbeddingsConfig();
+    const settings = getEmbeddingSettings();
+    expect(settings).toEqual({
+      model: config.model,
+      modelId: `${config.providerId}:${config.model}`,
+      dimensions: config.dimensions,
+      cacheTtlSeconds: config.cacheTtlSeconds,
+      maxAttemptsWrite: config.maxAttemptsWrite,
+      maxAttemptsRead: config.maxAttemptsRead,
+      providerId: config.providerId,
+    });
+    expect(Object.keys(settings).sort()).toEqual(
+      [
+        "cacheTtlSeconds",
+        "dimensions",
+        "maxAttemptsRead",
+        "maxAttemptsWrite",
+        "model",
+        "modelId",
+        "providerId",
+      ].sort(),
+    );
+    // The exported read-attempts alias is the resolved value, not the leaf
+    // constant: the two agree only because the resolved config defaults do.
+    expect(settings.maxAttemptsRead).toBe(EMBEDDING_MAX_ATTEMPTS_READ);
+    for (const value of [
+      settings.dimensions,
+      settings.cacheTtlSeconds,
+      settings.maxAttemptsWrite,
+      settings.maxAttemptsRead,
+    ]) {
+      expect(Number.isInteger(value)).toBe(true);
+      expect(value).toBeGreaterThan(0);
+    }
+    expect(settings.modelId.startsWith(`${settings.providerId}:`)).toBe(true);
+    expect(settings.model.length).toBeGreaterThan(0);
+    // Resolved once at module load: repeated calls are equal fresh objects.
+    expect(getEmbeddingSettings()).toEqual(settings);
+    expect(getEmbeddingSettings()).not.toBe(settings);
+  });
+
+  it("blank inputs short-circuit to null/empty without a provider or cache call", async () => {
+    fc.assert(
+      fc.asyncProperty(
+        fc.record({
+          pieces: fc.array(fc.constantFrom(" ", "\t", "\n", "\r"), {
+            minLength: 0,
+            maxLength: 10,
+          }),
+        }),
+        async ({ pieces }) => {
+          const text = pieces.join("");
+          expect(await generateEmbedding(text)).toBeNull();
+          expect(await generateEmbeddings([text, ""])).toEqual([null, null]);
+          expect(await invalidateEmbeddingCache(text)).toBeUndefined();
+        },
+      ),
+      { numRuns: NUM_RUNS },
+    );
+    expect(await generateEmbeddings([])).toEqual([]);
+  });
+});
+
+describe("legacy model-options catalogue invariants (round 67)", () => {
+  const expectedProviderNames: readonly AiProviderName[] = [
+    "groq",
+    "gemini",
+    "cloudflare",
+    "nvidia",
+    "openrouter",
+    "custom",
+  ];
+  const expectedQualityTiers: readonly AiQualityTier[] = [
+    "balanced",
+    "cheap",
+    "best",
+  ];
+
+  it("catalogues are exact, ordered, and unique", () => {
+    expect(aiProviderNames).toEqual(expectedProviderNames);
+    expect(aiQualityTiers).toEqual(expectedQualityTiers);
+    expect(new Set(aiProviderNames).size).toBe(aiProviderNames.length);
+    expect(new Set(aiQualityTiers).size).toBe(aiQualityTiers.length);
+    for (const name of aiProviderNames) {
+      expect(name).toMatch(/^[a-z]+$/);
+    }
+    for (const tier of aiQualityTiers) {
+      expect(tier).toMatch(/^[a-z]+$/);
+    }
+    // The legacy provider names and quality tiers are disjoint catalogues.
+    for (const name of aiProviderNames) {
+      expect(expectedQualityTiers.includes(name as never)).toBe(false);
+    }
+  });
+
+  it("membership is exact and case-sensitive for arbitrary runtime strings", () => {
+    fc.assert(
+      fc.property(fc.record({ value: fc.string({ maxLength: 20 }) }), ({ value }) => {
+        expect(aiProviderNames.includes(value as AiProviderName)).toBe(
+          expectedProviderNames.includes(value as AiProviderName),
+        );
+        expect(aiQualityTiers.includes(value as AiQualityTier)).toBe(
+          expectedQualityTiers.includes(value as AiQualityTier),
+        );
+      }),
+      { numRuns: NUM_RUNS },
+    );
+    for (const value of ["groq", "GEMINI", "Groq", " groq", "constructor", ""]) {
+      expect(aiProviderNames.includes(value as AiProviderName)).toBe(
+        expectedProviderNames.includes(value as AiProviderName),
+      );
+    }
+    for (const value of ["balanced", "BEST", "cheap ", "toString", ""]) {
+      expect(aiQualityTiers.includes(value as AiQualityTier)).toBe(
+        expectedQualityTiers.includes(value as AiQualityTier),
+      );
+    }
+  });
+});
+
+describe("email provider address helpers invariants (round 67)", () => {
+  it("pins the provider timeout at 15s", () => {
+    expect(EMAIL_PROVIDER_TIMEOUT_MS).toBe(15_000);
+  });
+
+  it("toProviderAddress returns the parsed address or throws the 400 provider error", () => {
+    fc.assert(
+      fc.property(fc.record({ value: fc.string({ maxLength: 50 }) }), ({ value }) => {
+        const parsed = parseEmailAddress(value);
+        if (!parsed) {
+          let caught: unknown = null;
+          try {
+            toProviderAddress(value);
+          } catch (error) {
+            caught = error;
+          }
+          expect(caught).toBeInstanceOf(Error);
+          const thrown = caught as Error & { statusCode: number; code: string };
+          expect(thrown.message).toBe("Invalid email address.");
+          expect(thrown.statusCode).toBe(400);
+          expect(thrown.code).toBe("invalid_email_address");
+        } else {
+          expect(toProviderAddress(value)).toEqual(parsed);
+        }
+      }),
+      { numRuns: NUM_RUNS },
+    );
+    expect(toProviderAddress("Jane <JANE@EXAMPLE.COM>")).toEqual({
+      name: "Jane",
+      email: "jane@example.com",
+    });
+    expect(() => toProviderAddress("nope")).toThrowError(
+      expect.objectContaining({ statusCode: 400, code: "invalid_email_address" }),
+    );
+  });
+
+  it("toProviderAddresses maps in order and throws on the first invalid entry", () => {
+    fc.assert(
+      fc.property(
+        fc.record({
+          values: fc.array(fc.string({ maxLength: 30 }), { maxLength: 6 }),
+        }),
+        ({ values }) => {
+          const expected: Array<NonNullable<ReturnType<typeof parseEmailAddress>>> = [];
+          let firstInvalid = false;
+          for (const value of values) {
+            const parsed = parseEmailAddress(value);
+            if (!parsed) {
+              firstInvalid = true;
+              break;
+            }
+            expected.push(parsed);
+          }
+          if (firstInvalid) {
+            expect(() => toProviderAddresses(values)).toThrowError(
+              expect.objectContaining({
+                statusCode: 400,
+                code: "invalid_email_address",
+              }),
+            );
+          } else {
+            expect(toProviderAddresses(values)).toEqual(expected);
+          }
+        },
+      ),
+      { numRuns: NUM_RUNS },
+    );
+    expect(toProviderAddresses([])).toEqual([]);
+    expect(
+      toProviderAddresses(["a@example.com", "Jane <jane@example.com>"]),
+    ).toEqual([
+      { email: "a@example.com" },
+      { name: "Jane", email: "jane@example.com" },
+    ]);
+  });
+
+  it("createHttpProviderError stamps statusCode and defaults code to http_{status}", () => {
+    fc.assert(
+      fc.property(
+        fc.record({
+          message: fc.string({ maxLength: 30 }),
+          statusCode: fc.integer({ min: -1000, max: 5000 }),
+          code: fc.oneof(
+            fc.constant(undefined),
+            fc.constant(null),
+            fc.string({ maxLength: 10 }),
+          ),
+        }),
+        ({ message, statusCode, code }) => {
+          const error = createHttpProviderError(message, statusCode, code);
+          expect(error).toBeInstanceOf(Error);
+          expect(error.message).toBe(message);
+          expect(error.statusCode).toBe(statusCode);
+          expect(error.code).toBe(code ?? `http_${statusCode}`);
+        },
+      ),
+      { numRuns: NUM_RUNS },
+    );
+    // Nullish-only default: an explicit empty code is preserved verbatim.
+    expect(createHttpProviderError("boom", 503, "").code).toBe("");
+    expect(createHttpProviderError("boom", 503).code).toBe("http_503");
+  });
+
+  function expectedReadProviderError(text: string, statusText: string): string {
+    if (!text) {
+      return statusText || "Email provider request failed.";
+    }
+    try {
+      const parsed = JSON.parse(text) as unknown;
+      if (typeof parsed === "object" && parsed !== null) {
+        const record = parsed as Record<string, unknown>;
+        if (typeof record.message === "string") {
+          return record.message;
+        }
+        if (typeof record.error === "string") {
+          return record.error;
+        }
+        if (Array.isArray(record.errors)) {
+          return record.errors
+            .map((error) => (typeof error === "string" ? error : JSON.stringify(error)))
+            .join("; ");
+        }
+      }
+      return JSON.stringify(parsed);
+    } catch {
+      return text;
+    }
+  }
+
+  it("readProviderError extracts message > error > errors, else JSON-stringifies or echoes text", async () => {
+    fc.assert(
+      fc.asyncProperty(
+        fc.record({
+          mode: fc.constantFrom(
+            "empty",
+            "message",
+            "error",
+            "errors",
+            "scalar",
+            "plain",
+          ),
+          value: fc.string({ maxLength: 16 }),
+          other: fc.string({ maxLength: 16 }),
+          useStatusText: fc.boolean(),
+        }),
+        async ({ mode, value, other, useStatusText }) => {
+          const body =
+            mode === "empty"
+              ? ""
+              : mode === "message"
+                ? JSON.stringify({ message: value })
+                : mode === "error"
+                  ? JSON.stringify({ error: value })
+                  : mode === "errors"
+                    ? JSON.stringify({ errors: [value, other, 42, null, { nested: 1 }] })
+                    : mode === "scalar"
+                      ? JSON.stringify(value)
+                      : value;
+          const statusText = useStatusText ? "Provider otter" : "";
+          const response = new Response(body, { status: 200, statusText });
+          expect(await readProviderError(response)).toBe(
+            expectedReadProviderError(body, statusText),
+          );
+        },
+      ),
+      { numRuns: NUM_RUNS },
+    );
+    // Precedence pins and characterized fallbacks.
+    await expect(
+      readProviderError(
+        new Response(JSON.stringify({ message: "M", error: "E", errors: ["x"] })),
+      ),
+    ).resolves.toBe("M");
+    await expect(
+      readProviderError(new Response(JSON.stringify({ error: "E", errors: ["x"] }))),
+    ).resolves.toBe("E");
+    await expect(
+      readProviderError(
+        new Response(JSON.stringify({ errors: ["a", 42, null, { k: 1 }] })),
+      ),
+    ).resolves.toBe('a; 42; null; {"k":1}');
+    await expect(
+      readProviderError(new Response(JSON.stringify({ errors: "nope" }))),
+    ).resolves.toBe('{"errors":"nope"}');
+    await expect(
+      readProviderError(new Response("", { status: 200, statusText: "Custom down" })),
+    ).resolves.toBe("Custom down");
+    await expect(readProviderError(new Response(""))).resolves.toBe(
+      "Email provider request failed.",
+    );
+    await expect(readProviderError(new Response("oops {{{"))).resolves.toBe(
+      "oops {{{",
+    );
+  });
+});
+
+describe("email sender selection invariants (round 67)", () => {
+  const emailTypeValues: readonly string[] = [
+    "notification",
+    "system",
+    "quote",
+    "support",
+    "auth",
+    "inquiry",
+  ];
+
+  function expectedSenderForType(type: string): string {
+    const defaultSender =
+      env.EMAIL_FROM_DEFAULT ??
+      env.RESEND_FROM_EMAIL ??
+      `${getProductName()} Notifications <notifications@${env.EMAIL_DOMAIN}>`;
+    switch (type) {
+      case "quote":
+        return env.EMAIL_FROM_QUOTES ?? defaultSender;
+      case "system":
+      case "auth":
+        return env.EMAIL_FROM_SYSTEM ?? defaultSender;
+      case "support":
+      case "inquiry":
+        return env.EMAIL_FROM_SUPPORT ?? defaultSender;
+      default:
+        return env.EMAIL_FROM_NOTIFICATIONS ?? defaultSender;
+    }
+  }
+
+  it("getEmailSender routes each type to its env override (or the shared default) and defaults unknown types to notifications", () => {
+    fc.assert(
+      fc.property(
+        fc.record({
+          typeValue: fc.oneof(
+            fc.constantFrom(...emailTypeValues),
+            fc.string({ maxLength: 18 }),
+          ),
+        }),
+        ({ typeValue }) => {
+          expect(getEmailSender(typeValue as never)).toBe(
+            expectedSenderForType(typeValue),
+          );
+        },
+      ),
+      { numRuns: NUM_RUNS },
+    );
+    // Deterministic sweep: random generation need not hit all six types.
+    for (const type of emailTypeValues) {
+      expect(getEmailSender(type as never)).toBe(expectedSenderForType(type));
+    }
+    expect(getEmailSender()).toBe(expectedSenderForType("notification"));
+    expect(getEmailSender("constructor" as never)).toBe(
+      expectedSenderForType("notification"),
+    );
+  });
+
+  it("getDefaultReplyToEmail is the env reply-to and getFallbackReplyTo is nullish-only", () => {
+    expect(getDefaultReplyToEmail()).toBe(env.RESEND_REPLY_TO_EMAIL);
+    fc.assert(
+      fc.property(
+        fc.record({
+          preferred: fc.oneof(
+            fc.constant(undefined),
+            fc.string({ maxLength: 30 }),
+          ),
+        }),
+        ({ preferred }) => {
+          expect(getFallbackReplyTo(preferred)).toBe(
+            preferred ?? getDefaultReplyToEmail(),
+          );
+        },
+      ),
+      { numRuns: NUM_RUNS },
+    );
+    // Empty string is kept (?? semantics, not ||).
+    expect(getFallbackReplyTo("")).toBe("");
+  });
+
+  it("getConfigurationError and getResendFromEmailConfigurationError delegate to the sender gate", () => {
+    fc.assert(
+      fc.property(
+        fc.record({
+          typeValue: fc.oneof(
+            fc.constantFrom(...emailTypeValues),
+            fc.string({ maxLength: 18 }),
+          ),
+        }),
+        ({ typeValue }) => {
+          expect(getConfigurationError(typeValue as never)).toBe(
+            getEmailSenderConfigurationError(typeValue as never),
+          );
+        },
+      ),
+      { numRuns: NUM_RUNS },
+    );
+    fc.assert(
+      fc.property(
+        fc.record({ from: fc.string({ maxLength: 50 }) }),
+        ({ from }) => {
+          expect(getResendFromEmailConfigurationError(from)).toBe(
+            getEmailSenderConfigurationError("quote", from),
+          );
+        },
+      ),
+      { numRuns: NUM_RUNS },
+    );
+    // The no-arg form gates the quote sender.
+    expect(getResendFromEmailConfigurationError()).toBe(
+      getEmailSenderConfigurationError("quote", getEmailSender("quote")),
+    );
+  });
+});
+
+describe("email template catalogue invariants (round 67)", () => {
+  const expectedKinds: readonly EmailTemplateKind[] = [
+    "quote",
+    "invoice",
+    "follow-up",
+  ];
+  const expectedSingletonBlockTypes: readonly EmailBlockType[] = [
+    "greeting",
+    "intro",
+    "summary",
+    "line-items",
+    "totals",
+    "notes",
+    "payment-terms",
+    "signature",
+    "closing",
+    "cta",
+  ];
+  const expectedBlockOrders: Record<EmailTemplateKind, readonly EmailBlockType[]> = {
+    quote: [
+      "greeting",
+      "intro",
+      "summary",
+      "line-items",
+      "totals",
+      "cta",
+      "notes",
+      "signature",
+      "closing",
+    ],
+    invoice: [
+      "greeting",
+      "intro",
+      "summary",
+      "line-items",
+      "totals",
+      "payment-terms",
+      "notes",
+      "signature",
+      "closing",
+    ],
+    "follow-up": ["greeting", "intro", "cta", "signature", "closing"],
+  };
+  const expectedDefaultContent: Record<
+    EmailTemplateKind,
+    Record<EmailBlockType, string>
+  > = {
+    quote: {
+      greeting: "Hi {{customerName}},",
+      intro: "{{businessName}} prepared a quote for you.",
+      text: "",
+      cta: "Review quote online",
+      summary: "",
+      "line-items": "",
+      totals: "",
+      notes: "",
+      "payment-terms": "",
+      signature: "",
+      closing: "Reply to this email if you have any questions.",
+      divider: "",
+      spacer: "",
+    },
+    invoice: {
+      greeting: "Hi {{customerName}},",
+      intro:
+        "{{businessName}} sent you invoice {{invoiceNumber}} for {{totalAmount}}, due {{dueDate}}.",
+      text: "",
+      cta: "Reply about this invoice",
+      summary: "",
+      "line-items": "",
+      totals: "",
+      notes: "",
+      "payment-terms": "",
+      signature: "",
+      closing: "Reply to this email if anything looks off — we're happy to help.",
+      divider: "",
+      spacer: "",
+    },
+    "follow-up": {
+      greeting: "Hi {{customerName}},",
+      intro:
+        'Just following up on the quote we sent for "{{quoteTitle}}". We wanted to make sure it reached you and see if you have any questions.',
+      text: "",
+      cta: "View quote",
+      summary: "",
+      "line-items": "",
+      totals: "",
+      notes: "",
+      "payment-terms": "",
+      signature: "",
+      closing: "Best regards,\n{{businessName}}",
+      divider: "",
+      spacer: "",
+    },
+  };
+
+  it("kind catalogue, labels, descriptions, subjects, merge tags, and samples are exact", () => {
+    expect(EMAIL_TEMPLATE_KINDS).toEqual(expectedKinds);
+    expect(new Set(EMAIL_TEMPLATE_KINDS).size).toBe(EMAIL_TEMPLATE_KINDS.length);
+    expect(EMAIL_TEMPLATE_KIND_LABELS).toEqual({
+      quote: "Quote email",
+      invoice: "Invoice email",
+      "follow-up": "Quote follow-up",
+    });
+    expect(Object.keys(EMAIL_TEMPLATE_KIND_LABELS).sort()).toEqual(
+      [...expectedKinds].sort(),
+    );
+    expect(EMAIL_TEMPLATE_KIND_DESCRIPTIONS).toEqual({
+      quote: "Sent with every quote delivered by Requo email.",
+      invoice: "Sent with every invoice delivered by Requo email.",
+      "follow-up": "Shared automatic nudge for sent quotes awaiting a response.",
+    });
+    expect(Object.keys(EMAIL_TEMPLATE_KIND_DESCRIPTIONS).sort()).toEqual(
+      [...expectedKinds].sort(),
+    );
+    expect(DEFAULT_EMAIL_SUBJECT).toBe("{{quoteNumber}} from {{businessName}}");
+    expect(DEFAULT_INVOICE_EMAIL_SUBJECT).toBe(
+      "Invoice {{invoiceNumber}} from {{businessName}} — due {{dueDate}}",
+    );
+    expect(DEFAULT_FOLLOW_UP_EMAIL_SUBJECT).toBe(
+      "Following up: {{quoteNumber}} from {{businessName}}",
+    );
+    expect(quoteEmailMergeTags).toEqual([
+      { tag: "{{businessName}}", label: "Business name" },
+      { tag: "{{customerName}}", label: "Customer name" },
+      { tag: "{{quoteNumber}}", label: "Quote number" },
+      { tag: "{{quoteTitle}}", label: "Quote title" },
+    ]);
+    expect(invoiceEmailMergeTags).toEqual([
+      { tag: "{{businessName}}", label: "Business name" },
+      { tag: "{{customerName}}", label: "Customer name" },
+      { tag: "{{invoiceNumber}}", label: "Invoice number" },
+      { tag: "{{invoiceTitle}}", label: "Invoice title" },
+      { tag: "{{balanceDue}}", label: "Balance due" },
+      { tag: "{{dueDate}}", label: "Due date" },
+      { tag: "{{totalAmount}}", label: "Total amount" },
+    ]);
+    expect(quoteEmailSampleMergeValues).toEqual({
+      businessName: "Northline Home Services",
+      customerName: "Alex Rivera",
+      quoteNumber: "Q-2026-0042",
+      quoteTitle: "Kitchen renovation",
+    });
+    expect(invoiceEmailSampleMergeValues).toEqual({
+      businessName: "Northline Home Services",
+      customerName: "Alex Rivera",
+      invoiceNumber: "INV-2026-0018",
+      invoiceTitle: "Kitchen renovation — final invoice",
+      balanceDue: "$1,250.00",
+      dueDate: "Jun 30, 2026",
+      totalAmount: "$2,500.00",
+    });
+  });
+
+  it("block-type catalogues, default orders, singleton subset, and the 20-block cap are exact", () => {
+    expect(emailBlockTypes).toEqual([
+      "greeting",
+      "intro",
+      "text",
+      "cta",
+      "summary",
+      "line-items",
+      "totals",
+      "notes",
+      "payment-terms",
+      "signature",
+      "closing",
+      "divider",
+      "spacer",
+    ]);
+    expect(singletonEmailBlockTypes).toEqual(expectedSingletonBlockTypes);
+    expect(DEFAULT_EMAIL_BLOCK_ORDER).toEqual(expectedBlockOrders.quote);
+    expect(DEFAULT_INVOICE_BLOCK_ORDER).toEqual(expectedBlockOrders.invoice);
+    expect(DEFAULT_FOLLOW_UP_BLOCK_ORDER).toEqual(
+      expectedBlockOrders["follow-up"],
+    );
+    expect(new Set(emailBlockTypes).size).toBe(emailBlockTypes.length);
+    expect(new Set(singletonEmailBlockTypes).size).toBe(
+      singletonEmailBlockTypes.length,
+    );
+    for (const type of singletonEmailBlockTypes) {
+      expect(emailBlockTypes.includes(type)).toBe(true);
+    }
+    for (const kind of expectedKinds) {
+      const order =
+        kind === "invoice"
+          ? DEFAULT_INVOICE_BLOCK_ORDER
+          : kind === "follow-up"
+            ? DEFAULT_FOLLOW_UP_BLOCK_ORDER
+            : DEFAULT_EMAIL_BLOCK_ORDER;
+      expect(new Set(order).size).toBe(order.length);
+      for (const type of order) {
+        expect(expectedSingletonBlockTypes.includes(type)).toBe(true);
+      }
+    }
+    expect(MAX_EMAIL_TEMPLATE_BLOCKS).toBe(20);
+  });
+
+  it("getDefaultContentForBlockType matches the pinned per-kind content maps for every type", () => {
+    fc.assert(
+      fc.property(
+        fc.record({
+          type: fc.constantFrom(...emailBlockTypes),
+          kind: fc.constantFrom(...EMAIL_TEMPLATE_KINDS),
+        }),
+        ({ type, kind }) => {
+          expect(getDefaultContentForBlockType(type, kind)).toBe(
+            expectedDefaultContent[kind][type],
+          );
+        },
+      ),
+      { numRuns: NUM_RUNS },
+    );
+    for (const kind of expectedKinds) {
+      for (const type of emailBlockTypes) {
+        expect(getDefaultContentForBlockType(type, kind)).toBe(
+          expectedDefaultContent[kind][type],
+        );
+      }
+    }
+    expect(getDefaultContentForBlockType("greeting")).toBe(
+      expectedDefaultContent.quote.greeting,
+    );
+  });
+
+  it("getDefaultContentForBlockType returns empty string for prototype-chain and unknown runtime types (counterexample fixed)", () => {
+    fc.assert(
+      fc.property(
+        fc.record({
+          typeValue: fc.string({ maxLength: 24 }),
+          kindValue: fc.oneof(
+            fc.constantFrom(...EMAIL_TEMPLATE_KINDS),
+            fc.string({ maxLength: 12 }),
+          ),
+        }),
+        ({ typeValue, kindValue }) => {
+          const map =
+            kindValue === "invoice"
+              ? expectedDefaultContent.invoice
+              : kindValue === "follow-up"
+                ? expectedDefaultContent["follow-up"]
+                : expectedDefaultContent.quote;
+          const expected = Object.hasOwn(map, typeValue)
+            ? map[typeValue as EmailBlockType]
+            : "";
+          const result = getDefaultContentForBlockType(
+            typeValue as never,
+            kindValue as never,
+          );
+          expect(typeof result).toBe("string");
+          expect(result).toBe(expected);
+        },
+      ),
+      { numRuns: NUM_RUNS },
+    );
+    // Previously these indexed the plain record through Object.prototype
+    // and returned inherited functions (e.g. "constructor" -> Object).
+    for (const kind of expectedKinds) {
+      for (const typeValue of [
+        "constructor",
+        "__proto__",
+        "toString",
+        "hasOwnProperty",
+        "valueOf",
+        "prototype",
+        "",
+        "GREETING",
+        " greeting",
+      ]) {
+        expect(getDefaultContentForBlockType(typeValue as never, kind)).toBe("");
+      }
+    }
+    // An unknown runtime kind falls back to the quote defaults.
+    expect(getDefaultContentForBlockType("cta", "bogus-kind" as never)).toBe(
+      expectedDefaultContent.quote.cta,
+    );
+    expect(
+      getDefaultContentForBlockType("constructor" as never, "bogus-kind" as never),
+    ).toBe("");
+  });
+
+  it("isSingletonEmailBlockType is exact membership in the singleton catalogue", () => {
+    fc.assert(
+      fc.property(fc.record({ value: fc.string({ maxLength: 20 }) }), ({ value }) => {
+        expect(isSingletonEmailBlockType(value as never)).toBe(
+          expectedSingletonBlockTypes.includes(value as never),
+        );
+      }),
+      { numRuns: NUM_RUNS },
+    );
+    for (const type of emailBlockTypes) {
+      expect(isSingletonEmailBlockType(type)).toBe(
+        expectedSingletonBlockTypes.includes(type),
+      );
+    }
+  });
+
+  it("getMergeTagsForKind returns invoice tags only for invoice and quote tags otherwise (same reference)", () => {
+    fc.assert(
+      fc.property(
+        fc.record({
+          kindValue: fc.oneof(
+            fc.constantFrom(...EMAIL_TEMPLATE_KINDS),
+            fc.string({ maxLength: 16 }),
+          ),
+        }),
+        ({ kindValue }) => {
+          expect(getMergeTagsForKind(kindValue as never)).toBe(
+            kindValue === "invoice" ? invoiceEmailMergeTags : quoteEmailMergeTags,
+          );
+        },
+      ),
+      { numRuns: NUM_RUNS },
+    );
+    // Follow-up deliberately shares the quote merge tags.
+    expect(getMergeTagsForKind("follow-up")).toBe(quoteEmailMergeTags);
+    expect(getMergeTagsForKind("invoice")).toBe(invoiceEmailMergeTags);
+  });
+
+  it("defaultEmailBlocks emits each kind's order with stable ids, visible blocks, and default-or-undefined content", () => {
+    fc.assert(
+      fc.property(
+        fc.record({
+          kindValue: fc.oneof(
+            fc.constantFrom(...EMAIL_TEMPLATE_KINDS),
+            fc.string({ maxLength: 16 }),
+          ),
+        }),
+        ({ kindValue }) => {
+          const expectedOrder =
+            kindValue === "invoice"
+              ? expectedBlockOrders.invoice
+              : kindValue === "follow-up"
+                ? expectedBlockOrders["follow-up"]
+                : expectedBlockOrders.quote;
+          const expectedMap =
+            kindValue === "invoice"
+              ? expectedDefaultContent.invoice
+              : kindValue === "follow-up"
+                ? expectedDefaultContent["follow-up"]
+                : expectedDefaultContent.quote;
+          const blocks = defaultEmailBlocks(kindValue as never);
+          expect(blocks.map((block) => block.type)).toEqual([...expectedOrder]);
+          for (const block of blocks) {
+            expect(block.id).toBe(block.type);
+            expect(block.visible).toBe(true);
+            expect(block.content).toBe(expectedMap[block.type] || undefined);
+          }
+        },
+      ),
+      { numRuns: NUM_RUNS },
+    );
+    // Fresh objects per call; unknown runtime kinds fall back to quote.
+    const first = defaultEmailBlocks("quote");
+    const second = defaultEmailBlocks("quote");
+    expect(second).toEqual(first);
+    expect(second).not.toBe(first);
+    expect(second[0]).not.toBe(first[0]);
+    expect(defaultEmailBlocks()).toEqual(first);
+    expect(defaultEmailBlocks("bogus" as never)).toEqual(first);
+  });
+
+  it("default templates pin version, subject, and blocks per kind", () => {
+    expect(defaultQuoteEmailTemplate()).toEqual({
+      version: 2,
+      subject: "{{quoteNumber}} from {{businessName}}",
+      blocks: defaultEmailBlocks("quote"),
+    });
+    expect(defaultInvoiceEmailTemplate()).toEqual({
+      version: 2,
+      subject: "Invoice {{invoiceNumber}} from {{businessName}} — due {{dueDate}}",
+      blocks: defaultEmailBlocks("invoice"),
+    });
+    expect(defaultQuoteFollowUpTemplate()).toEqual({
+      version: 2,
+      subject: "Following up: {{quoteNumber}} from {{businessName}}",
+      blocks: defaultEmailBlocks("follow-up"),
+    });
+    expect(defaultQuoteEmailTemplate()).toEqual(defaultQuoteEmailTemplate());
+    expect(defaultQuoteEmailTemplate()).not.toBe(defaultQuoteEmailTemplate());
+  });
+
+  it("createEmailBlockId keeps the prefix and a lowercase base36 time+random suffix", () => {
+    fc.assert(
+      fc.property(
+        fc.record({ prefix: fc.string({ maxLength: 12 }) }),
+        ({ prefix }) => {
+          const firstId = createEmailBlockId(prefix);
+          const secondId = createEmailBlockId(prefix);
+          for (const id of [firstId, secondId]) {
+            expect(id.startsWith(`${prefix}_`)).toBe(true);
+            expect(id.slice(prefix.length + 1)).toMatch(/^[0-9a-z]+$/);
+          }
+          expect(secondId).not.toBe(firstId);
+        },
+      ),
+      { numRuns: NUM_RUNS },
+    );
+    expect(createEmailBlockId()).toMatch(/^blk_[0-9a-z]+$/);
+    expect(createEmailBlockId("quote-x")).toMatch(/^quote-x_[0-9a-z]+$/);
+    expect(createEmailBlockId("")).toMatch(/^_[0-9a-z]+$/);
+  });
+
+  it("replaceMergeTags applies the four replacements sequentially in business/customer/number/title order", () => {
+    fc.assert(
+      fc.property(
+        fc.record({
+          template: fc.string({ maxLength: 40 }),
+          values: fc.record({
+            businessName: fc.string({ maxLength: 20 }),
+            customerName: fc.string({ maxLength: 20 }),
+            quoteNumber: fc.string({ maxLength: 20 }),
+            quoteTitle: fc.string({ maxLength: 20 }),
+          }),
+        }),
+        ({ template, values }) => {
+          const expected = template
+            .replace(/\{\{businessName\}\}/g, values.businessName)
+            .replace(/\{\{customerName\}\}/g, values.customerName)
+            .replace(/\{\{quoteNumber\}\}/g, values.quoteNumber)
+            .replace(/\{\{quoteTitle\}\}/g, values.quoteTitle);
+          expect(replaceMergeTags(template, values)).toBe(expected);
+        },
+      ),
+      { numRuns: NUM_RUNS },
+    );
+    const baseValues = {
+      businessName: "Biz",
+      customerName: "Ada",
+      quoteNumber: "Q-1",
+      quoteTitle: "Kitchen",
+    };
+    // Sequential: a business value containing a later tag is re-replaced...
+    expect(
+      replaceMergeTags("{{businessName}}", {
+        ...baseValues,
+        businessName: "{{customerName}}",
+      }),
+    ).toBe("Ada");
+    // ...but a title value containing an earlier tag is not revisited.
+    expect(
+      replaceMergeTags("{{quoteTitle}}", {
+        ...baseValues,
+        quoteTitle: "{{businessName}}",
+      }),
+    ).toBe("{{businessName}}");
+    // String-replacement semantics: $& expands to the matched tag text.
+    expect(
+      replaceMergeTags("x{{businessName}}y", { ...baseValues, businessName: "$&" }),
+    ).toBe("x{{businessName}}y");
+    // Every occurrence is replaced; unknown tags are untouched.
+    expect(replaceMergeTags("{{quoteNumber}}/{{quoteNumber}} {{unknown}}", baseValues)).toBe(
+      "Q-1/Q-1 {{unknown}}",
+    );
+  });
+
+  it("replaceInvoiceMergeTags applies the seven replacements sequentially in catalogue order", () => {
+    fc.assert(
+      fc.property(
+        fc.record({
+          template: fc.string({ maxLength: 40 }),
+          values: fc.record({
+            businessName: fc.string({ maxLength: 20 }),
+            customerName: fc.string({ maxLength: 20 }),
+            invoiceNumber: fc.string({ maxLength: 20 }),
+            invoiceTitle: fc.string({ maxLength: 20 }),
+            balanceDue: fc.string({ maxLength: 20 }),
+            dueDate: fc.string({ maxLength: 20 }),
+            totalAmount: fc.string({ maxLength: 20 }),
+          }),
+        }),
+        ({ template, values }) => {
+          const expected = template
+            .replace(/\{\{businessName\}\}/g, values.businessName)
+            .replace(/\{\{customerName\}\}/g, values.customerName)
+            .replace(/\{\{invoiceNumber\}\}/g, values.invoiceNumber)
+            .replace(/\{\{invoiceTitle\}\}/g, values.invoiceTitle)
+            .replace(/\{\{balanceDue\}\}/g, values.balanceDue)
+            .replace(/\{\{dueDate\}\}/g, values.dueDate)
+            .replace(/\{\{totalAmount\}\}/g, values.totalAmount);
+          expect(replaceInvoiceMergeTags(template, values)).toBe(expected);
+        },
+      ),
+      { numRuns: NUM_RUNS },
+    );
+    const baseValues = {
+      businessName: "Biz",
+      customerName: "Ada",
+      invoiceNumber: "INV-1",
+      invoiceTitle: "Kitchen",
+      balanceDue: "$5.00",
+      dueDate: "Jun 30, 2026",
+      totalAmount: "$9.00",
+    };
+    expect(
+      replaceInvoiceMergeTags("{{businessName}}", {
+        ...baseValues,
+        businessName: "{{totalAmount}}",
+      }),
+    ).toBe("$9.00");
+    expect(
+      replaceInvoiceMergeTags("{{totalAmount}}", {
+        ...baseValues,
+        totalAmount: "{{businessName}}",
+      }),
+    ).toBe("{{businessName}}");
+    expect(
+      replaceInvoiceMergeTags("{{dueDate}}", { ...baseValues, dueDate: "$&" }),
+    ).toBe("{{dueDate}}");
+    // Quote-only tags are not invoice merge tags.
+    expect(
+      replaceInvoiceMergeTags("{{quoteNumber}} {{invoiceNumber}}", baseValues),
+    ).toBe("{{quoteNumber}} INV-1");
+  });
+
+  it("migrateLegacyConfigToBlocks trims, falls back per field, and emits the fixed nine-block shape", () => {
+    const nullableTextArb = fc.oneof(
+      fc.constant(null),
+      fc.constant(undefined),
+      fc.string({ maxLength: 30 }),
+    );
+    const pickOracle = (
+      value: string | null | undefined,
+      fallback: string,
+    ): string => {
+      const trimmed = value?.trim();
+      return trimmed ? trimmed : fallback;
+    };
+    fc.assert(
+      fc.property(
+        fc.record({
+          subject: nullableTextArb,
+          greeting: nullableTextArb,
+          introText: nullableTextArb,
+          ctaLabel: nullableTextArb,
+          closingText: nullableTextArb,
+        }),
+        (legacy) => {
+          const result = migrateLegacyConfigToBlocks(legacy);
+          expect(result).toEqual({
+            version: 2,
+            subject: pickOracle(legacy.subject, "{{quoteNumber}} from {{businessName}}"),
+            blocks: [
+              {
+                id: "greeting",
+                type: "greeting",
+                content: pickOracle(
+                  legacy.greeting,
+                  expectedDefaultContent.quote.greeting,
+                ),
+                visible: true,
+              },
+              {
+                id: "intro",
+                type: "intro",
+                content: pickOracle(
+                  legacy.introText,
+                  expectedDefaultContent.quote.intro,
+                ),
+                visible: true,
+              },
+              { id: "summary", type: "summary", visible: true },
+              { id: "line-items", type: "line-items", visible: true },
+              { id: "totals", type: "totals", visible: true },
+              {
+                id: "cta",
+                type: "cta",
+                content: pickOracle(
+                  legacy.ctaLabel,
+                  expectedDefaultContent.quote.cta,
+                ),
+                visible: true,
+              },
+              { id: "notes", type: "notes", visible: true },
+              { id: "signature", type: "signature", visible: true },
+              {
+                id: "closing",
+                type: "closing",
+                content: pickOracle(
+                  legacy.closingText,
+                  expectedDefaultContent.quote.closing,
+                ),
+                visible: true,
+              },
+            ],
+          });
+          for (const block of result.blocks) {
+            if (
+              block.type === "summary" ||
+              block.type === "line-items" ||
+              block.type === "totals" ||
+              block.type === "notes" ||
+              block.type === "signature"
+            ) {
+              expect("content" in block).toBe(false);
+            }
+          }
+        },
+      ),
+      { numRuns: NUM_RUNS },
+    );
+    const expectedDefault = migrateLegacyConfigToBlocks(null);
+    expect(migrateLegacyConfigToBlocks(undefined)).toEqual(expectedDefault);
+    expect(expectedDefault.subject).toBe("{{quoteNumber}} from {{businessName}}");
+    expect(
+      migrateLegacyConfigToBlocks({
+        subject: "  ",
+        greeting: " Hey ",
+        introText: null,
+        ctaLabel: "",
+        closingText: undefined,
+      }).blocks[0].content,
+    ).toBe("Hey");
+  });
+});
+
+describe("email template normalization invariants (round 67)", () => {
+  const expectedSingletonTypes: readonly EmailBlockType[] = [
+    "greeting",
+    "intro",
+    "summary",
+    "line-items",
+    "totals",
+    "notes",
+    "payment-terms",
+    "signature",
+    "closing",
+    "cta",
+  ];
+
+  const storedBlockArb = fc.record({
+    type: fc.oneof(
+      fc.constantFrom(...emailBlockTypes),
+      fc.string({ maxLength: 12 }),
+    ),
+    id: fc.oneof(fc.constant(undefined), fc.string({ maxLength: 14 })),
+    content: fc.oneof(fc.constant(undefined), fc.string({ maxLength: 40 })),
+    visible: fc.oneof(fc.constant(undefined), fc.boolean()),
+    style: fc.oneof(
+      fc.constant(undefined),
+      fc.record({
+        align: fc.oneof(fc.constant(undefined), fc.string({ maxLength: 10 })),
+        fontSize: fc.oneof(fc.constant(undefined), fc.string({ maxLength: 10 })),
+        textColor: fc.oneof(fc.constant(undefined), fc.string({ maxLength: 40 })),
+        buttonColor: fc.oneof(fc.constant(undefined), fc.string({ maxLength: 12 })),
+        buttonTextColor: fc.oneof(
+          fc.constant(undefined),
+          fc.string({ maxLength: 12 }),
+        ),
+        spacing: fc.oneof(fc.constant(undefined), fc.string({ maxLength: 12 })),
+      }),
+    ),
+  });
+
+  const storedTemplateArb = fc.record({
+    version: fc.constant(2),
+    subject: fc.oneof(
+      fc.constant(null),
+      fc.constant(undefined),
+      fc.string({ maxLength: 30 }),
+    ),
+    blocks: fc.array(storedBlockArb, { maxLength: 8 }),
+  });
+
+  function expectCommonNormalForm(
+    result: { subject: string; blocks: EmailTemplateBlock[] },
+    subjectSource: string | null | undefined,
+    fallbackSubject: string,
+  ): void {
+    const trimmedSubject = typeof subjectSource === "string" ? subjectSource.trim() : "";
+    expect(result.subject).toBe(trimmedSubject || fallbackSubject);
+    expect(result.blocks.length).toBeLessThanOrEqual(MAX_EMAIL_TEMPLATE_BLOCKS);
+    for (const block of result.blocks) {
+      expect(emailBlockTypes.includes(block.type)).toBe(true);
+      expect(block.id.length).toBeGreaterThan(0);
+      expect(block.id.length).toBeLessThanOrEqual(64);
+      expect(typeof block.visible).toBe("boolean");
+      if (block.content !== undefined) {
+        expect(typeof block.content).toBe("string");
+        expect(block.content.length).toBeLessThanOrEqual(2000);
+      }
+      if (block.style?.align !== undefined) {
+        expect(["left", "center", "right"]).toContain(block.style.align);
+      }
+      if (block.style?.fontSize !== undefined) {
+        expect(["sm", "md", "lg"]).toContain(block.style.fontSize);
+      }
+      if (block.style?.textColor !== undefined) {
+        expect(
+          block.style.textColor === "default" ||
+            block.style.textColor === "muted" ||
+            /^#[0-9a-fA-F]{6}$/.test(block.style.textColor),
+        ).toBe(true);
+      }
+      if (block.style?.buttonColor !== undefined) {
+        expect(block.style.buttonColor).toMatch(/^#[0-9a-fA-F]{6}$/);
+      }
+      if (block.style?.buttonTextColor !== undefined) {
+        expect(block.style.buttonTextColor).toMatch(/^#[0-9a-fA-F]{6}$/);
+      }
+      if (block.style?.spacing !== undefined) {
+        expect(["compact", "comfortable", "spacious"]).toContain(block.style.spacing);
+      }
+    }
+    for (const type of expectedSingletonTypes) {
+      const count = result.blocks.filter((block) => block.type === type).length;
+      expect(count).toBeLessThanOrEqual(1);
+    }
+  }
+
+  function expectSingleVisibleCta(blocks: EmailTemplateBlock[]): void {
+    const ctas = blocks.filter((block) => block.type === "cta");
+    expect(ctas).toHaveLength(1);
+    expect(ctas[0].visible).toBe(true);
+    expect((ctas[0].content ?? "").trim().length).toBeGreaterThan(0);
+  }
+
+  const quoteOrderTypes: readonly EmailBlockType[] = [
+    "greeting",
+    "intro",
+    "summary",
+    "line-items",
+    "totals",
+    "cta",
+    "notes",
+    "signature",
+    "closing",
+  ];
+  const invoiceOrderTypes: readonly EmailBlockType[] = [
+    "greeting",
+    "intro",
+    "summary",
+    "line-items",
+    "totals",
+    "payment-terms",
+    "notes",
+    "signature",
+    "closing",
+  ];
+  const followUpOrderTypes: readonly EmailBlockType[] = [
+    "greeting",
+    "intro",
+    "cta",
+    "signature",
+    "closing",
+  ];
+
+  it("quote normalization repairs arbitrary V2 input: defaults backfilled, payment-terms dropped, one visible CTA, idempotent", () => {
+    fc.assert(
+      fc.property(storedTemplateArb, (stored) => {
+        const result = normalizeQuoteEmailTemplate(stored as never);
+        expect(result.version).toBe(2);
+        expectCommonNormalForm(
+          result,
+          stored.subject,
+          "{{quoteNumber}} from {{businessName}}",
+        );
+        expect(result.blocks.some((block) => block.type === "payment-terms")).toBe(
+          false,
+        );
+        for (const type of quoteOrderTypes) {
+          expect(result.blocks.filter((block) => block.type === type)).toHaveLength(1);
+        }
+        expectSingleVisibleCta(result.blocks);
+        for (const block of result.blocks) {
+          if (block.type === "greeting" || block.type === "intro") {
+            expect(typeof block.content).toBe("string");
+          }
+        }
+        expect(normalizeQuoteEmailTemplate(result)).toEqual(result);
+      }),
+      { numRuns: NUM_RUNS },
+    );
+  });
+
+  it("invoice normalization keeps payment-terms, allows at most one CTA, backfills its order, and is idempotent", () => {
+    fc.assert(
+      fc.property(storedTemplateArb, (stored) => {
+        const result = normalizeInvoiceEmailTemplate(stored as never);
+        expect(result.version).toBe(2);
+        expectCommonNormalForm(
+          result,
+          stored.subject,
+          "Invoice {{invoiceNumber}} from {{businessName}} — due {{dueDate}}",
+        );
+        for (const type of invoiceOrderTypes) {
+          expect(result.blocks.filter((block) => block.type === type)).toHaveLength(1);
+        }
+        const ctas = result.blocks.filter((block) => block.type === "cta");
+        expect(ctas.length).toBeLessThanOrEqual(1);
+        if (ctas.length === 1) {
+          expect(ctas[0].visible).toBe(true);
+          expect((ctas[0].content ?? "").trim().length).toBeGreaterThan(0);
+        }
+        expect(normalizeInvoiceEmailTemplate(result)).toEqual(result);
+      }),
+      { numRuns: NUM_RUNS },
+    );
+  });
+
+  it("follow-up normalization drops quote-data blocks, guarantees one visible CTA, and is idempotent", () => {
+    fc.assert(
+      fc.property(storedTemplateArb, (stored) => {
+        const result = normalizeQuoteFollowUpTemplate(stored as never);
+        expect(result.version).toBe(2);
+        expectCommonNormalForm(
+          result,
+          stored.subject,
+          "Following up: {{quoteNumber}} from {{businessName}}",
+        );
+        for (const dropped of [
+          "summary",
+          "line-items",
+          "totals",
+          "notes",
+          "payment-terms",
+        ] as const) {
+          expect(result.blocks.some((block) => block.type === dropped)).toBe(false);
+        }
+        for (const type of followUpOrderTypes) {
+          expect(result.blocks.filter((block) => block.type === type)).toHaveLength(1);
+        }
+        expectSingleVisibleCta(result.blocks);
+        expect(normalizeQuoteFollowUpTemplate(result)).toEqual(result);
+      }),
+      { numRuns: NUM_RUNS },
+    );
+  });
+
+  it("normalizeEmailTemplateForKind dispatches to the per-kind normalizers", () => {
+    fc.assert(
+      fc.property(
+        fc.record({
+          kind: fc.constantFrom(...EMAIL_TEMPLATE_KINDS),
+          stored: storedTemplateArb,
+        }),
+        ({ kind, stored }) => {
+          const expected =
+            kind === "invoice"
+              ? normalizeInvoiceEmailTemplate(stored as never)
+              : kind === "follow-up"
+                ? normalizeQuoteFollowUpTemplate(stored as never)
+                : normalizeQuoteEmailTemplate(stored as never);
+          expect(normalizeEmailTemplateForKind(kind, stored)).toEqual(expected);
+        },
+      ),
+      { numRuns: NUM_RUNS },
+    );
+  });
+
+  it("nullish inputs yield the per-kind defaults and legacy V1 input migrates through normalization", () => {
+    expect(normalizeQuoteEmailTemplate(null)).toEqual(defaultQuoteEmailTemplate());
+    expect(normalizeQuoteEmailTemplate(undefined)).toEqual(defaultQuoteEmailTemplate());
+    expect(normalizeInvoiceEmailTemplate(null)).toEqual(defaultInvoiceEmailTemplate());
+    expect(normalizeInvoiceEmailTemplate(undefined)).toEqual(
+      defaultInvoiceEmailTemplate(),
+    );
+    expect(normalizeQuoteFollowUpTemplate(null)).toEqual(defaultQuoteFollowUpTemplate());
+    expect(normalizeQuoteFollowUpTemplate(undefined)).toEqual(
+      defaultQuoteFollowUpTemplate(),
+    );
+    expect(normalizeEmailTemplateForKind("quote", null)).toEqual(
+      defaultQuoteEmailTemplate(),
+    );
+    expect(normalizeEmailTemplateForKind("invoice", null)).toEqual(
+      defaultInvoiceEmailTemplate(),
+    );
+    expect(normalizeEmailTemplateForKind("follow-up", null)).toEqual(
+      defaultQuoteFollowUpTemplate(),
+    );
+    const migrated = normalizeQuoteEmailTemplate({
+      subject: "  Hi there  ",
+      greeting: " Hey ",
+    } as never);
+    expect(migrated.subject).toBe("Hi there");
+    expect(migrated.blocks[0].content).toBe("Hey");
+    expect(migrated.blocks).toEqual(migrateLegacyConfigToBlocks({
+      subject: "  Hi there  ",
+      greeting: " Hey ",
+    }).blocks);
   });
 });
 

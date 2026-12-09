@@ -269,9 +269,15 @@ export function getDefaultContentForBlockType(
   type: EmailBlockType,
   kind: EmailTemplateKind = "quote",
 ): string {
-  if (kind === "invoice") return DEFAULT_INVOICE_BLOCK_CONTENT[type] ?? "";
-  if (kind === "follow-up") return DEFAULT_FOLLOW_UP_BLOCK_CONTENT[type] ?? "";
-  return DEFAULT_BLOCK_CONTENT[type] ?? "";
+  const record =
+    kind === "invoice"
+      ? DEFAULT_INVOICE_BLOCK_CONTENT
+      : kind === "follow-up"
+        ? DEFAULT_FOLLOW_UP_BLOCK_CONTENT
+        : DEFAULT_BLOCK_CONTENT;
+  // Own-property lookup: runtime strings like "constructor" must not
+  // resolve through the prototype chain to inherited values.
+  return Object.hasOwn(record, type) ? (record[type] ?? "") : "";
 }
 
 export const DEFAULT_EMAIL_BLOCK_ORDER: readonly EmailBlockType[] = [
