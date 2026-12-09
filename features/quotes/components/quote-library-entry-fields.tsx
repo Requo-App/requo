@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { Plus, Trash2 } from "lucide-react";
 
 import { FormActions } from "@/components/shared/form-layout";
 import { Button } from "@/components/ui/button";
@@ -10,14 +9,11 @@ import { DialogBody, DialogFooter } from "@/components/ui/dialog";
 import {
   Field,
   FieldContent,
-  FieldDescription,
   FieldError,
-  FieldGroup,
   FieldLabel,
 } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
-import { Textarea } from "@/components/ui/textarea";
 import type {
   QuoteLibraryActionState,
   QuoteLibraryEditorValues,
@@ -29,7 +25,8 @@ import {
   createQuoteEditorLineItemValue,
 } from "@/features/quotes/utils";
 
-import { BlockPicker } from "./quote-library-block-picker";
+import { QuoteLibraryEntryLineItems } from "./quote-library-entry-line-items";
+import { QuoteLibraryTemplateFields } from "./quote-library-entry-template-fields";
 import {
   LINE_ITEM_ENTER_DURATION_MS,
   LINE_ITEM_EXIT_DURATION_MS,
@@ -348,261 +345,33 @@ export function QuoteLibraryEntryFormFields({
       </div>
 
       {kind === "template" ? (
-        <div className="grid gap-5">
-          <Field data-invalid={Boolean(state.fieldErrors?.title) || undefined}>
-            <FieldLabel htmlFor={`${idPrefix}-title`}>Quote title</FieldLabel>
-            <FieldContent>
-              <Input
-                id={`${idPrefix}-title`}
-                maxLength={200}
-                name="title"
-                value={templateTitle}
-                onChange={(event) => setTemplateTitle(event.currentTarget.value)}
-                placeholder="Website design proposal"
-                required
-                aria-invalid={Boolean(state.fieldErrors?.title) || undefined}
-                disabled={isPending}
-              />
-              <FieldError
-                errors={
-                  state.fieldErrors?.title?.[0]
-                    ? [{ message: state.fieldErrors.title[0] }]
-                    : undefined
-                }
-              />
-            </FieldContent>
-          </Field>
-
-          <Field data-invalid={Boolean(state.fieldErrors?.validityDays) || undefined}>
-            <FieldLabel htmlFor={`${idPrefix}-validity-days`}>Validity period (days)</FieldLabel>
-            <FieldContent>
-              <Input
-                id={`${idPrefix}-validity-days`}
-                inputMode="numeric"
-                max="365"
-                min="1"
-                name="validityDays"
-                required
-                step="1"
-                type="number"
-                value={templateValidityDays}
-                onChange={(event) => setTemplateValidityDays(event.currentTarget.value)}
-                placeholder="14"
-                aria-invalid={Boolean(state.fieldErrors?.validityDays) || undefined}
-                disabled={isPending}
-              />
-              <FieldError
-                errors={
-                  state.fieldErrors?.validityDays?.[0]
-                    ? [{ message: state.fieldErrors.validityDays[0] }]
-                    : undefined
-                }
-              />
-            </FieldContent>
-          </Field>
-
-          <Field data-invalid={Boolean(state.fieldErrors?.notes) || undefined}>
-            <FieldLabel htmlFor={`${idPrefix}-notes`}>Default notes</FieldLabel>
-            <FieldContent>
-              <Textarea
-                id={`${idPrefix}-notes`}
-                maxLength={4000}
-                name="notes"
-                rows={3}
-                value={templateNotes}
-                onChange={(event) => setTemplateNotes(event.currentTarget.value)}
-                placeholder="Additional context or instructions for the customer."
-                disabled={isPending}
-              />
-              <FieldDescription>
-                Leave blank to use your business default notes when this template is applied.
-              </FieldDescription>
-              <FieldError
-                errors={
-                  state.fieldErrors?.notes?.[0]
-                    ? [{ message: state.fieldErrors.notes[0] }]
-                    : undefined
-                }
-              />
-            </FieldContent>
-          </Field>
-
-          <Field data-invalid={Boolean(state.fieldErrors?.terms) || undefined}>
-            <FieldLabel htmlFor={`${idPrefix}-terms`}>Default terms</FieldLabel>
-            <FieldContent>
-              <Textarea
-                id={`${idPrefix}-terms`}
-                maxLength={4000}
-                name="terms"
-                rows={3}
-                value={templateTerms}
-                onChange={(event) => setTemplateTerms(event.currentTarget.value)}
-                placeholder="Payment terms, warranty, cancellation policy."
-                disabled={isPending}
-              />
-              <FieldDescription>
-                Leave blank to use your business default terms when this template is applied.
-              </FieldDescription>
-              <FieldError
-                errors={
-                  state.fieldErrors?.terms?.[0]
-                    ? [{ message: state.fieldErrors.terms[0] }]
-                    : undefined
-                }
-              />
-            </FieldContent>
-          </Field>
-        </div>
+        <QuoteLibraryTemplateFields
+          idPrefix={idPrefix}
+          isPending={isPending}
+          onTemplateNotesChange={setTemplateNotes}
+          onTemplateTermsChange={setTemplateTerms}
+          onTemplateTitleChange={setTemplateTitle}
+          onTemplateValidityDaysChange={setTemplateValidityDays}
+          state={state}
+          templateNotes={templateNotes}
+          templateTerms={templateTerms}
+          templateTitle={templateTitle}
+          templateValidityDays={templateValidityDays}
+        />
       ) : null}
 
-      <div className="flex flex-col gap-4">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex flex-col gap-0.5">
-            <p className="text-sm font-medium text-foreground">
-              {kind === "block" ? "Saved item" : "Saved items"}
-            </p>
-            {kind === "package" || kind === "template" ? (
-              <p className="text-xs text-muted-foreground">
-                {kind === "template"
-                  ? "Line items that will be pre-filled when this template is applied."
-                  : "Add items manually or pull them in from a saved block."}
-              </p>
-            ) : null}
-          </div>
-          {kind === "package" || kind === "template" ? (
-            <div className="flex flex-wrap gap-2">
-              {availableBlocks && availableBlocks.length > 0 ? (
-                <BlockPicker
-                  blocks={availableBlocks}
-                  disabled={isPending || visibleItems.length >= 25}
-                  onSelect={appendItemsFromBlock}
-                />
-              ) : null}
-              <Button
-                type="button"
-                variant="outline"
-                onClick={addItem}
-                disabled={isPending || visibleItems.length >= 25}
-              >
-                <Plus data-icon="inline-start" />
-                Add item
-              </Button>
-            </div>
-          ) : null}
-        </div>
-
-        <div className="flex flex-col gap-4">
-          {items.map((item, index) => {
-            return (
-              <div
-                className="motion-list-item rounded-xl border border-border/70 bg-muted/60 p-4"
-                data-motion-state={item.motionState}
-                key={item.id}
-              >
-                <div className="flex flex-col gap-4">
-                  <div className="flex items-center justify-between gap-3">
-                    {kind === "package" || kind === "template" ? (
-                      <>
-                        <p className="text-sm font-medium text-foreground">
-                          Item {index + 1}
-                        </p>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon-sm"
-                          onClick={() => removeItem(item.id)}
-                          disabled={
-                            isPending ||
-                            visibleItems.length === 1 ||
-                            item.motionState === "exiting"
-                          }
-                        >
-                          <Trash2 data-icon="inline-start" />
-                          <span className="sr-only">Remove line item</span>
-                        </Button>
-                      </>
-                    ) : null}
-                  </div>
-
-                  <FieldGroup>
-                    <Field>
-                      <FieldLabel htmlFor={`${idPrefix}-description-${item.id}`}>
-                        Description
-                      </FieldLabel>
-                      <FieldContent>
-                        <Input
-                          id={`${idPrefix}-description-${item.id}`}
-                          maxLength={400}
-                          value={item.description}
-                          onChange={(event) =>
-                            updateItem(item.id, {
-                              description: event.currentTarget.value,
-                            })
-                          }
-                          placeholder="Window vinyl production"
-                          required
-                          disabled={isPending}
-                        />
-                      </FieldContent>
-                    </Field>
-
-                    <div className="grid gap-4 sm:grid-cols-[10rem_minmax(0,1fr)_minmax(0,1fr)]">
-                      <Field>
-                        <FieldLabel htmlFor={`${idPrefix}-quantity-${item.id}`}>
-                          Quantity
-                        </FieldLabel>
-                        <FieldContent>
-                          <Input
-                            id={`${idPrefix}-quantity-${item.id}`}
-                            inputMode="numeric"
-                            max="999999999"
-                            type="number"
-                            min="1"
-                            required
-                            step="1"
-                            value={item.quantity}
-                            onChange={(event) =>
-                              updateItem(item.id, {
-                                quantity: event.currentTarget.value,
-                              })
-                            }
-                            disabled={isPending}
-                          />
-                        </FieldContent>
-                      </Field>
-
-                      <Field>
-                        <FieldLabel htmlFor={`${idPrefix}-price-${item.id}`}>
-                          Unit price
-                        </FieldLabel>
-                        <FieldContent>
-                          <Input
-                            id={`${idPrefix}-price-${item.id}`}
-                            inputMode="decimal"
-                            type="number"
-                            max="1000000"
-                            min="0"
-                            required
-                            step="0.01"
-                            value={item.unitPrice}
-                            onChange={(event) =>
-                              updateItem(item.id, {
-                                unitPrice: event.currentTarget.value,
-                              })
-                            }
-                            placeholder="0.00"
-                            disabled={isPending}
-                          />
-                        </FieldContent>
-                      </Field>
-                    </div>
-                  </FieldGroup>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      </div>
+      <QuoteLibraryEntryLineItems
+        availableBlocks={availableBlocks}
+        idPrefix={idPrefix}
+        isPending={isPending}
+        items={items}
+        kind={kind}
+        onAddItem={addItem}
+        onAppendFromBlock={appendItemsFromBlock}
+        onRemoveItem={removeItem}
+        onUpdateItem={updateItem}
+        visibleItems={visibleItems}
+      />
     </>
   );
 

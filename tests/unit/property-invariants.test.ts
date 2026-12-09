@@ -186,6 +186,22 @@ import {
   resolveCurrencyForCountry,
 } from "@/features/businesses/locale";
 import { z } from "zod";
+import {
+  calculateQuoteDiscountAndTax,
+  getQuoteEditorInitialValuesFromInquiry,
+  getQuoteLibraryEntryKindLabel,
+  getQuoteReminderLabel,
+  getQuoteStatusLabel,
+  quoteLibraryEntryKindLabels,
+  quoteRecordStateIcons,
+  quoteRecordStateLabels,
+  quoteRecordStateTones,
+  quoteReminderLabels,
+  quoteReminderTones,
+  quoteStatusIcons,
+  quoteStatusLabels,
+  quoteStatusTones,
+} from "@/features/quotes/utils";
 import { hashTokenScope } from "@/features/agent/actions-shared";
 import { AGENT_UNAVAILABLE_COPY } from "@/features/agent/orchestrator";
 import {
@@ -13455,6 +13471,938 @@ describe("analytics series helper invariants", () => {
     );
   });
 });
+
+// ---------------------------------------------------------------------------
+// Round 64: quote status/kind/reminder catalogues + getters, discount/tax
+// calculation, editor initial values from inquiry.
+// ---------------------------------------------------------------------------
+
+describe("quote catalogue invariants", () => {
+  it("status/kind/reminder catalogues are exact and getters fall back to the raw value via own-property lookup", () => {
+    expect(quoteStatusLabels).toEqual({
+      draft: "Draft",
+      sent: "Sent",
+      revision_requested: "Revision requested",
+      accepted: "Accepted",
+      rejected: "Rejected",
+      expired: "Expired",
+      voided: "Voided",
+    });
+    expect(quoteStatusTones).toEqual({
+      draft: "progress",
+      sent: "active",
+      revision_requested: "warning",
+      accepted: "success",
+      rejected: "danger",
+      expired: "attention",
+      voided: "neutral",
+    });
+    expect(Object.keys(quoteStatusIcons).sort()).toEqual(
+      Object.keys(quoteStatusLabels).sort(),
+    );
+    expect(quoteRecordStateLabels).toEqual({ archived: "Archived" });
+    expect(quoteRecordStateTones).toEqual({ archived: "neutral" });
+    expect(Object.keys(quoteRecordStateIcons)).toEqual(["archived"]);
+    expect(quoteLibraryEntryKindLabels).toEqual({
+      block: "Pricing block",
+      package: "Service package",
+      template: "Quote template",
+    });
+    expect(quoteReminderLabels).toEqual({
+      follow_up_due: "Follow up due",
+      expiring_soon: "Expiring soon",
+    });
+    expect(quoteReminderTones).toEqual({
+      follow_up_due: "attention",
+      expiring_soon: "warning",
+    });
+    fc.assert(
+      fc.property(fc.string({ maxLength: 20 }), (value) => {
+        expect(getQuoteStatusLabel(value as never)).toBe(
+          Object.hasOwn(quoteStatusLabels, value)
+            ? quoteStatusLabels[value as keyof typeof quoteStatusLabels]
+            : value,
+        );
+        expect(getQuoteLibraryEntryKindLabel(value as never)).toBe(
+          Object.hasOwn(quoteLibraryEntryKindLabels, value)
+            ? quoteLibraryEntryKindLabels[
+                value as keyof typeof quoteLibraryEntryKindLabels
+              ]
+            : value,
+        );
+        expect(getQuoteReminderLabel(value as never)).toBe(
+          Object.hasOwn(quoteReminderLabels, value)
+            ? quoteReminderLabels[value as keyof typeof quoteReminderLabels]
+            : value,
+        );
+      }),
+      { numRuns: NUM_RUNS },
+    );
+    for (const tricky of ["constructor", "__proto__", "toString"]) {
+      expect(getQuoteStatusLabel(tricky as never)).toBe(tricky);
+      expect(getQuoteLibraryEntryKindLabel(tricky as never)).toBe(tricky);
+      expect(getQuoteReminderLabel(tricky as never)).toBe(tricky);
+    }
+  });
+});
+
+describe("quote discount/tax invariants", () => {
+  it("calculateQuoteDiscountAndTax clamps discount to subtotal, taxes the remainder, and totals consistently", () => {
+    fc.assert(
+      fc.property(
+        fc.integer({ min: 0, max: 1_000_000 }),
+        fc.string({ maxLength: 10 }),
+        fc.constantFrom("amount", "percentage"),
+        fc.string({ maxLength: 10 }),
+        fc.constantFrom("amount", "percentage"),
+        (subtotalInCents, discountValue, discountType, taxValue, taxType) => {
+          const result = calculateQuoteDiscountAndTax({
+            subtotalInCents,
+            discountValue,
+            discountType,
+            taxValue,
+            taxType,
+          });
+          let parsedDiscount = 0;
+          if (discountType === "percentage") {
+            const percentage = parseQuoteMoneyPercentage(discountValue);
+            if (percentage !== null && percentage > 0) {
+              parsedDiscount = Math.round((subtotalInCents * percentage) / 100);
+            }
+          } else {
+            parsedDiscount = parseCurrencyInputToCents(discountValue);
+          }
+          const discountInCents = Math.min(subtotalInCents, parsedDiscount);
+          const taxableAmount = subtotalInCents - discountInCents;
+          let parsedTax = 0;
+          if (taxType === "percentage") {
+            const percentage = parseQuoteMoneyPercentage(taxValue);
+            if (percentage !== null && percentage > 0) {
+              parsedTax = Math.round((taxableAmount * percentage) / 100);
+            }
+          } else {
+            parsedTax = parseCurrencyInputToCents(taxValue);
+          }
+          expect(result).toEqual({
+            discountInCents,
+            taxInCents: Math.max(0, parsedTax),
+            totalInCents:
+              subtotalInCents - discountInCents + Math.max(0, parsedTax),
+          });
+          expect(result.discountInCents).toBeLessThanOrEqual(subtotalInCents);
+          expect(result.taxInCents).toBeGreaterThanOrEqual(0);
+        },
+      ),
+      { numRuns: NUM_RUNS },
+    );
+    expect(
+      calculateQuoteDiscountAndTax({
+        subtotalInCents: 10000,
+        discountValue: "150",
+        discountType: "amount",
+        taxValue: "10",
+        taxType: "percentage",
+      }),
+    ).toEqual({ discountInCents: 10000, taxInCents: 0, totalInCents: 0 });
+  });
+
+  it("editor initial values from inquiry pass fields through, trim defaults, and seed blank money fields", () => {
+    fc.assert(
+      fc.property(
+        fc.record({
+          subject: fc.option(fc.string({ maxLength: 20 }), { nil: undefined }),
+          customerName: fc.string({ maxLength: 12 }),
+          customerEmail: fc.option(fc.string({ maxLength: 16 }), {
+            nil: undefined,
+          }),
+          customerContactMethod: fc.constantFrom("email", "phone"),
+          customerContactHandle: fc.string({ maxLength: 16 }),
+        }),
+        fc.record({
+          defaultQuoteNotes: fc.option(fc.string({ maxLength: 20 }), {
+            nil: undefined,
+          }),
+          defaultQuoteTerms: fc.option(fc.string({ maxLength: 20 }), {
+            nil: undefined,
+          }),
+          defaultQuoteValidityDays: fc.integer({ min: 1, max: 365 }),
+        }),
+        (inquiry, options) => {
+          const values = getQuoteEditorInitialValuesFromInquiry(
+            inquiry as never,
+            options as never,
+          );
+          expect(values.title).toBe(buildQuoteTitleFromInquiry(inquiry as never));
+          expect(values.customerName).toBe(inquiry.customerName);
+          expect(values.customerEmail).toBe(inquiry.customerEmail);
+          expect(values.customerContactMethod).toBe(inquiry.customerContactMethod);
+          expect(values.customerContactHandle).toBe(inquiry.customerContactHandle);
+          expect(values.notes).toBe(options.defaultQuoteNotes?.trim() ?? "");
+          expect(values.terms).toBe(options.defaultQuoteTerms?.trim() ?? "");
+          expect(values.validUntil).toBe(
+            getDefaultQuoteValidityDate(options.defaultQuoteValidityDays),
+          );
+          expect(values.discount).toBe("");
+          expect(values.discountType).toBe("amount");
+          expect(values.tax).toBe("");
+          expect(values.taxType).toBe("amount");
+          expect(values.taxLabel).toBe("");
+          expect(values.items).toHaveLength(1);
+          expect(values.items[0].description).toBe("");
+          expect(values.items[0].unitPrice).toBe("");
+        },
+      ),
+      { numRuns: NUM_RUNS },
+    );
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Round 65: quote message templates + mailto + send-channel catalogue
+// (utils-messages), template application, reminder kinds / validity dates /
+// editor-from-detail seeding (utils-editor), AI readiness (utils barrel).
+// Tightens the earlier pins: verbatim (untrimmed) interpolation, runtime-string
+// channel dispatch/defaults, omitted-defaults template fallback, arbitrary
+// reminder windows from the injected `now`, and strict critical===true.
+// ---------------------------------------------------------------------------
+
+describe("quote message template invariants (round 65)", () => {
+  const templateInputArb = fc
+    .record({
+      customerName: fc.string({ maxLength: 12 }),
+      businessName: fc.string({ maxLength: 12 }),
+      quoteLink: fc.string({ maxLength: 24 }),
+    })
+    // Pad every field so a trimming implementation would diverge.
+    .map((raw) => ({
+      customerName: `  ${raw.customerName}\n`,
+      businessName: `\t${raw.businessName} `,
+      quoteLink: ` ${raw.quoteLink} `,
+    }));
+
+  it("all five templates and the subject interpolate name/business/link verbatim", () => {
+    fc.assert(
+      fc.property(templateInputArb, (input) => {
+        expect(generateQuoteChatMessage(input)).toBe(
+          `Hi ${input.customerName}, here's your quote from ${input.businessName}: ${input.quoteLink}`,
+        );
+        expect(generateQuoteSmsMessage(input)).toBe(
+          `Hi ${input.customerName}, your quote from ${input.businessName} is ready: ${input.quoteLink}`,
+        );
+        expect(generateQuoteEmailSubject(input.businessName)).toBe(
+          `Your quote from ${input.businessName}`,
+        );
+        expect(generateQuoteEmailBody(input)).toBe(
+          `Hi ${input.customerName},\n\nHere's your quote from ${input.businessName}:\n\n${input.quoteLink}\n\nPlease review it when you have time. Let us know if you have any questions.\n\nThanks,\n${input.businessName}`,
+        );
+        expect(generateQuoteFollowUpMessage(input)).toBe(
+          `Hi ${input.customerName}, just following up on the quote we sent: ${input.quoteLink}\n\nLet us know if you have any questions.`,
+        );
+      }),
+      { numRuns: NUM_RUNS },
+    );
+    const empty = { customerName: "", businessName: "", quoteLink: "" };
+    expect(generateQuoteChatMessage(empty)).toBe("Hi , here's your quote from : ");
+    expect(generateQuoteEmailSubject("")).toBe("Your quote from ");
+  });
+
+  it("getChannelMessage routes email/sms exactly and defaults every other runtime channel to chat", () => {
+    fc.assert(
+      fc.property(
+        fc.oneof(
+          fc.constantFrom(
+            "email",
+            "sms",
+            "whatsapp",
+            "messenger",
+            "instagram",
+            "phone",
+            "other",
+          ),
+          fc.string({ maxLength: 12 }),
+        ),
+        templateInputArb,
+        (channel, input) => {
+          const expected =
+            channel === "email"
+              ? generateQuoteEmailBody(input)
+              : channel === "sms"
+                ? generateQuoteSmsMessage(input)
+                : generateQuoteChatMessage(input);
+          expect(getChannelMessage(channel as never, input)).toBe(expected);
+        },
+      ),
+      { numRuns: NUM_RUNS },
+    );
+    const input = { customerName: "Jo", businessName: "Acme", quoteLink: "https://q.example/x" };
+    for (const channel of [
+      "EMAIL",
+      "Email",
+      " sms ",
+      "constructor",
+      "__proto__",
+      "toString",
+      "",
+      "carrier-pigeon",
+    ]) {
+      expect(getChannelMessage(channel as never, input)).toBe(
+        generateQuoteChatMessage(input),
+      );
+    }
+  });
+
+  it("buildMailtoUrl is the exact URLSearchParams construction and round-trips via URL parsing", () => {
+    fc.assert(
+      fc.property(
+        fc.record({
+          to: fc.string({ maxLength: 20 }),
+          subject: fc.string({ maxLength: 30 }),
+          body: fc.string({ maxLength: 40 }),
+        }),
+        (input) => {
+          const params = new URLSearchParams();
+          params.set("subject", input.subject);
+          params.set("body", input.body);
+          const url = buildMailtoUrl(input);
+          expect(url).toBe(
+            `mailto:${encodeURIComponent(input.to)}?${params.toString()}`,
+          );
+          const parsed = new URL(url);
+          expect(parsed.searchParams.get("subject")).toBe(input.subject);
+          expect(parsed.searchParams.get("body")).toBe(input.body);
+          expect(decodeURIComponent(parsed.pathname)).toBe(input.to);
+        },
+      ),
+      { numRuns: NUM_RUNS },
+    );
+    expect(buildMailtoUrl({ to: "", subject: "", body: "" })).toBe(
+      "mailto:?subject=&body=",
+    );
+    expect(buildMailtoUrl({ to: "a@b.example", subject: "Hi there", body: "x=1&y=2" })).toBe(
+      "mailto:a%40b.example?subject=Hi+there&body=x%3D1%26y%3D2",
+    );
+  });
+
+  it("getDefaultSendChannel maps known methods case/space-insensitively and everything else to other", () => {
+    const oracle = (method: string | null | undefined) => {
+      const normalized = method?.toLowerCase().trim();
+      switch (normalized) {
+        case "email":
+          return "email";
+        case "phone":
+        case "call":
+          return "phone";
+        case "sms":
+        case "text":
+          return "sms";
+        case "whatsapp":
+          return "whatsapp";
+        case "messenger":
+        case "facebook":
+          return "messenger";
+        case "instagram":
+          return "instagram";
+        default:
+          return "other";
+      }
+    };
+    fc.assert(
+      fc.property(
+        fc.oneof(
+          fc.constantFrom(
+            "email",
+            "phone",
+            "call",
+            "sms",
+            "text",
+            "whatsapp",
+            "messenger",
+            "facebook",
+            "instagram",
+          ),
+          fc.string({ maxLength: 12 }),
+          fc.constant(null),
+          fc.constant(undefined),
+        ),
+        (method) => {
+          expect(getDefaultSendChannel(method as never)).toBe(oracle(method));
+        },
+      ),
+      { numRuns: NUM_RUNS },
+    );
+    for (const tricky of ["constructor", "__proto__", "toString", "emails", ""] as const) {
+      expect(getDefaultSendChannel(tricky)).toBe("other");
+    }
+    expect(getDefaultSendChannel("  PaGeR ")).toBe("other");
+    expect(getDefaultSendChannel("CALL")).toBe("phone");
+  });
+
+  it("quoteSendChannelLabels is the exact seven-entry catalogue", () => {
+    expect(quoteSendChannelLabels).toEqual({
+      email: "Email",
+      sms: "SMS",
+      whatsapp: "WhatsApp",
+      messenger: "Messenger",
+      instagram: "Instagram",
+      phone: "Phone",
+      other: "Other",
+    });
+    expect(Object.keys(quoteSendChannelLabels)).toEqual([
+      "email",
+      "sms",
+      "whatsapp",
+      "messenger",
+      "instagram",
+      "phone",
+      "other",
+    ]);
+  });
+});
+
+describe("quote template application invariants (round 65)", () => {
+  it("falls back to trimmed business defaults only for blank template fields (incl. omitted defaults), totals lines exactly, lands validity on the exact offset, and never mutates input", () => {
+    fc.assert(
+      fc.property(
+        fc.record({
+          title: fc.string({ maxLength: 12 }),
+          notes: fc.oneof(fc.constant(null), fc.string({ maxLength: 14 })),
+          terms: fc.oneof(fc.constant(null), fc.string({ maxLength: 14 })),
+          validityDays: fc.oneof(
+            fc.integer({ min: -400, max: 800 }),
+            fc.double({ min: -30, max: 400, noNaN: true }),
+          ),
+          items: fc.array(
+            fc.record({
+              id: fc.stringMatching(/^[a-z0-9]{1,6}$/),
+              description: fc.string({ maxLength: 10 }),
+              quantity: fc.integer({ min: -5, max: 100 }),
+              unitPriceInCents: fc.integer({ min: -1000, max: 1_000_000 }),
+            }),
+            { maxLength: 4 },
+          ),
+          defaultsMode: fc.constantFrom("omit", "empty", "values"),
+          defaultNotes: fc.oneof(
+            fc.constant(null),
+            fc.constant(undefined),
+            fc.string({ maxLength: 12 }),
+          ),
+          defaultTerms: fc.oneof(
+            fc.constant(null),
+            fc.constant(undefined),
+            fc.string({ maxLength: 12 }),
+          ),
+          defaultValidityDays: fc.integer({ min: -10, max: 1000 }),
+        }),
+        (input) => {
+          const template = {
+            title: input.title,
+            notes: input.notes,
+            terms: input.terms,
+            validityDays: input.validityDays,
+            items: input.items,
+          };
+          const defaults =
+            input.defaultsMode === "omit"
+              ? undefined
+              : input.defaultsMode === "empty"
+                ? {}
+                : {
+                    defaultQuoteNotes: input.defaultNotes,
+                    defaultQuoteTerms: input.defaultTerms,
+                    // Business default validity must be ignored here: the
+                    // template's own validityDays drives validUntil.
+                    defaultQuoteValidityDays: input.defaultValidityDays,
+                  };
+          const templateSnapshot = JSON.stringify(template);
+          const defaultsSnapshot = JSON.stringify(defaults ?? null);
+          const before = Date.now();
+          const applied =
+            defaults === undefined
+              ? applyTemplateToQuoteForm(template)
+              : applyTemplateToQuoteForm(template, defaults);
+          const after = Date.now();
+          expect(applied.title).toBe(input.title);
+          expect(applied.notes).toBe(
+            template.notes?.trim() || defaults?.defaultQuoteNotes?.trim() || "",
+          );
+          expect(applied.terms).toBe(
+            template.terms?.trim() || defaults?.defaultQuoteTerms?.trim() || "",
+          );
+          const accepted = new Set(
+            [before, after].map(
+              (t) =>
+                new Date(t + input.validityDays * DAY_MS).toISOString().slice(0, 10),
+            ),
+          );
+          expect(accepted.has(applied.validUntil)).toBe(true);
+          expect(applied.items).toHaveLength(template.items.length);
+          applied.items.forEach((item, i) => {
+            expect(item).not.toBe(template.items[i]);
+            expect(item).toEqual({
+              ...template.items[i],
+              lineTotalInCents:
+                template.items[i].quantity * template.items[i].unitPriceInCents,
+            });
+          });
+          expect(JSON.stringify(template)).toBe(templateSnapshot);
+          expect(JSON.stringify(defaults ?? null)).toBe(defaultsSnapshot);
+        },
+      ),
+      { numRuns: NUM_RUNS },
+    );
+    const applied = applyTemplateToQuoteForm({
+      title: "  Padded title  ",
+      notes: "   ",
+      terms: null,
+      validityDays: 0,
+      items: [],
+    });
+    expect(applied.title).toBe("  Padded title  ");
+    expect(applied.notes).toBe("");
+    expect(applied.terms).toBe("");
+    expect(applied.items).toEqual([]);
+  });
+});
+
+describe("quote reminder kinds invariants (round 65)", () => {
+  const oracle = (input: {
+    status: string;
+    sentAt: Date | null;
+    customerRespondedAt: Date | null;
+    validUntil: string;
+    followUpReminderDays: number;
+    expiringSoonReminderDays: number;
+    now: Date;
+  }) => {
+    if (input.status !== "sent" || input.customerRespondedAt) return [];
+    const kinds: string[] = [];
+    const followUpDueAt = new Date(
+      input.now.getTime() - input.followUpReminderDays * DAY_MS,
+    );
+    const expiringSoonCutoff = new Date(
+      input.now.getTime() + input.expiringSoonReminderDays * DAY_MS,
+    )
+      .toISOString()
+      .slice(0, 10);
+    const today = input.now.toISOString().slice(0, 10);
+    if (input.sentAt && input.sentAt <= followUpDueAt) kinds.push("follow_up_due");
+    if (input.validUntil >= today && input.validUntil <= expiringSoonCutoff) {
+      kinds.push("expiring_soon");
+    }
+    return kinds;
+  };
+
+  it("gates on unresponded sent quotes, then applies both windows (inclusive) from the injected now", () => {
+    fc.assert(
+      fc.property(
+        fc.record({
+          now: fc.date({
+            min: new Date("2020-01-01"),
+            max: new Date("2030-12-31"),
+            noInvalidDate: true,
+          }),
+          status: fc.oneof(
+            fc.constantFrom(
+              "sent",
+              "draft",
+              "accepted",
+              "revision_requested",
+              "rejected",
+              "expired",
+              "voided",
+              "SENT",
+              "constructor",
+            ),
+            fc.string({ maxLength: 8 }),
+          ),
+          customerRespondedAt: fc.oneof(
+            fc.constant(null),
+            fc.date({
+              min: new Date("2019-01-01"),
+              max: new Date("2031-12-31"),
+              noInvalidDate: true,
+            }),
+          ),
+          sentAt: fc.oneof(
+            fc.constant(null),
+            fc.date({
+              min: new Date("2019-01-01"),
+              max: new Date("2031-12-31"),
+              noInvalidDate: true,
+            }),
+          ),
+          validUntil: fc.oneof(
+            fc
+              .date({
+                min: new Date("2019-01-01"),
+                max: new Date("2032-12-31"),
+                noInvalidDate: true,
+              })
+              .map((d) => d.toISOString().slice(0, 10)),
+            fc.constantFrom("", "garbage", "9999-99-99", "0000-01-01"),
+            fc.string({ maxLength: 10 }),
+          ),
+          followUpReminderDays: fc.double({ min: -10, max: 500, noNaN: true }),
+          expiringSoonReminderDays: fc.double({ min: -10, max: 500, noNaN: true }),
+        }),
+        (input) => {
+          expect(getQuoteReminderKinds(input as never)).toEqual(
+            oracle(input as never),
+          );
+        },
+      ),
+      { numRuns: NUM_RUNS },
+    );
+    // Exact boundaries: sent exactly followUp days ago is due (1ms later is
+    // not); validUntil today and on the cutoff date are expiring_soon.
+    const now = new Date("2026-01-15T12:00:00.000Z");
+    const base = {
+      status: "sent" as const,
+      customerRespondedAt: null,
+      followUpReminderDays: 7,
+      expiringSoonReminderDays: 3,
+      now,
+    };
+    expect(
+      getQuoteReminderKinds({
+        ...base,
+        sentAt: new Date(now.getTime() - 7 * DAY_MS),
+        validUntil: "2026-01-18",
+      }),
+    ).toEqual(["follow_up_due", "expiring_soon"]);
+    expect(
+      getQuoteReminderKinds({
+        ...base,
+        sentAt: new Date(now.getTime() - 7 * DAY_MS + 1),
+        validUntil: "2026-01-15",
+      }),
+    ).toEqual(["expiring_soon"]);
+    expect(
+      getQuoteReminderKinds({
+        ...base,
+        sentAt: new Date(now.getTime() - 8 * DAY_MS),
+        validUntil: "2026-01-19",
+      }),
+    ).toEqual(["follow_up_due"]);
+    expect(
+      getQuoteReminderKinds({
+        ...base,
+        sentAt: new Date(now.getTime() - 8 * DAY_MS),
+        customerRespondedAt: now,
+        validUntil: "2026-01-15",
+      }),
+    ).toEqual([]);
+    // Omitted `now` reads the wall clock: far-past sent + far-future validity
+    // is deterministically follow_up_due only.
+    expect(
+      getQuoteReminderKinds({
+        status: "sent",
+        sentAt: new Date("2000-01-01T00:00:00.000Z"),
+        customerRespondedAt: null,
+        validUntil: "2999-01-01",
+        followUpReminderDays: 7,
+        expiringSoonReminderDays: 7,
+      }),
+    ).toEqual(["follow_up_due"]);
+  });
+});
+
+describe("quote validity date invariants (round 65)", () => {
+  it("isQuotePastValidityDate is the strict lexicographic before-today comparison (midnight-flip tolerant)", () => {
+    fc.assert(
+      fc.property(
+        fc.date({
+          min: new Date("1970-01-01"),
+          max: new Date("2100-12-31"),
+          noInvalidDate: true,
+        }),
+        fc.integer({ min: -400, max: 400 }),
+        (date, offsetDays) => {
+          const validUntil = new Date(
+            startOfUtcDayMs(date) + offsetDays * DAY_MS,
+          )
+            .toISOString()
+            .slice(0, 10);
+          const beforeToday = new Date(Date.now()).toISOString().slice(0, 10);
+          const result = isQuotePastValidityDate(validUntil);
+          const afterToday = new Date(Date.now()).toISOString().slice(0, 10);
+          const accepted = new Set([
+            validUntil < beforeToday,
+            validUntil < afterToday,
+          ]);
+          expect(accepted.has(result)).toBe(true);
+        },
+      ),
+      { numRuns: NUM_RUNS },
+    );
+    // Deterministic garbage: empty sorts before any real today string, and
+    // 9999-99-99 sorts after any today for millennia.
+    expect(isQuotePastValidityDate("")).toBe(true);
+    expect(isQuotePastValidityDate("0000-01-01")).toBe(true);
+    expect(isQuotePastValidityDate("9999-99-99")).toBe(false);
+  });
+
+  it("getFutureUtcDateString lands exactly daysAhead UTC days out (fractional included); non-finite throws (characterized)", () => {
+    fc.assert(
+      fc.property(
+        fc.oneof(
+          fc.integer({ min: -2000, max: 2000 }),
+          fc.double({ min: -100, max: 100, noNaN: true }),
+          fc.constant(0),
+        ),
+        (days) => {
+          const before = Date.now();
+          const result = getFutureUtcDateString(days);
+          const after = Date.now();
+          const accepted = new Set(
+            [before, after].map(
+              (t) => new Date(t + days * DAY_MS).toISOString().slice(0, 10),
+            ),
+          );
+          expect(accepted.has(result)).toBe(true);
+          expect(result).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+        },
+      ),
+      { numRuns: NUM_RUNS },
+    );
+    // Characterized: unlike getDefaultQuoteValidityDate this helper has no
+    // finite guard, so NaN/Infinity produce an Invalid Date whose
+    // toISOString() throws. Production callers pass config constants.
+    expect(() => getFutureUtcDateString(Number.NaN)).toThrow(RangeError);
+    expect(() => getFutureUtcDateString(Number.POSITIVE_INFINITY)).toThrow(
+      RangeError,
+    );
+  });
+});
+
+describe("quote editor-from-detail invariants (round 65)", () => {
+  type DetailInput = Parameters<typeof getQuoteEditorInitialValuesFromDetail>[0];
+  const detailItemArb = fc.record({
+    id: fc.stringMatching(/^[a-z0-9]{1,8}$/),
+    description: fc.string({ maxLength: 12 }),
+    quantity: fc.integer({ min: -10, max: 100 }),
+    unitPriceInCents: fc.integer({ min: -1000, max: 100_000_000 }),
+  });
+
+  it("passes fields through, nulls to empty, delegates all money formatting to centsToMoneyInput, and seeds exactly one blank item when empty", () => {
+    fc.assert(
+      fc.property(
+        fc.record({
+          title: fc.string({ maxLength: 10 }),
+          customerName: fc.string({ maxLength: 10 }),
+          customerEmail: fc.oneof(fc.constant(null), fc.string({ maxLength: 16 })),
+          customerContactMethod: fc.constantFrom("email", "phone", ""),
+          customerContactHandle: fc.string({ maxLength: 12 }),
+          notes: fc.oneof(
+            fc.constant(null),
+            fc.constant(undefined),
+            fc.string({ maxLength: 12 }),
+          ),
+          terms: fc.oneof(
+            fc.constant(null),
+            fc.constant(undefined),
+            fc.string({ maxLength: 12 }),
+          ),
+          validUntil: fc.string({ maxLength: 12 }),
+          discountInCents: fc.integer({ min: -100_000, max: 100_000_000 }),
+          taxInCents: fc.integer({ min: -100_000, max: 100_000_000 }),
+          taxLabel: fc.oneof(
+            fc.constant(null),
+            fc.constant(undefined),
+            fc.string({ maxLength: 8 }),
+          ),
+          items: fc.array(detailItemArb, { maxLength: 4 }),
+        }),
+        (core) => {
+          const seeded = getQuoteEditorInitialValuesFromDetail(
+            core as unknown as DetailInput,
+          );
+          expect(Object.keys(seeded).sort()).toEqual(
+            [
+              "title",
+              "customerName",
+              "customerEmail",
+              "customerContactMethod",
+              "customerContactHandle",
+              "notes",
+              "terms",
+              "validUntil",
+              "discount",
+              "discountType",
+              "tax",
+              "taxType",
+              "taxLabel",
+              "items",
+            ].sort(),
+          );
+          expect(seeded.title).toBe(core.title);
+          expect(seeded.customerName).toBe(core.customerName);
+          expect(seeded.customerEmail).toBe(core.customerEmail);
+          expect(seeded.customerContactMethod).toBe(core.customerContactMethod);
+          expect(seeded.customerContactHandle).toBe(core.customerContactHandle);
+          expect(seeded.validUntil).toBe(core.validUntil);
+          expect(seeded.notes).toBe(core.notes ?? "");
+          expect(seeded.terms).toBe(core.terms ?? "");
+          expect(seeded.taxLabel).toBe(core.taxLabel ?? "");
+          expect(seeded.discountType).toBe("amount");
+          expect(seeded.taxType).toBe("amount");
+          // Exact delegate oracle (covers 0 → "" and negative cents, which
+          // the round-8 ≥0 domain did not).
+          expect(seeded.discount).toBe(centsToMoneyInput(core.discountInCents));
+          expect(seeded.tax).toBe(centsToMoneyInput(core.taxInCents));
+          if (core.items.length === 0) {
+            expect(seeded.items).toHaveLength(1);
+            const [blank] = seeded.items;
+            expect(Object.keys(blank).sort()).toEqual(
+              expect.arrayContaining([
+                "description",
+                "id",
+                "quantity",
+                "unitPrice",
+              ]),
+            );
+            expect(blank.id).toMatch(/^draft_item_[0-9a-f]{32}$/);
+            expect(blank.description).toBe("");
+            expect(blank.quantity).toBe("1");
+            expect(blank.unitPrice).toBe("");
+            expect(isQuoteEditorLineItemBlank(blank as never)).toBe(true);
+          } else {
+            expect(seeded.items).toHaveLength(core.items.length);
+            seeded.items.forEach((item, i) => {
+              expect(Object.keys(item).sort()).toEqual([
+                "description",
+                "id",
+                "quantity",
+                "unitPrice",
+              ]);
+              expect(item).toEqual({
+                id: core.items[i].id,
+                description: core.items[i].description,
+                quantity: String(core.items[i].quantity),
+                unitPrice: centsToMoneyInput(core.items[i].unitPriceInCents),
+              });
+            });
+          }
+        },
+      ),
+      { numRuns: NUM_RUNS },
+    );
+  });
+});
+
+describe("quote AI readiness invariants (round 65)", () => {
+  it("precedence is scope_only > needs_confirmation > ready, null exactly without provenance, critical counts only when === true", () => {
+    const itemArb = fc.record(
+      {
+        aiProductStatus: fc.oneof(
+          fc.constant(null),
+          fc.constant(undefined),
+          fc.constantFrom("verified", "suggested", "unpriced", "owner_set", "bogus"),
+        ),
+        aiEvidence: fc.oneof(
+          fc.constant(null),
+          fc.constant(undefined),
+          fc.record({
+            matchType: fc.oneof(
+              fc.constant(null),
+              fc.constant(undefined),
+              fc.constantFrom("exact", "suggested", "none", "bogus"),
+            ),
+          }),
+        ),
+      },
+      { requiredKeys: ["aiProductStatus", "aiEvidence"] },
+    );
+    fc.assert(
+      fc.property(
+        fc.array(itemArb, { maxLength: 5 }),
+        fc.oneof(
+          fc.constant(undefined),
+          fc.constant(null),
+          fc.array(
+            fc.record({
+              label: fc.string({ maxLength: 6 }),
+              question: fc.string({ maxLength: 6 }),
+              critical: fc.oneof(
+                fc.constant(true),
+                fc.constant(false),
+                fc.constant(1),
+                fc.constant("true"),
+                fc.constant(null),
+                fc.constant(undefined),
+              ),
+            }),
+            { maxLength: 3 },
+          ),
+        ),
+        (items, missingInfo) => {
+          const hasProvenance = items.some(
+            (i) => i.aiProductStatus != null || i.aiEvidence != null,
+          );
+          const hasUnpriced = items.some(
+            (i) =>
+              i.aiProductStatus === "unpriced" ||
+              (i.aiProductStatus == null && i.aiEvidence?.matchType === "none"),
+          );
+          const hasSuggested = items.some(
+            (i) =>
+              i.aiProductStatus === "suggested" ||
+              i.aiEvidence?.matchType === "suggested",
+          );
+          const hasCritical = (missingInfo ?? []).some(
+            (m) => (m as { critical?: unknown }).critical === true,
+          );
+          const expected = !hasProvenance
+            ? null
+            : hasUnpriced
+              ? "scope_only"
+              : hasSuggested || hasCritical
+                ? "needs_confirmation"
+                : "ready";
+          expect(computeQuoteAiReadiness({ items, missingInfo } as never)).toBe(
+            expected,
+          );
+        },
+      ),
+      { numRuns: NUM_RUNS },
+    );
+    // Explicit precedence/provenance pins the generator may not hit.
+    expect(computeQuoteAiReadiness({ items: [], missingInfo: [{ label: "x", question: "y", critical: true }] })).toBeNull();
+    expect(
+      computeQuoteAiReadiness({
+        items: [{ aiProductStatus: null, aiEvidence: { matchType: "none" } }],
+      }),
+    ).toBe("scope_only");
+    expect(
+      computeQuoteAiReadiness({
+        items: [{ aiProductStatus: "verified", aiEvidence: { matchType: "none" } }],
+      }),
+    ).toBe("ready");
+    expect(
+      computeQuoteAiReadiness({
+        items: [{ aiProductStatus: "verified", aiEvidence: { matchType: "suggested" } }],
+      }),
+    ).toBe("needs_confirmation");
+    expect(
+      computeQuoteAiReadiness({
+        items: [{ aiProductStatus: "unpriced" }, { aiProductStatus: "suggested" }],
+        missingInfo: [{ label: "x", question: "y", critical: true }],
+      }),
+    ).toBe("scope_only");
+    expect(
+      computeQuoteAiReadiness({
+        items: [{ aiProductStatus: "verified" }],
+        missingInfo: [{ label: "x", question: "y", critical: 1 as never }],
+      }),
+    ).toBe("ready");
+    expect(
+      computeQuoteAiReadiness({
+        items: [{ aiEvidence: {} }],
+      }),
+    ).toBe("ready");
+  });
+});
+
 
 
 
