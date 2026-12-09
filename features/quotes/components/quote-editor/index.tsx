@@ -28,15 +28,11 @@ import {
   calculateQuoteEditorTotals,
   centsToMoneyInput,
   createQuoteEditorLineItem,
-  createQuoteEditorLineItemFromLibraryItem,
   createQuoteEditorLineItemValue,
   isQuoteEditorLineItemBlank,
-  parseCurrencyInputToCents,
   applyTemplateToQuoteForm,
 } from "@/features/quotes/utils";
-import { saveQuoteLineItemToPricingLibrary } from "@/features/quotes/quote-library-actions";
 import { ApplyTemplateConfirmDialog } from "@/features/quotes/components/apply-template-confirm-dialog";
-import { generateQuoteDraftAction } from "@/features/quote-drafting/actions";
 import type { AiQuoteDraft, AiQuoteReadiness } from "@/features/quote-drafting/types";
 import { useDeferredRefresh } from "@/hooks/use-deferred-refresh";
 import { getUserSafeErrorMessage } from "@/lib/action-state";
@@ -44,7 +40,6 @@ import { cn } from "@/lib/utils";
 
 import type { QuoteEditorProps, EditorLineItem } from "./types";
 import {
-  LINE_ITEM_ENTER_DURATION_MS,
   cloneQuoteEditorValues,
   normalizeQuoteEditorValues,
   areQuoteEditorValuesEqual,
@@ -55,6 +50,9 @@ import {
 import { QuoteDetailsSection } from "./details-section";
 import { QuoteLineItemsSection } from "./line-items-section";
 import { QuotePricingNotesSection } from "./pricing-notes-section";
+
+import { useQuoteEditorAiDraft } from "./use-ai-draft";
+import { useQuoteEditorLineItems } from "./use-line-items";
 
 const initialState: QuoteEditorActionState = {};
 const LazyQuoteLibrarySheet = dynamic(() =>
@@ -96,7 +94,6 @@ export function QuoteEditor({
   const [tax, setTax] = useState(initialValues.tax);
   const [taxType, setTaxType] = useState(initialValues.taxType);
   const [taxLabel, setTaxLabel] = useState(initialValues.taxLabel);
-  const lineItemTimersRef = useRef<Map<string, number>>(new Map());
   const [prefersReducedMotion, setPrefersReducedMotion] = useState(false);
   const [items, setItems] = useState<EditorLineItem[]>(
     initialValues.items.map((item) => ({ ...item })),
@@ -230,27 +227,38 @@ export function QuoteEditor({
     return () => mediaQuery.removeEventListener("change", update);
   }, []);
 
-  useEffect(() => {
-    const lineItemTimers = lineItemTimersRef.current;
-
-    return () => {
-      for (const timeoutId of lineItemTimers.values()) {
-        window.clearTimeout(timeoutId);
-      }
-
-      lineItemTimers.clear();
-    };
-  }, []);
-
-  function clearLineItemTimers() {
-    const lineItemTimers = lineItemTimersRef.current;
-
-    for (const timeoutId of lineItemTimers.values()) {
-      window.clearTimeout(timeoutId);
-    }
-
-    lineItemTimers.clear();
-  }
+  const {
+    clearLineItemTimers,
+    insertPricingEntry,
+    removeItem,
+    saveLineItemToPricing,
+    scheduleItemEnter,
+    updateItem,
+  } = useQuoteEditorLineItems({
+    currency,
+    items,
+    prefersReducedMotion,
+    scheduleRefresh,
+    setIsLibraryOpen,
+    setItems,
+  });
+  const { generateWithAi } = useQuoteEditorAiDraft({
+    aiClarificationMessage,
+    businessSlug,
+    clearLineItemTimers,
+    items,
+    linkedInquiry,
+    notes,
+    revisionComment,
+    scheduleItemEnter,
+    setAiClarificationMessage: setAiClarificationMessage,
+    setAiGenerationId,
+    setAiMissingInfo,
+    setAiReadiness,
+    setIsAiGenerating,
+    setItems,
+    title,
+  });
 
   function resetEditor(values: QuoteEditorValues) {
     clearLineItemTimers();
@@ -286,150 +294,6 @@ export function QuoteEditor({
     }
 
     setIsLibraryOpen(open);
-  }
-
-  function scheduleLineItemTimeout(
-    itemId: string,
-    callback: () => void,
-    duration: number,
-  ) {
-    const lineItemTimers = lineItemTimersRef.current;
-    const existingTimer = lineItemTimers.get(itemId);
-
-    if (existingTimer) {
-      window.clearTimeout(existingTimer);
-    }
-
-    const timeoutId = window.setTimeout(() => {
-      callback();
-      lineItemTimers.delete(itemId);
-    }, prefersReducedMotion ? 0 : duration);
-
-    lineItemTimers.set(itemId, timeoutId);
-  }
-
-  function scheduleItemEnter(itemId: string) {
-    scheduleLineItemTimeout(
-      itemId,
-      () => {
-        // No-op: previously cleared animation motionState.
-        // Kept to preserve timer cleanup on unmount.
-      },
-      LINE_ITEM_ENTER_DURATION_MS,
-    );
-  }
-
-  function updateItem(
-    itemId: string,
-    patch: Partial<EditorLineItem>,
-  ) {
-    setItems((currentItems) =>
-      currentItems.map((item) => {
-        if (item.id !== itemId) {
-          return item;
-        }
-
-        const nextItem: EditorLineItem = { ...item, ...patch };
-
-        // If the owner edits a generated line item (description or price),
-        // the AI provenance is no longer valid: downgrade to owner_set and
-        // clear stale library references so the server never re-attributes
-        // the price to a source the owner changed.
-        if (nextItem.aiReview && (patch.description !== undefined || patch.unitPrice !== undefined)) {
-          const needsReview =
-            nextItem.aiReview.reviewStatus === "needs_review" ||
-            nextItem.aiReview.reviewStatus === "no_pricing_found";
-          const priceCents = parseCurrencyInputToCents(nextItem.unitPrice);
-
-          if (patch.unitPrice !== undefined && needsReview && priceCents > 0) {
-            nextItem.aiReview = {
-              ...nextItem.aiReview,
-              reviewStatus: "matched",
-              pricingSource: "owner_brief",
-              pricingSourceLabel: "Owner-set price",
-            };
-          }
-
-          nextItem.aiProductStatus = "owner_set";
-          nextItem.aiProductLibraryEntryId = null;
-          nextItem.aiProductLibraryItemId = null;
-          nextItem.aiEvidence = null;
-        }
-
-        return nextItem;
-      }),
-    );
-  }
-
-  function removeItem(itemId: string) {
-    if (visibleItems.length === 1) {
-      return;
-    }
-
-    setItems((currentItems) =>
-      currentItems.filter((item) => item.id !== itemId),
-    );
-  }
-
-  async function saveLineItemToPricing(itemId: string) {
-    const item = items.find((row) => row.id === itemId);
-
-    if (!item) {
-      return;
-    }
-
-    const description = item.description.trim();
-    const quantity = Number.parseInt(item.quantity.trim(), 10);
-    const unitPriceInCents = parseCurrencyInputToCents(item.unitPrice);
-
-    const result = await saveQuoteLineItemToPricingLibrary({
-      description,
-      quantity: Number.isFinite(quantity) && quantity > 0 ? quantity : 1,
-      unitPriceInCents,
-    });
-
-    if (!result.ok) {
-      toast.error(result.error);
-      return;
-    }
-
-    updateItem(itemId, {
-      aiReview: {
-        name: result.entryName,
-        pricingSource: "pricing_library_block",
-        pricingSourceLabel: "Pricing library",
-        confidence: "high",
-        reviewStatus: "matched",
-        reason: "Saved to your pricing library for future quotes.",
-      },
-    });
-    toast.success(`Saved "${result.entryName}" to pricing.`);
-    scheduleRefresh();
-  }
-
-  function insertPricingEntry(entry: DashboardQuoteLibraryEntry) {
-    if (entry.currency !== currency) {
-      return;
-    }
-
-    const copiedItems = entry.items.map((item) => ({
-      ...createQuoteEditorLineItemFromLibraryItem(item),
-    }));
-
-    for (const item of copiedItems) {
-      scheduleItemEnter(item.id);
-    }
-
-    setItems((currentItems) => {
-      const shouldReplacePlaceholder =
-        visibleItems.length === 1 &&
-        isQuoteEditorLineItemBlank(visibleItems[0]);
-
-      return shouldReplacePlaceholder
-        ? copiedItems
-        : [...currentItems, ...copiedItems];
-    });
-    setIsLibraryOpen(false);
   }
 
   function applyTemplate(entry: DashboardQuoteLibraryEntry) {
@@ -498,144 +362,6 @@ export function QuoteEditor({
 
   function handleCancelTemplateApply() {
     setPendingTemplateEntry(null);
-  }
-
-  function applyAiDraft(draft: AiQuoteDraft) {
-    clearLineItemTimers();
-
-    const draftItems = draft.items.length
-      ? draft.items.map((item) =>
-          createQuoteEditorLineItemValue({
-            description: item.description,
-            quantity: String(item.quantity),
-            unitPrice: centsToMoneyInput(item.unitPriceInCents),
-            aiReview: {
-              name: item.name,
-              pricingSource: item.pricingSource,
-              pricingSourceLabel: item.pricingSourceLabel,
-              confidence: item.confidence,
-              reviewStatus: item.reviewStatus,
-              reason: item.reason,
-            },
-            aiProductStatus: item.aiProductStatus ?? undefined,
-            aiProductLibraryEntryId: item.aiEvidence?.entryId ?? null,
-            aiProductLibraryItemId: item.aiEvidence?.itemId ?? null,
-            aiEvidence: item.aiEvidence,
-          }),
-        )
-      : [createQuoteEditorLineItem()];
-
-    setItems(draftItems.map((item) => ({ ...item, isAiGenerated: true })));
-    setAiReadiness(draft.readiness);
-    setAiGenerationId(draft.aiGenerationId);
-    // Preserve previously-surfaced missing info on regeneration: if the model
-    // returns nothing this round, the older list is still relevant for the
-    // owner. Only replace when the new draft brings its own list.
-    if (draft.missingInfo.length) {
-      setAiMissingInfo(draft.missingInfo);
-    }
-    if (draft.clarificationMessage || draft.missingInfo.length) {
-      setAiClarificationMessage(
-        draft.clarificationMessage ?? aiClarificationMessage,
-      );
-    }
-
-    for (const item of draftItems) {
-      scheduleItemEnter(item.id);
-    }
-
-    // Clear glow after animation completes
-    setTimeout(() => {
-      setItems((currentItems) =>
-        currentItems.map((item) => ({ ...item, isAiGenerated: false })),
-      );
-    }, 2500);
-  }
-
-  async function generateWithAi() {
-    setIsAiGenerating(true);
-
-    const formData = new FormData();
-    if (linkedInquiry) {
-      formData.set("inquiryId", linkedInquiry.id);
-    }
-
-    // Combine the quote title and notes into the brief so the assistant has
-    // the owner's full context, not just the title. Works for both manual
-    // quotes and ones linked to an inquiry (notes there add extra context on
-    // top of the inquiry record).
-    const briefParts: string[] = [];
-    if (title.trim()) {
-      briefParts.push(`Quote title: ${title.trim()}`);
-    }
-    if (notes.trim()) {
-      briefParts.push(`Owner notes:\n${notes.trim()}`);
-    }
-    // The brief field is capped at 2000 chars by the server schema.
-    // Trim from the start of the notes section if needed; the title is short.
-    const MAX_BRIEF_LENGTH = 2000;
-    let brief = briefParts.join("\n\n");
-    if (brief.length > MAX_BRIEF_LENGTH) {
-      brief = brief.slice(0, MAX_BRIEF_LENGTH);
-    }
-
-    if (brief) {
-      formData.set("brief", brief);
-    }
-
-    if (revisionComment) {
-      formData.set("revisionComment", revisionComment);
-
-      // Pass current line items as both text (for prompt) and JSON (for merge logic)
-      const validItems = items.filter((item) => item.description.trim());
-
-      const currentItemsSummary = validItems
-        .map((item) => {
-          const qty = parseInt(item.quantity, 10) || 1;
-          const price = item.unitPrice.trim() || "0";
-          return `- ${item.description.trim()} (qty: ${qty}, unit price: $${price})`;
-        })
-        .join("\n");
-
-      if (currentItemsSummary) {
-        formData.set("currentItems", currentItemsSummary);
-      }
-
-      const currentItemsJson = validItems.map((item) => ({
-        description: item.description.trim(),
-        quantity: parseInt(item.quantity, 10) || 1,
-        unitPriceInCents: parseCurrencyInputToCents(item.unitPrice),
-      }));
-
-      if (currentItemsJson.length > 0) {
-        formData.set("currentItemsJson", JSON.stringify(currentItemsJson));
-      }
-    }
-
-    const result = await generateQuoteDraftAction(businessSlug, {}, formData);
-
-    setIsAiGenerating(false);
-
-    if (result.error) {
-      toast.error(result.error);
-      return;
-    }
-
-    if (result.draft) {
-      applyAiDraft(result.draft);
-      const { itemsNeedingReview, missingInfo } = result.draft;
-      if (itemsNeedingReview > 0) {
-        toast.warning(
-          itemsNeedingReview === 1
-            ? "Line items generated. 1 item needs your pricing review."
-            : `Line items generated. ${itemsNeedingReview} items need your pricing review.`,
-        );
-      } else if (missingInfo.length) {
-        toast.success("Line items generated. Missing details found.");
-      } else {
-        toast.success("Line items generated.");
-      }
-    }
   }
 
   return (
@@ -788,3 +514,4 @@ export function QuoteEditor({
     </form>
   );
 }
+
