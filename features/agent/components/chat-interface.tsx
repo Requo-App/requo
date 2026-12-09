@@ -32,11 +32,9 @@ import { ChatJumpToLatest } from "@/components/shared/chat/chat-jump-to-latest";
 import { ChatStatusLine } from "@/components/shared/chat/chat-status-line";
 import { useChatScroll } from "@/components/shared/chat/use-chat-scroll";
 import { MadeWithRequo } from "@/components/shared/made-with-requo";
-import {
-  approveAgentProposalAction,
-  createAgentSessionAction,
-  discardAgentProposalAction,
-} from "@/features/agent/actions";
+import { approveAgentProposalAction } from "@/features/agent/actions-proposal";
+import { createAgentSessionAction } from "@/features/agent/actions-session";
+import { discardAgentProposalAction } from "@/features/agent/actions-discard";
 import {
   ProposedInquiryCard,
   toEditableValues,

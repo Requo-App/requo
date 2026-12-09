@@ -26,12 +26,14 @@ import {
 import {
   completeFollowUpAction,
   deleteFollowUpAction,
+  skipFollowUpAction,
+  snoozeFollowUpAction,
+} from "@/features/follow-ups/actions-lifecycle";
+import {
   editFollowUpAction,
   reassignFollowUpAction,
   rescheduleFollowUpAction,
-  skipFollowUpAction,
-  snoozeFollowUpAction,
-} from "@/features/follow-ups/actions";
+} from "@/features/follow-ups/actions-edit";
 import { FollowUpActions } from "@/features/follow-ups/components/follow-up-actions";
 import { FollowUpAiMessageButton } from "@/features/follow-ups/components/follow-up-ai-message-button";
 import { FollowUpEditDialog } from "@/features/follow-ups/components/follow-up-edit-dialog";

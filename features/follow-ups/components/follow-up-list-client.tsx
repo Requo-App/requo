@@ -8,12 +8,14 @@ import type { FollowUpView } from "@/features/follow-ups/types";
 import {
   completeFollowUpAction,
   deleteFollowUpAction,
+  skipFollowUpAction,
+  snoozeFollowUpAction,
+} from "@/features/follow-ups/actions-lifecycle";
+import {
   editFollowUpAction,
   reassignFollowUpAction,
   rescheduleFollowUpAction,
-  skipFollowUpAction,
-  snoozeFollowUpAction,
-} from "@/features/follow-ups/actions";
+} from "@/features/follow-ups/actions-edit";
 
 type FollowUpListClientProps = {
   initialFollowUps: FollowUpView[];

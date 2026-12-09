@@ -66,8 +66,12 @@ export const ACTION_ALLOWLIST: Readonly<Record<string, string>> = {
     "Impersonation start/stop actions write session state directly; route-handler-only callers, formerly part of mutations.ts.",
   "features/admin/mutations-users.ts":
     "Admin user mutations run audit-log transactions directly; the per-module split of the former single mutations.ts entry point.",
-  "features/agent/actions.ts":
-    "Public Agent session bootstrap reads agent sessions before a business context exists.",
+  "features/agent/actions-discard.ts":
+    "Public Agent proposal discard reads sessions before a business context exists; per-module split of the former single actions.ts entry point.",
+  "features/agent/actions-proposal.ts":
+    "Public Agent proposal approval reads sessions before a business context exists; per-module split of the former single actions.ts entry point.",
+  "features/agent/actions-session.ts":
+    "Public Agent session bootstrap reads agent sessions before a business context exists; per-module split of the former single actions.ts entry point.",
   "features/business-members/actions.ts":
     "Membership and invite actions combine auth, cache invalidation, and DB work; move writes to mutations.ts when touched.",
   "features/inquiries/qualification/actions.ts":
@@ -122,7 +126,7 @@ function toRepoPath(absolutePath: string): string {
 }
 
 function scriptKindFor(relPath: string): ts.ScriptKind {
-  return /\.tsx$/.test(relPath) ? ts.ScriptKind.TSX : ts.ScriptKind.TS;
+  return relPath.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS;
 }
 
 function hasDirective(sourceFile: ts.SourceFile, directive: string): boolean {

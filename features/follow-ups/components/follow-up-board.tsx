@@ -42,7 +42,7 @@ import { DashboardEmptyState } from "@/components/shared/dashboard-layout";
 import {
   completeFollowUpAction,
   skipFollowUpAction,
-} from "@/features/follow-ups/actions";
+} from "@/features/follow-ups/actions-lifecycle";
 import { getFollowUpRelatedHref } from "@/features/follow-ups/components/follow-up-item";
 import {
   FollowUpDueBadge,

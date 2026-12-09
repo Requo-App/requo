@@ -1,9 +1,6 @@
 "use server";
 
-import { createHash } from "node:crypto";
-import { headers } from "next/headers";
 import {
-  createAgentSession,
   loadSessionByToken,
 } from "@/features/agent/session-service";
 import { db } from "@/lib/db/client";
@@ -15,210 +12,22 @@ import {
 import { and, eq, isNull } from "drizzle-orm";
 import { hasFeatureAccess } from "@/lib/plans/entitlements";
 import { getEffectivePlanForBusiness } from "@/lib/billing/subscription-service";
-import { checkAgentSessionLimit } from "@/lib/ai/conversation-limits";
 import {
   assertPublicActionRateLimit,
-  getPublicActionClientIpAddress,
 } from "@/lib/public-action-rate-limit";
-import { createInquiryParamsSchema, sessionMetadataSchema } from "@/features/agent/schemas";
-import { getOperationalBusinessCondition } from "@/features/businesses/lifecycle";
+import { createInquiryParamsSchema } from "@/features/agent/schemas";
 import type {
   AgentSessionState,
   ProposedInquiry,
 } from "@/features/agent/types";
 import { AGENT_PROPOSAL_SENDING_STALE_MS } from "@/features/agent/types";
+import { hashTokenScope, releaseAgentProposalForRetry } from "./actions-shared";
 
-type CreateSessionResult =
-  | {
-      success: true;
-      sessionToken: string;
-      expiresAt: string;
-    }
-  | {
-      success: false;
-      error: string;
-    };
-
-/**
- * Create a new agent session for a business (public action, no auth required).
- * Used by the public chat page to start a conversation.
- */
-export async function createAgentSessionAction({
-  businessSlug,
-  metadata,
-}: {
-  businessSlug: string;
-  metadata?: {
-    userAgent?: string;
-    ipAddress?: string;
-  };
-}): Promise<CreateSessionResult> {
-  try {
-    // Load business by slug
-    const [business] = await db
-      .select({
-        id: businesses.id,
-        name: businesses.name,
-        agentEnabled: businesses.agentEnabled,
-      })
-      .from(businesses)
-      .where(
-        and(eq(businesses.slug, businessSlug), getOperationalBusinessCondition()),
-      )
-      .limit(1);
-
-    if (!business) {
-      return {
-        success: false,
-        error: "Business not found",
-      };
-    }
-
-    if (!business.agentEnabled) {
-      return {
-        success: false,
-        error: "Agent is not available for this business",
-      };
-    }
-
-    // Resolve from `business_subscriptions` so a grace-period or
-    // cancellation cutoff is enforced even before the daily expiry cron
-    // rewrites the denormalized `businesses.plan` column.
-    const effectivePlan = await getEffectivePlanForBusiness(business.id);
-
-    if (!hasFeatureAccess(effectivePlan, "agent")) {
-      return {
-        success: false,
-        error: "Agent is not available on this plan",
-      };
-    }
-
-    // Anonymous session creation is rate-limited per IP so an
-    // unauthenticated caller cannot mint sessions without bound.
-    //
-    // The User-Agent is client-controlled, so the fingerprint bucket alone
-    // does not bound a sender that rotates it: `ipLimit` is the bucket that
-    // actually bounds one address.
-    const headerStore = await headers();
-    const clientIp = getPublicActionClientIpAddress(headerStore);
-    const creationAllowed = await assertPublicActionRateLimit({
-      action: "public-inquiry-submit",
-      scope: `agent-create:${clientIp}`,
-      limit: 20,
-      ipLimit: 20,
-      windowMs: 60 * 60 * 1000,
-    });
-
-    if (!creationAllowed) {
-      return {
-        success: false,
-        error: "Too many conversations started. Please try again later.",
-      };
-    }
-
-    // Per-business monthly session bucket (separate from owner allowance).
-    const bucket = await checkAgentSessionLimit({
-      businessId: business.id,
-      plan: effectivePlan,
-    });
-    if (!bucket.allowed) {
-      return {
-        success: false,
-        error: bucket.message,
-      };
-    }
-
-    // Create session
-    // The metadata comes from a public, unauthenticated action, so it is
-    // parsed and bounded before it is persisted: unknown keys and oversized
-    // values must not reach the metadata column.
-    const parsedMetadata = sessionMetadataSchema.safeParse(metadata ?? {});
-
-    const result = await createAgentSession({
-      businessId: business.id,
-      metadata: parsedMetadata.success ? parsedMetadata.data : {},
-    });
-
-    return {
-      success: true,
-      sessionToken: result.publicToken,
-      expiresAt: result.expiresAt.toISOString(),
-    };
-  } catch (error) {
-    console.error("Create agent session error:", error);
-    return {
-      success: false,
-      error: "Failed to start conversation. Please try again.",
-    };
-  }
-}
+/** Agent proposal approval action (proposal to Inquiry). */
 
 type ApproveProposalResult =
   | { success: true; inquiryId: string }
   | { success: false; error: string };
-
-/**
- * Hashes a full session token for rate-limit scoping. Uses the full 256-bit
- * entropy instead of a truncated prefix so unrelated sessions never share a
- * bucket due to prefix collision.
- */
-function hashTokenScope(prefix: string, token: string): string {
-  return `${prefix}:${createHash("sha256").update(token).digest("hex").slice(0, 32)}`;
-}
-
-/**
- * Release a proposal that was consumed for sending but never produced an
- * Inquiry. The proposal returns to `pending` so the visitor can retry, and
- * the failure is visible in the transcript instead of a false receipt.
- */
-async function releaseAgentProposalForRetry({
-  sessionId,
-  proposalId,
-}: {
-  sessionId: string;
-  proposalId: string;
-}) {
-  try {
-    await db.transaction(async (tx) => {
-      const [row] = await tx
-        .select({ id: agentSessions.id, state: agentSessions.state })
-        .from(agentSessions)
-        .where(eq(agentSessions.id, sessionId))
-        .for("update")
-        .limit(1);
-
-      if (!row) return;
-
-      const state = (row.state ?? {}) as AgentSessionState;
-      const current = state.proposedInquiry;
-
-      if (
-        !current ||
-        current.id !== proposalId ||
-        current.status !== "sending"
-      ) {
-        return;
-      }
-
-      await tx
-        .update(agentSessions)
-        .set({
-          state: {
-            ...(state as Record<string, unknown>),
-            proposedInquiry: {
-              ...current,
-              status: "pending",
-              sendingAt: undefined,
-            },
-          },
-          updatedAt: new Date(),
-        })
-        .where(eq(agentSessions.id, row.id));
-    });
-  } catch (error) {
-    console.error("[agent] Failed to release proposal for retry.", error);
-  }
-}
 
 /**
  * Approve a staged Proposed Inquiry (visitor authorised by session token).
@@ -676,122 +485,4 @@ export async function approveAgentProposalAction({
   }
 
   return { success: true, inquiryId };
-}
-
-type DiscardProposalResult =
-  | { success: true }
-  | { success: false; error: string };
-
-/**
- * Discard a staged Proposed Inquiry. Quiet, immediate, no confirmation:
- * declining costs nothing. Clears the proposal, tells the model it was
- * declined (via the persisted transcript) so the conversation can respond
- * sensibly, and leaves the chat open.
- */
-export async function discardAgentProposalAction({
-  sessionToken,
-  proposalId,
-}: {
-  sessionToken: string;
-  proposalId?: string;
-}): Promise<DiscardProposalResult> {
-  const allowed = await assertPublicActionRateLimit({
-    action: "public-inquiry-submit",
-    scope: hashTokenScope("agent-discard", sessionToken),
-    limit: 20,
-    windowMs: 60 * 60 * 1000,
-  });
-  if (!allowed) {
-    return {
-      success: false,
-      error: "Too many attempts. Please wait a moment before trying again.",
-    };
-  }
-
-  const sessionData = await loadSessionByToken(sessionToken);
-  if (!sessionData) {
-    return {
-      success: false,
-      error: "That conversation could not be found. Please start a new one.",
-    };
-  }
-
-  const sessionId = sessionData.id;
-
-  try {
-    const outcome = await db.transaction(async (tx) => {
-      const [row] = await tx
-        .select({
-          id: agentSessions.id,
-          state: agentSessions.state,
-          expiresAt: agentSessions.expiresAt,
-        })
-        .from(agentSessions)
-        .where(eq(agentSessions.publicToken, sessionToken))
-        .for("update")
-        .limit(1);
-
-      if (!row || row.expiresAt < new Date()) return { kind: "gone" as const };
-
-      const state = (row.state ?? {}) as AgentSessionState;
-      const pending = state.proposedInquiry;
-      if (!pending || pending.status !== "pending") return { kind: "missing" as const };
-      if (proposalId && pending.id !== proposalId) {
-        return { kind: "missing" as const };
-      }
-
-      const { proposedInquiry: _removed, ...rest } = state as AgentSessionState & Record<string, unknown>;
-      await tx
-        .update(agentSessions)
-        .set({ state: rest, updatedAt: new Date() })
-        .where(eq(agentSessions.id, row.id));
-
-      return { kind: "cleared" as const, proposalId: pending.id };
-    });
-
-    if (outcome.kind === "gone") {
-      return {
-        success: false,
-        error: "That conversation could not be found. Please start a new one.",
-      };
-    }
-    if (outcome.kind === "missing") {
-      return {
-        success: false,
-        error: "There is no proposal to discard.",
-      };
-    }
-
-    try {
-      const { addAgentMessage } = await import(
-        "@/features/agent/message-service"
-      );
-      await addAgentMessage({
-        sessionId,
-        role: "tool",
-        content: JSON.stringify({
-          proposalId: outcome.proposalId,
-          status: "discarded",
-        }),
-        toolName: "propose_inquiry",
-        toolCallId: `discard-${outcome.proposalId}`,
-      });
-      await addAgentMessage({
-        sessionId,
-        role: "assistant",
-        content:
-          "No problem — I've discarded that. Let me know how you'd like to proceed.",
-      });
-    } catch (error) {
-      console.error("[agent] Failed to persist discard transcript.", error);
-    }
-
-    return { success: true };
-  } catch (error) {
-    console.error("[agent] Failed to discard proposal.", error);
-    return {
-      success: false,
-      error: "Could not discard that proposal. Please try again.",
-    };
-  }
 }

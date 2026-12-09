@@ -20,7 +20,7 @@ import { DetailSectionFallback } from "@/components/shared/detail-section-fallba
 import { RegionErrorBoundary } from "@/components/shared/region-error-boundary";
 import { DetailSectionErrorFallback } from "@/components/shared/region-error-fallback";
 import { InquiryWorkflowSteps } from "@/features/businesses/components/workflow-steps";
-import { createInquiryFollowUpAction } from "@/features/follow-ups/actions";
+import { createInquiryFollowUpAction } from "@/features/follow-ups/actions-create";
 import {
   getCustomSubmittedFields,
 } from "@/features/inquiries/form-config";

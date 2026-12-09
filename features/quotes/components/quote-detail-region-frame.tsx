@@ -41,7 +41,7 @@ import {
   sendQuoteAction,
   stopAutoFollowUpAction,
 } from "@/features/quotes/actions-send";
-import { createQuoteFollowUpAction } from "@/features/follow-ups/actions";
+import { createQuoteFollowUpAction } from "@/features/follow-ups/actions-create";
 import {
   getContactMethodLabel,
   getCustomerContactEmail,
