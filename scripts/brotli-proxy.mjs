@@ -37,7 +37,10 @@
  * default :3000) and `npm run start:proxy` (env: PORT=3101,
  * ORIGIN=http://127.0.0.1:3000). Expose the proxy port, not the origin.
  * In production, prefer terminating brotli at the CDN/reverse proxy and
- * keep this as the self-host fallback.
+ * keep this as the self-host fallback. Termination decision and
+ * measured numbers: docs/setup/deployment.md, "Response Compression
+ * (Brotli)". On Vercel the edge terminates compression — do not run
+ * this proxy there.
  */
 import { createServer } from "node:http";
 import { brotliCompress, constants as zlibConstants } from "node:zlib";
