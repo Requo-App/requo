@@ -1,58 +1,31 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import {
-  useActionState,
-  useDeferredValue,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+import { useActionState } from "react";
 import { toast } from "@/components/shared/notify";
 
-import {
-  DashboardSidebarStack,
-} from "@/components/shared/dashboard-layout";
-import {
-  FloatingFormActions,
-  useFloatingUnsavedChanges,
-} from "@/components/shared/floating-form-actions";
+import { DashboardSidebarStack } from "@/components/shared/dashboard-layout";
+import { FloatingFormActions } from "@/components/shared/floating-form-actions";
 import { QuotePreview } from "@/features/quotes/components/quote-preview";
 import type {
-  DashboardQuoteLibraryEntry,
   QuoteEditorActionState,
-  QuoteEditorValues,
 } from "@/features/quotes/types";
-import {
-  calculateQuoteEditorTotals,
-  centsToMoneyInput,
-  createQuoteEditorLineItem,
-  createQuoteEditorLineItemValue,
-  isQuoteEditorLineItemBlank,
-  applyTemplateToQuoteForm,
-} from "@/features/quotes/utils";
+import { createQuoteEditorLineItem } from "@/features/quotes/utils";
 import { ApplyTemplateConfirmDialog } from "@/features/quotes/components/apply-template-confirm-dialog";
-import type { AiQuoteDraft, AiQuoteReadiness } from "@/features/quote-drafting/types";
 import { useDeferredRefresh } from "@/hooks/use-deferred-refresh";
 import { getUserSafeErrorMessage } from "@/lib/action-state";
 import { cn } from "@/lib/utils";
 
-import type { QuoteEditorProps, EditorLineItem } from "./types";
-import {
-  cloneQuoteEditorValues,
-  normalizeQuoteEditorValues,
-  areQuoteEditorValuesEqual,
-  getVisibleEditorItems,
-  getQuotePreviewItems,
-  getEffectiveCustomerEmail,
-} from "./utils";
+import type { QuoteEditorProps } from "./types";
+import { cloneQuoteEditorValues } from "./utils";
 import { QuoteDetailsSection } from "./details-section";
 import { QuoteLineItemsSection } from "./line-items-section";
 import { QuotePricingNotesSection } from "./pricing-notes-section";
-
 import { useQuoteEditorAiDraft } from "./use-ai-draft";
 import { useQuoteEditorLineItems } from "./use-line-items";
+import { useQuoteEditorValues } from "./use-editor-values";
+import { useQuoteEditorDerived } from "./use-editor-derived";
+import { useQuoteEditorTemplateActions } from "./use-editor-template";
 
 const initialState: QuoteEditorActionState = {};
 const LazyQuoteLibrarySheet = dynamic(() =>
@@ -81,111 +54,67 @@ export function QuoteEditor({
 }: QuoteEditorProps) {
   const { scheduleRefresh } = useDeferredRefresh();
   const customerFieldsLocked = !!linkedInquiry;
-  const [title, setTitle] = useState(initialValues.title);
-  const [customerName, setCustomerName] = useState(initialValues.customerName);
-  const [customerEmail, setCustomerEmail] = useState(initialValues.customerEmail ?? "");
-  const [customerContactMethod, setCustomerContactMethod] = useState(initialValues.customerContactMethod);
-  const [customerContactHandle, setCustomerContactHandle] = useState(initialValues.customerContactHandle);
-  const [notes, setNotes] = useState(initialValues.notes);
-  const [terms, setTerms] = useState(initialValues.terms);
-  const [validUntil, setValidUntil] = useState(initialValues.validUntil);
-  const [discount, setDiscount] = useState(initialValues.discount);
-  const [discountType, setDiscountType] = useState(initialValues.discountType);
-  const [tax, setTax] = useState(initialValues.tax);
-  const [taxType, setTaxType] = useState(initialValues.taxType);
-  const [taxLabel, setTaxLabel] = useState(initialValues.taxLabel);
-  const [prefersReducedMotion, setPrefersReducedMotion] = useState(false);
-  const [items, setItems] = useState<EditorLineItem[]>(
-    initialValues.items.map((item) => ({ ...item })),
-  );
-  const [aiMissingInfo, setAiMissingInfo] = useState<
-    AiQuoteDraft["missingInfo"]
-  >([]);
-  const [aiReadiness, setAiReadiness] = useState<AiQuoteReadiness | null>(null);
-  const [aiGenerationId, setAiGenerationId] = useState<string | null>(null);
-  const [aiClarificationMessage, setAiClarificationMessage] = useState<
-    string | null
-  >(null);
-  const [isLibraryOpen, setIsLibraryOpen] = useState(false);
-  const [libraryInitialTab, setLibraryInitialTab] = useState<string | null>(null);
-  const [hasLoadedLibrary, setHasLoadedLibrary] = useState(false);
-  const [isAiGenerating, setIsAiGenerating] = useState(false);
-  const [pendingTemplateEntry, setPendingTemplateEntry] = useState<DashboardQuoteLibraryEntry | null>(null);
-  const [savedValues, setSavedValues] = useState(() =>
-    normalizeQuoteEditorValues(initialValues),
-  );
-  const submittedValuesRef = useRef<QuoteEditorValues>(
-    normalizeQuoteEditorValues(initialValues),
-  );
-  const visibleItems = useMemo(() => getVisibleEditorItems(items), [items]);
-  const deferredVisibleItems = useDeferredValue(visibleItems);
-  const deferredDiscount = useDeferredValue(discount);
-  const deferredDiscountType = useDeferredValue(discountType);
-  const deferredTax = useDeferredValue(tax);
-  const deferredTaxType = useDeferredValue(taxType);
-  const serializedItems = useMemo(
-    () =>
-      visibleItems.map((item) => ({
-        id: item.id,
-        description: item.description,
-        quantity: item.quantity,
-        unitPriceInCents: item.unitPrice,
-        aiReview: item.aiReview ?? undefined,
-        aiProductStatus: item.aiProductStatus ?? undefined,
-        aiProductLibraryEntryId: item.aiProductLibraryEntryId ?? undefined,
-        aiProductLibraryItemId: item.aiProductLibraryItemId ?? undefined,
-        aiEvidence: item.aiEvidence ?? undefined,
-      })),
-    [visibleItems],
-  );
-  const previewItems = useMemo(
-    () => getQuotePreviewItems(deferredVisibleItems),
-    [deferredVisibleItems],
-  );
-  const totals = useMemo(
-    () => calculateQuoteEditorTotals(deferredVisibleItems, deferredDiscount, deferredDiscountType, deferredTax, deferredTaxType),
-    [deferredDiscount, deferredDiscountType, deferredTax, deferredTaxType, deferredVisibleItems],
-  );
-  const itemsNeedingReview = useMemo(
-    () =>
-      visibleItems.filter((item) => {
-        if (!item.aiReview?.reviewStatus) return false;
-        return (
-          item.aiReview.reviewStatus === "needs_review" ||
-          item.aiReview.reviewStatus === "no_pricing_found"
-        );
-      }),
-    [visibleItems],
-  );
-    const currentValues = useMemo<QuoteEditorValues>(
-    () => ({
-      title,
-      customerName,
-      customerEmail: getEffectiveCustomerEmail({
-        customerEmail,
-        customerContactMethod,
-        customerContactHandle,
-      }),
-      customerContactMethod,
-      customerContactHandle,
-      notes,
-      terms,
-      validUntil,
-      discount,
-      discountType,
-      tax,
-      taxType,
-      taxLabel,
-      items: visibleItems,
-    }),
-    [customerEmail, customerContactMethod, customerContactHandle, customerName, discount, discountType, tax, taxType, taxLabel, notes, terms, title, validUntil, visibleItems],
-  );
-  const effectiveCustomerEmail = currentValues.customerEmail;
-  const hasUnsavedChanges =
-    showFloatingUnsavedChanges &&
-    !areQuoteEditorValuesEqual(currentValues, savedValues);
-  const { shouldRenderFloatingActions, floatingActionsState } =
-    useFloatingUnsavedChanges(hasUnsavedChanges);
+  const values = useQuoteEditorValues(initialValues);
+  const {
+    aiClarificationMessage,
+    aiGenerationId,
+    aiMissingInfo,
+    aiReadiness,
+    customerContactHandle,
+    customerContactMethod,
+    customerName,
+    discount,
+    discountType,
+    hasLoadedLibrary,
+    isAiGenerating,
+    isLibraryOpen,
+    items,
+    libraryInitialTab,
+    notes,
+    pendingTemplateEntry,
+    prefersReducedMotion,
+    setAiClarificationMessage,
+    setAiGenerationId,
+    setAiMissingInfo,
+    setAiReadiness,
+    setCustomerContactHandle,
+    setCustomerContactMethod,
+    setCustomerName,
+    setDiscount,
+    setDiscountType,
+    setHasLoadedLibrary,
+    setIsAiGenerating,
+    setIsLibraryOpen,
+    setItems,
+    setLibraryInitialTab,
+    setNotes,
+    setSavedValues,
+    setTax,
+    setTaxType,
+    setTerms,
+    setTitle,
+    setValidUntil,
+    submittedValuesRef,
+    tax,
+    taxLabel,
+    taxType,
+    terms,
+    title,
+    validUntil,
+  } = values;
+  const {
+    currentValues,
+    effectiveCustomerEmail,
+    floatingActionsState,
+    hasUnsavedChanges,
+    itemsNeedingReview,
+    previewItems,
+    serializedItems,
+    shouldRenderFloatingActions,
+    totals,
+    visibleItems,
+  } = useQuoteEditorDerived({ showFloatingUnsavedChanges, values });
+
   const [state, formAction, isPending] = useActionState(
     async (prevState: QuoteEditorActionState, formData: FormData) => {
       const nextState = await action(prevState, formData);
@@ -218,14 +147,6 @@ export function QuoteEditor({
     },
     initialState,
   );
-
-  useEffect(() => {
-    const mediaQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const update = () => setPrefersReducedMotion(mediaQuery.matches);
-    update();
-    mediaQuery.addEventListener("change", update);
-    return () => mediaQuery.removeEventListener("change", update);
-  }, []);
 
   const {
     clearLineItemTimers,
@@ -260,109 +181,17 @@ export function QuoteEditor({
     title,
   });
 
-  function resetEditor(values: QuoteEditorValues) {
-    clearLineItemTimers();
-    setTitle(values.title);
-    setCustomerName(values.customerName);
-    setCustomerEmail(values.customerEmail ?? "");
-    setCustomerContactMethod(values.customerContactMethod);
-    setCustomerContactHandle(values.customerContactHandle);
-    setNotes(values.notes);
-    setTerms(values.terms);
-    setValidUntil(values.validUntil);
-    setDiscount(values.discount);
-    setDiscountType(values.discountType);
-    setTax(values.tax);
-    setTaxType(values.taxType);
-    setTaxLabel(values.taxLabel);
-    setItems(values.items.map((item) => ({ ...item })));
-    setAiMissingInfo([]);
-    setAiReadiness(null);
-    setAiGenerationId(null);
-    setAiClarificationMessage(null);
-  }
-
-  function handleCancelChanges() {
-    resetEditor(savedValues);
-  }
-
-  function handleLibraryOpenChange(open: boolean) {
-    if (open) {
-      setHasLoadedLibrary(true);
-    } else {
-      setLibraryInitialTab(null);
-    }
-
-    setIsLibraryOpen(open);
-  }
-
-  function applyTemplate(entry: DashboardQuoteLibraryEntry) {
-    if (entry.kind !== "template" || !entry.title || !entry.validityDays) {
-      return;
-    }
-
-    // Check if the form has meaningful content that would be lost
-    const hasContent =
-      title.trim() !== "" ||
-      items.some((item) => !isQuoteEditorLineItemBlank(item));
-
-    if (hasContent) {
-      // Show confirmation dialog
-      setPendingTemplateEntry(entry);
-      return;
-    }
-
-    executeTemplateApply(entry);
-  }
-
-  function executeTemplateApply(entry: DashboardQuoteLibraryEntry) {
-    if (!entry.title || !entry.validityDays) {
-      return;
-    }
-
-    const templateData = {
-      title: entry.title,
-      notes: entry.notes,
-      terms: entry.terms,
-      validityDays: entry.validityDays,
-      items: entry.items.map((item) => ({
-        id: crypto.randomUUID(),
-        description: item.description,
-        quantity: item.quantity,
-        unitPriceInCents: item.unitPriceInCents,
-      })),
-    };
-
-    const applied = applyTemplateToQuoteForm(templateData, businessDefaults);
-
-    clearLineItemTimers();
-    setTitle(applied.title);
-    setNotes(applied.notes);
-    setTerms(applied.terms);
-    setValidUntil(applied.validUntil);
-    setItems(
-      applied.items.map((item) =>
-        createQuoteEditorLineItemValue({
-          description: item.description,
-          quantity: String(item.quantity),
-          unitPrice: centsToMoneyInput(item.unitPriceInCents),
-        }),
-      ),
-    );
-    setIsLibraryOpen(false);
-    setPendingTemplateEntry(null);
-    toast.success(`Template "${entry.name}" applied.`);
-  }
-
-  function handleConfirmTemplateApply() {
-    if (pendingTemplateEntry) {
-      executeTemplateApply(pendingTemplateEntry);
-    }
-  }
-
-  function handleCancelTemplateApply() {
-    setPendingTemplateEntry(null);
-  }
+  const {
+    applyTemplate,
+    handleCancelChanges,
+    handleCancelTemplateApply,
+    handleConfirmTemplateApply,
+    handleLibraryOpenChange,
+  } = useQuoteEditorTemplateActions({
+    businessDefaults,
+    clearLineItemTimers,
+    values,
+  });
 
   return (
     <form
@@ -514,4 +343,3 @@ export function QuoteEditor({
     </form>
   );
 }
-
