@@ -350,6 +350,12 @@ test.
   600s still in config/SWC-download phase (5.9min) before
   compilation — inconclusive, same conclusion: no runtime
   baseline is obtainable on this machine.
+  Memory-reduced attempts (same day): Windows Turbopack
+  compile-only died in the PostCSS loader at ~60s, webpack
+  compile-only at ~230s (Rust allocator, 0xC0000409), and
+  WSL kali compile-only reached chunk output but failed on
+  missing Linux native binaries (lightningcss) — no route
+  produces a build artifact here with flags/env alone.
   Full `npm run check` re-measured warm at 46.5s (vs the 53.3s
   two-stage record; delta is cache warmth on repeated runs, not a
   config change). Note the tenant-boundary audit allowlist is keyed
