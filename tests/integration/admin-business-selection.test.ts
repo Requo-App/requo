@@ -38,7 +38,7 @@ vi.mock("@/features/admin/confirm", () => ({
   consumePasswordConfirmToken: async () => ({ ok: true }),
 }));
 
-import { manualPlanOverrideAction } from "@/features/admin/mutations-billing";
+import { manualPlanOverrideAction } from "@/features/admin/mutations-billing-manual";
 import { getAdminUserBillingActivity, getAdminUserDetailCore } from "@/features/admin/queries";
 import { adminAuditLogs, businesses, businessSubscriptions, user } from "@/lib/db/schema";
 import { closeTestDb, testDb } from "@/tests/support/db";
