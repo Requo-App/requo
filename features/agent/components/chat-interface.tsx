@@ -1,52 +1,31 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import Link from "next/link";
 import { useChat } from "@ai-sdk/react";
-import {
-  DefaultChatTransport,
-  type UIMessage,
-} from "ai";
-import { Ellipsis, MessageSquarePlus, RotateCcw } from "lucide-react";
+import { DefaultChatTransport, type UIMessage } from "ai";
 
-import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuGroup,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import { BusinessAvatar } from "@/components/shared/business-avatar";
-import { ChatComposer } from "@/components/shared/chat/chat-composer";
 import {
   AttachmentChips,
   AttachmentPickerButton,
 } from "@/components/shared/chat/chat-attachment-picker";
-import {
-  readFilesAsDataAttachments,
-} from "@/components/shared/chat/attachment-text";
-import { ChatJumpToLatest } from "@/components/shared/chat/chat-jump-to-latest";
-import { ChatStatusLine } from "@/components/shared/chat/chat-status-line";
+import { readFilesAsDataAttachments } from "@/components/shared/chat/attachment-text";
 import { useChatScroll } from "@/components/shared/chat/use-chat-scroll";
 import { MadeWithRequo } from "@/components/shared/made-with-requo";
 import { createAgentSessionAction } from "@/features/agent/actions-session";
-import {
-  ProposedInquiryCard,
-} from "@/features/agent/components/proposed-inquiry-card";
 
 import {
   cleanProposalForSend,
   findActiveTool,
-  friendlyAgentError,
   isSessionGone,
   sessionKey,
   toolLabel,
   toTurns,
 } from "./chat-interface-utils";
 import { ReplyTurn, VisitorTurn } from "./chat-interface-turns";
-
+import { ChatHeader } from "./chat-interface-header";
+import { ChatEmptyState } from "./chat-interface-empty";
+import { ChatComposerFooter } from "./chat-interface-footer";
+import { ChatTranscriptExtras } from "./chat-interface-extras";
 import { useChatProposalActions } from "./use-chat-proposal";
 import { useRestoreAgentTranscript } from "./use-restore-transcript";
 
@@ -331,52 +310,13 @@ export function ChatInterface({
 
   return (
     <div className="flex h-svh flex-col overflow-hidden bg-background">
-      {/* Slim header: whose chat this is, and nothing else. */}
-      <header className="flex shrink-0 items-center gap-3 border-b bg-background px-4 py-3 sm:px-6">
-        <BusinessAvatar
-          loading="eager"
-          logoUrl={businessLogoUrl}
-          name={businessName}
-        />
-        <p className="min-w-0 truncate text-sm leading-tight font-semibold">
-          {businessName}
-        </p>
-        {!isEmpty ? (
-          <div className="ml-auto flex shrink-0 items-center gap-1">
-            <Button
-              onClick={handleNewChat}
-              size="sm"
-              type="button"
-              variant="ghost"
-            >
-              <MessageSquarePlus data-icon="inline-start" />
-              New chat
-            </Button>
-            {fallbackFormHref ? (
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button
-                    aria-label="More options"
-                    size="icon-sm"
-                    type="button"
-                    variant="ghost"
-                  >
-                    <Ellipsis />
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end">
-                  <DropdownMenuGroup>
-                    <DropdownMenuItem asChild>
-                      <Link href={fallbackFormHref}>Use inquiry form</Link>
-                    </DropdownMenuItem>
-                  </DropdownMenuGroup>
-                </DropdownMenuContent>
-              </DropdownMenu>
-            ) : null}
-          </div>
-        ) : null}
-      </header>
-
+      <ChatHeader
+        businessLogoUrl={businessLogoUrl}
+        businessName={businessName}
+        fallbackFormHref={fallbackFormHref}
+        handleNewChat={handleNewChat}
+        isEmpty={isEmpty}
+      />
       {/* Transcript fills the pane; the composer overlays the bottom so only
           the input box covers messages. */}
       <div
@@ -392,63 +332,20 @@ export function ChatInterface({
         >
           <div className="chat-stage-transcript-inner mx-auto flex w-full max-w-3xl flex-1 flex-col gap-7 pt-6 pb-2">
             {isEmpty ? (
-              <div className="motion-card-enter my-auto flex w-full flex-col items-center gap-5 py-6 text-center">
-                <BusinessAvatar
-                  loading="eager"
-                  logoUrl={businessLogoUrl}
-                  name={businessName}
-                  size="lg"
-                />
-                <p className="text-xl font-medium tracking-tight text-balance sm:text-2xl">
-                  How can we help?
-                </p>
-                {fallbackFormHref ? (
-                  <p className="motion-delay-2 text-center text-xs text-muted-foreground">
-                    Prefer a form?{" "}
-                    <Link
-                      className="underline underline-offset-4 hover:text-foreground"
-                      href={fallbackFormHref}
-                    >
-                      Use the inquiry form
-                    </Link>
-                  </p>
-                ) : null}
-                <div className="w-full">
-                  {composerChips}
-                  <ChatComposer
-                    actions={composerActions}
-                    ariaLabel={`Message ${businessName}`}
-                    autoFocus
-                    busy={isLoading}
-                    disabled={minting}
-                    maxLength={2000}
-                    onStop={stop}
-                    onSubmit={(text) => void handleSend(text)}
-                    onValueChange={setInput}
-                    placeholder="Tell us what you're looking for"
-                    value={input}
-                  />
-                </div>
-                {recommendations.length > 0 ? (
-                  <div className="w-full">
-                    <p className="px-1 pb-1 text-left text-sm font-medium text-foreground">
-                      Recommended for you
-                    </p>
-                    <div className="flex flex-col divide-y divide-border/60">
-                      {recommendations.map((prompt) => (
-                        <button
-                          className="group flex w-full items-center gap-2 truncate px-1 py-2.5 text-left text-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                          key={prompt}
-                          onClick={() => void handleSend(prompt)}
-                          type="button"
-                        >
-                          <span className="truncate">{prompt}</span>
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                ) : null}
-              </div>
+              <ChatEmptyState
+                businessLogoUrl={businessLogoUrl}
+                businessName={businessName}
+                composerActions={composerActions}
+                composerChips={composerChips}
+                fallbackFormHref={fallbackFormHref}
+                handleSend={handleSend}
+                input={input}
+                isLoading={isLoading}
+                minting={minting}
+                recommendations={recommendations}
+                setInput={setInput}
+                stop={stop}
+              />
             ) : null}
 
             {turns.map((turn) =>
@@ -463,91 +360,42 @@ export function ChatInterface({
               ),
             )}
 
-            {stagedProposal && cardValues ? (
-              <ProposedInquiryCard
-                approving={approving}
-                discarding={discarding}
-                onApprove={() => void handleApprove()}
-                onDiscard={() => void handleDiscard()}
-                onValuesChange={setCardValues}
-                proposal={stagedProposal}
-                serverError={proposalError}
-                values={cardValues}
-              />
-            ) : proposalError && !stagedProposal ? (
-              <p className="text-sm text-destructive-ink" role="alert">
-                {proposalError}
-              </p>
-            ) : null}
-
-            {statusLabel ? <ChatStatusLine label={statusLabel} /> : null}
-
-            {noticeText ? (
-              <Alert variant="destructive">
-                <AlertDescription>{noticeText}</AlertDescription>
-              </Alert>
-            ) : null}
-
-            {error && !noticeText ? (
-              <Alert variant="destructive">
-                <AlertDescription>
-                  <span className="inline-flex flex-wrap items-center gap-2">
-                    {friendlyAgentError(error.message || "")}
-                    {fallbackFormHref ? (
-                      <Link
-                        className="underline underline-offset-4 hover:text-foreground"
-                        href={fallbackFormHref}
-                      >
-                        Use the inquiry form
-                      </Link>
-                    ) : null}
-                    <Button
-                      aria-label="Retry response"
-                      onClick={() =>
-                        void regenerate({
-                          // The session token travels with the retry. Without
-                          // it the request had no token and the server
-                          // answered 400, so the button could never work.
-                          body: { sessionToken: tokenRef.current ?? "" },
-                        })
-                      }
-                      size="icon-xs"
-                      type="button"
-                      variant="ghost"
-                    >
-                      <RotateCcw />
-                    </Button>
-                  </span>
-                </AlertDescription>
-              </Alert>
-            ) : null}
+            <ChatTranscriptExtras
+              approving={approving}
+              cardValues={cardValues}
+              discarding={discarding}
+              error={error}
+              fallbackFormHref={fallbackFormHref}
+              handleApprove={handleApprove}
+              handleDiscard={handleDiscard}
+              noticeText={noticeText}
+              proposalError={proposalError}
+              regenerate={regenerate}
+              setCardValues={setCardValues}
+              stagedProposal={stagedProposal}
+              statusLabel={statusLabel}
+              tokenRef={tokenRef}
+            />
           </div>
         </div>
 
         {!isEmpty ? (
-          <div className="chat-composer-footer z-10 px-4 pt-2 pb-[max(1rem,env(safe-area-inset-bottom))] sm:px-6">
-            {detached ? <ChatJumpToLatest onJump={jumpToLatest} /> : null}
-            <div className="mx-auto w-full max-w-3xl">
-              {composerChips}
-              <ChatComposer
-                actions={composerActions}
-                ariaLabel={`Message ${businessName}`}
-                busy={isLoading}
-                disabled={minting}
-                maxLength={2000}
-                onStop={stop}
-                onSubmit={(text) => void handleSend(text)}
-                onValueChange={setInput}
-                placeholder="Tell us what you're looking for"
-                value={input}
-              />
-            </div>
-          </div>
+          <ChatComposerFooter
+            businessName={businessName}
+            composerActions={composerActions}
+            composerChips={composerChips}
+            detached={detached}
+            handleSend={handleSend}
+            input={input}
+            isLoading={isLoading}
+            jumpToLatest={jumpToLatest}
+            minting={minting}
+            setInput={setInput}
+            stop={stop}
+          />
         ) : null}
-
         <div aria-hidden="true" />
       </div>
-
       {showWatermark ? (
         <div className="flex shrink-0 justify-center pb-4">
           <MadeWithRequo className="static" />
@@ -556,8 +404,3 @@ export function ChatInterface({
     </div>
   );
 }
-
-// ---------------------------------------------------------------------------
-// Turns
-// ---------------------------------------------------------------------------
-
