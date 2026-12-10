@@ -461,6 +461,7 @@ import {
   isRecord,
   readBool,
   readEnv,
+  readFileConfig,
   readJson,
   readList,
   stripComments,
@@ -654,6 +655,16 @@ import {
 } from "@/lib/ai/capacity-selector-selection";
 import { mirrorCapacity } from "@/lib/ai/capacity-selector-usage";
 import { EMBEDDING_MODEL_ID } from "@/lib/ai/embedding-constants";
+import {
+  ADJUST_COUNTER_SCRIPT,
+  parseCounterWrite,
+  RESERVE_SCRIPT,
+  WINDOW_TTL_SKEW_MS,
+} from "@/lib/ai/cache-layer-shared";
+import { AGENT_SYSTEM_USER_ID } from "@/features/agent/orchestrator-shared";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
 
 const NUM_RUNS = 100;
 
@@ -14285,5 +14296,297 @@ describe("email template dispatch/default gaps (round 72)", () => {
     expect(
       getDefaultContentForBlockType(["cta", "x"] as never, "quote"),
     ).toBe("");
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Round 73: cache counter-write parsing, agent sentinel id, file config.
+// (features/invoices/mutations.ts exports no pure helpers — every export is
+// DB-touching and its numeric helpers are module-private; the remaining
+// queries-overview exports are likewise DB/async, the pure trio pinned in
+// round 70.)
+// ---------------------------------------------------------------------------
+
+describe("cache counter-write parsing and window skew (round 73)", () => {
+  function parseCounterWriteOracle73(
+    raw: unknown,
+  ): { applied: boolean; value: number } | null {
+    if (!Array.isArray(raw) || raw.length < 2) return null;
+    const value = Number(raw[1]);
+    if (!Number.isFinite(value)) return null;
+    return { applied: Number(raw[0]) === 1, value };
+  }
+
+  it("parseCounterWrite accepts only arrays of length >= 2 with a finite numeric second element", () => {
+    const scalar73 = fc.oneof(
+      fc.integer({ min: -1000, max: 1000 }),
+      fc.double(),
+      fc.boolean(),
+      fc.constantFrom("1", "0", "2", " 3 ", "", "abc", "1e3", "0x10"),
+      fc.constant(null),
+      fc.constant(undefined),
+    );
+    fc.assert(
+      fc.property(
+        fc.record({
+          raw: fc.oneof(
+            fc.constantFrom(null, undefined, 42, "nope", true, {}),
+            fc.array(scalar73, { maxLength: 4 }),
+          ),
+        }),
+        ({ raw }) => {
+          expect(parseCounterWrite(raw)).toEqual(
+            parseCounterWriteOracle73(raw),
+          );
+        },
+      ),
+      { numRuns: NUM_RUNS },
+    );
+    expect(parseCounterWrite([1, 42])).toEqual({ applied: true, value: 42 });
+    expect(parseCounterWrite([0, 42])).toEqual({ applied: false, value: 42 });
+    expect(parseCounterWrite([2, 42])).toEqual({ applied: false, value: 42 });
+    expect(parseCounterWrite(["1", "7"])).toEqual({ applied: true, value: 7 });
+    expect(parseCounterWrite([true, 5])).toEqual({ applied: true, value: 5 });
+    expect(parseCounterWrite([1, 5, "extra"])).toEqual({
+      applied: true,
+      value: 5,
+    });
+    expect(parseCounterWrite([1])).toBeNull();
+    expect(parseCounterWrite([])).toBeNull();
+    expect(parseCounterWrite([1, "abc"])).toBeNull();
+    expect(parseCounterWrite([1, Number.NaN])).toBeNull();
+    expect(parseCounterWrite([1, Number.POSITIVE_INFINITY])).toBeNull();
+    expect(parseCounterWrite("nope")).toBeNull();
+    expect(parseCounterWrite(null)).toBeNull();
+  });
+
+  it("WINDOW_TTL_SKEW_MS pins at 1000 and drives belongsToNewerWindow plus the adjust script", () => {
+    expect(WINDOW_TTL_SKEW_MS).toBe(1_000);
+    fc.assert(
+      fc.property(
+        fc.record({
+          remaining: fc.integer({ min: -2000, max: 10_000_000 }),
+          maxRemaining: fc.integer({ min: -2000, max: 10_000_000 }),
+        }),
+        ({ remaining, maxRemaining }) => {
+          expect(belongsToNewerWindow(remaining, maxRemaining)).toBe(
+            remaining > maxRemaining + WINDOW_TTL_SKEW_MS,
+          );
+        },
+      ),
+      { numRuns: NUM_RUNS },
+    );
+    expect(ADJUST_COUNTER_SCRIPT).toContain(
+      `maxRemaining + ${WINDOW_TTL_SKEW_MS}`,
+    );
+    expect(ADJUST_COUNTER_SCRIPT).toContain("1000");
+    expect(ADJUST_COUNTER_SCRIPT).toContain('redis.call("PTTL", KEYS[1])');
+    expect(ADJUST_COUNTER_SCRIPT).toContain("return {1, seed}");
+    expect(ADJUST_COUNTER_SCRIPT).toContain("return {0, value}");
+    expect(RESERVE_SCRIPT).toContain("return {0, i}");
+    expect(RESERVE_SCRIPT).toContain("return {1, unpack(values)}");
+  });
+});
+
+describe("agent system user id pin (round 73)", () => {
+  it("AGENT_SYSTEM_USER_ID is the exact persisted sentinel", () => {
+    fc.assert(
+      fc.property(fc.record({ ignored: fc.string({ maxLength: 10 }) }), () => {
+        expect(AGENT_SYSTEM_USER_ID).toBe("system:ai-agent");
+      }),
+      { numRuns: NUM_RUNS },
+    );
+    expect(AGENT_SYSTEM_USER_ID).toMatch(/^system:[a-z][a-z-]*$/);
+  });
+});
+
+describe("readFileConfig gaps (round 73)", () => {
+  function withFileConfigEnv73(value: string | undefined, fn: () => void): void {
+    const name = "REQUO_CONFIG_FILE";
+    const had = Object.hasOwn(process.env, name);
+    const prev = process.env[name];
+    if (value === undefined) delete process.env[name];
+    else process.env[name] = value;
+    try {
+      fn();
+    } finally {
+      if (had && prev !== undefined) process.env[name] = prev;
+      else delete process.env[name];
+    }
+  }
+
+  function stripCommentsOracle73(value: unknown): unknown {
+    if (Array.isArray(value)) return value.map(stripCommentsOracle73);
+    if (typeof value !== "object" || value === null) return value;
+    const out: Record<string, unknown> = {};
+    for (const [key, item] of Object.entries(value)) {
+      if (key.startsWith("$")) continue;
+      out[key] = stripCommentsOracle73(item);
+    }
+    return out;
+  }
+
+  function withTempConfigFile73(fn: (filePath: string) => void): void {
+    const dir = mkdtempSync(path.join(tmpdir(), "requo-config73-"));
+    try {
+      fn(path.join(dir, "config.json"));
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }
+
+  it("returns a fresh {} when REQUO_CONFIG_FILE is absent or blank", () => {
+    fc.assert(
+      fc.property(
+        fc.record({
+          raw: fc.oneof(
+            fc.constant(undefined),
+            fc.constantFrom("", "   ", "\t"),
+          ),
+        }),
+        ({ raw }) => {
+          withFileConfigEnv73(raw, () => {
+            const first = readFileConfig();
+            expect(first).toEqual({});
+            expect(readFileConfig()).not.toBe(first);
+          });
+        },
+      ),
+      { numRuns: NUM_RUNS },
+    );
+  });
+
+  it("parses a JSON object file, strips $-keys recursively, and resolves relative paths", () => {
+    withTempConfigFile73((filePath) => {
+      const leaf73: fc.Arbitrary<unknown> = fc.oneof(
+        fc.integer({ min: -100, max: 100 }),
+        fc.string({ maxLength: 8 }),
+        fc.boolean(),
+        fc.constant(null),
+      );
+      const value73: fc.Arbitrary<unknown> = fc.oneof(
+        leaf73,
+        fc.array(leaf73, { maxLength: 3 }),
+        fc.record({ inner: leaf73, $hidden: leaf73 }),
+      );
+      const key73 = fc.oneof(
+        fc.constantFrom("a", "b", "$comment", "$schema", "nested"),
+        fc.string({ maxLength: 6 }).filter((s) => s.length > 0),
+      );
+      const payload73 = fc
+        .array(fc.tuple(key73, value73), { maxLength: 4 })
+        .map((pairs) => Object.fromEntries(pairs));
+      fc.assert(
+        fc.property(fc.record({ payload: payload73 }), ({ payload }) => {
+          const text = JSON.stringify(payload);
+          writeFileSync(filePath, text, "utf8");
+          const expected = stripCommentsOracle73(JSON.parse(text) as unknown);
+          withFileConfigEnv73(filePath, () => {
+            expect(readFileConfig()).toEqual(expected);
+          });
+          withFileConfigEnv73(path.relative(process.cwd(), filePath), () => {
+            expect(readFileConfig()).toEqual(expected);
+          });
+        }),
+        { numRuns: NUM_RUNS },
+      );
+    });
+  });
+
+  it("rejects non-object JSON roots with the exact message", () => {
+    withTempConfigFile73((filePath) => {
+      fc.assert(
+        fc.property(
+          fc.record({
+            text: fc.oneof(
+              fc.constantFrom("[]", "[1,2]", '"text"', "42", "true", "null", "3.5"),
+              fc
+                .array(fc.integer({ min: -9, max: 99 }), { maxLength: 3 })
+                .map((values) => JSON.stringify(values)),
+            ),
+          }),
+          ({ text }) => {
+            writeFileSync(filePath, text, "utf8");
+            withFileConfigEnv73(filePath, () => {
+              let thrown: unknown;
+              try {
+                readFileConfig();
+              } catch (error) {
+                thrown = error;
+              }
+              expect(thrown).toBeInstanceOf(ConfigError);
+              expect((thrown as Error).message).toBe(
+                "REQUO_CONFIG_FILE must contain a JSON object.",
+              );
+            });
+          },
+        ),
+        { numRuns: NUM_RUNS },
+      );
+    });
+  });
+
+  it("wraps invalid JSON and unreadable files in prefixed ConfigErrors keyed to the trimmed env value", () => {
+    withTempConfigFile73((filePath) => {
+      fc.assert(
+        fc.property(
+          fc.record({
+            text: fc.oneof(
+              fc.constantFrom("", "{", "{bad", "[1,", "{'a':1}", "not json"),
+              fc
+                .string({ maxLength: 10 })
+                .map((s) => `{${s}`)
+                .filter((text) => {
+                  try {
+                    JSON.parse(text);
+                    return false;
+                  } catch {
+                    return true;
+                  }
+                }),
+            ),
+          }),
+          ({ text }) => {
+            writeFileSync(filePath, text, "utf8");
+            withFileConfigEnv73(`  ${filePath}  `, () => {
+              let thrown: unknown;
+              try {
+                readFileConfig();
+              } catch (error) {
+                thrown = error;
+              }
+              expect(thrown).toBeInstanceOf(ConfigError);
+              expect(
+                (
+                  thrown as Error
+                ).message.startsWith(
+                  `REQUO_CONFIG_FILE="${filePath}" must be valid JSON: `,
+                ),
+              ).toBe(true);
+            });
+          },
+        ),
+        { numRuns: NUM_RUNS },
+      );
+      const missing = `${filePath}.missing`;
+      withFileConfigEnv73(` ${missing} `, () => {
+        let thrown: unknown;
+        try {
+          readFileConfig();
+        } catch (error) {
+          thrown = error;
+        }
+        expect(thrown).toBeInstanceOf(ConfigError);
+        expect(
+          (thrown as Error).message.startsWith(
+            `REQUO_CONFIG_FILE="${missing}" could not be read: `,
+          ),
+        ).toBe(true);
+      });
+      writeFileSync(filePath, '{"ok":true}', "utf8");
+      withFileConfigEnv73(`  ${filePath}\t`, () => {
+        expect(readFileConfig()).toEqual({ ok: true });
+      });
+    });
   });
 });
