@@ -661,6 +661,8 @@ import {
   RESERVE_SCRIPT,
   WINDOW_TTL_SKEW_MS,
 } from "@/lib/ai/cache-layer-shared";
+import { generateAssistantTitle } from "@/features/assistant/session-service";
+import { calculateTotals } from "@/features/invoices/mutations-shared";
 import { AGENT_SYSTEM_USER_ID } from "@/features/agent/orchestrator-shared";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -14588,5 +14590,373 @@ describe("readFileConfig gaps (round 73)", () => {
         expect(readFileConfig()).toEqual({ ok: true });
       });
     });
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Round 74: assistant title helper, invoice line totals, cache Lua script
+// bodies, and the text-content slot backfill in the email normalizers.
+// (The remaining session-service exports are DB/session-touching; the email
+// slot/dispatch helpers stay module-private, so they are pinned through the
+// exported per-kind normalizers.)
+// ---------------------------------------------------------------------------
+
+describe("assistant title helper invariants (round 74)", () => {
+  function generateAssistantTitleOracle74(firstMessage: string): string {
+    const singleLine = firstMessage.replace(/\s+/g, " ").trim();
+    if (singleLine.length <= 60) return singleLine || "New conversation";
+    return `${singleLine.slice(0, 57).trimEnd()}…`;
+  }
+
+  it("collapses whitespace, falls back when blank, caps at 60 units, and ellipsizes past 60", () => {
+    fc.assert(
+      fc.property(
+        fc.record({ message: fc.string({ maxLength: 200 }) }),
+        ({ message }) => {
+          const result = generateAssistantTitle(message);
+          expect(result).toBe(generateAssistantTitleOracle74(message));
+          expect(result.length).toBeLessThanOrEqual(60);
+          expect(result.length).toBeGreaterThan(0);
+          expect(result).toBe(result.trim());
+          expect(result).not.toMatch(/[\t\n\r\f\v]/);
+          expect(result).not.toMatch(/ {2,}/);
+        },
+      ),
+      { numRuns: NUM_RUNS },
+    );
+    expect(generateAssistantTitle("")).toBe("New conversation");
+    expect(generateAssistantTitle("  \n\t  ")).toBe("New conversation");
+    expect(generateAssistantTitle("a".repeat(60))).toBe("a".repeat(60));
+    expect(generateAssistantTitle("a".repeat(61))).toBe(`${"a".repeat(57)}…`);
+    expect(generateAssistantTitle("a".repeat(61))).toHaveLength(58);
+    // The 57-char slice lands on the collapsed space, so trimEnd shortens
+    // the kept prefix to 56 chars before the ellipsis.
+    expect(
+      generateAssistantTitle(`${"a".repeat(56)} ${"b".repeat(10)}`),
+    ).toBe(`${"a".repeat(56)}…`);
+    expect(generateAssistantTitle("hello\n\t world  again")).toBe(
+      "hello world again",
+    );
+  });
+});
+
+describe("invoice calculateTotals invariants (round 74)", () => {
+  it("sums exact integer line totals verbatim with fresh uuid ids, trimmed descriptions, and positions (no clamp: discount may drive the total negative)", () => {
+    const item74 = fc.record({
+      description: fc.string({ maxLength: 12 }),
+      quantity: fc.integer({ min: 0, max: 1000 }),
+      unitPriceInCents: fc.integer({ min: 0, max: 2_000_000 }),
+    });
+    fc.assert(
+      fc.property(
+        fc.record({
+          items: fc.array(item74, { maxLength: 6 }),
+          discountInCents: fc.integer({ min: 0, max: 10_000_000 }),
+          taxInCents: fc.integer({ min: 0, max: 10_000_000 }),
+        }),
+        ({ items, discountInCents, taxInCents }) => {
+          const before = items.map((item) => ({ ...item }));
+          const result = calculateTotals(items, discountInCents, taxInCents);
+          expect(items).toEqual(before);
+          const expectedSubtotal = items.reduce(
+            (sum, item) => sum + item.quantity * item.unitPriceInCents,
+            0,
+          );
+          expect(result.subtotalInCents).toBe(expectedSubtotal);
+          expect(result.discountInCents).toBe(discountInCents);
+          expect(result.taxInCents).toBe(taxInCents);
+          // No clamp in this helper: the schema/DB layer owns the
+          // discount <= subtotal rule, so an over-large discount passes
+          // straight through to a negative total.
+          expect(result.totalInCents).toBe(
+            expectedSubtotal - discountInCents + taxInCents,
+          );
+          expect(result.items).toHaveLength(items.length);
+          const ids = new Set<string>();
+          result.items.forEach((item, index) => {
+            const source = items[index];
+            expect(item).not.toBe(source);
+            expect(item.id).toMatch(
+              /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,
+            );
+            ids.add(item.id);
+            expect(item.description).toBe(source.description.trim());
+            expect(item.quantity).toBe(source.quantity);
+            expect(item.unitPriceInCents).toBe(source.unitPriceInCents);
+            expect(item.lineTotalInCents).toBe(
+              source.quantity * source.unitPriceInCents,
+            );
+            expect(Number.isInteger(item.lineTotalInCents)).toBe(true);
+            expect(item.position).toBe(index);
+          });
+          expect(ids.size).toBe(items.length);
+        },
+      ),
+      { numRuns: NUM_RUNS },
+    );
+    expect(calculateTotals([], 100, 30).totalInCents).toBe(-70);
+    expect(calculateTotals([], 100, 30).subtotalInCents).toBe(0);
+  });
+
+  it("characterized: fractional and negative inputs pass through unrounded and unclamped (integer/money bounds are schema-enforced, not helper-enforced)", () => {
+    fc.assert(
+      fc.property(
+        fc.record({
+          items: fc.array(
+            fc.record({
+              description: fc.string({ maxLength: 8 }),
+              quantityTenths: fc.integer({ min: -30, max: 50 }),
+              priceTenths: fc.integer({ min: -30, max: 500 }),
+            }),
+            { maxLength: 5 },
+          ),
+          discountTenths: fc.integer({ min: -100, max: 1000 }),
+          taxTenths: fc.integer({ min: -100, max: 1000 }),
+        }),
+        ({ items, discountTenths, taxTenths }) => {
+          const discountInCents = discountTenths / 10;
+          const taxInCents = taxTenths / 10;
+          const inputs = items.map((item) => ({
+            description: item.description,
+            quantity: item.quantityTenths / 10,
+            unitPriceInCents: item.priceTenths / 10,
+          }));
+          const result = calculateTotals(inputs, discountInCents, taxInCents);
+          const expectedSubtotal = inputs.reduce(
+            (sum, item) => sum + item.quantity * item.unitPriceInCents,
+            0,
+          );
+          expect(result.subtotalInCents).toBe(expectedSubtotal);
+          expect(result.discountInCents).toBe(discountInCents);
+          expect(result.taxInCents).toBe(taxInCents);
+          expect(result.totalInCents).toBe(
+            expectedSubtotal - discountInCents + taxInCents,
+          );
+          result.items.forEach((item, index) => {
+            const source = inputs[index];
+            expect(item.lineTotalInCents).toBe(
+              source.quantity * source.unitPriceInCents,
+            );
+            expect(item.description).toBe(source.description.trim());
+          });
+        },
+      ),
+      { numRuns: NUM_RUNS },
+    );
+    const fractional = calculateTotals(
+      [{ description: " x ", quantity: 1.5, unitPriceInCents: 33.3 }],
+      0,
+      0,
+    );
+    expect(fractional.items[0].lineTotalInCents).toBe(1.5 * 33.3);
+    expect(fractional.items[0].description).toBe("x");
+    expect(fractional.totalInCents).toBe(1.5 * 33.3);
+  });
+});
+
+describe("cache Lua script bodies (round 74)", () => {
+  function expectFragmentsInOrder74(
+    script: string,
+    fragments: readonly string[],
+  ): void {
+    let cursor = 0;
+    for (const fragment of fragments) {
+      const index = script.indexOf(fragment, cursor);
+      expect(index).toBeGreaterThanOrEqual(0);
+      cursor = index + fragment.length;
+    }
+  }
+
+  function countOccurrences74(script: string, needle: string): number {
+    return script.split(needle).length - 1;
+  }
+
+  it("ADJUST_COUNTER_SCRIPT keeps the ARGV mapping, seed/set branch, newer-window branch, and negative clamp in order", () => {
+    fc.assert(
+      fc.property(
+        fc.record({ probe: fc.integer({ min: 0, max: 1000 }) }),
+        () => {
+          expect(ADJUST_COUNTER_SCRIPT.trim().startsWith("local current")).toBe(
+            true,
+          );
+          expectFragmentsInOrder74(ADJUST_COUNTER_SCRIPT, [
+            'local current = redis.call("GET", KEYS[1])',
+            "local delta = tonumber(ARGV[1])",
+            "local ttl = tonumber(ARGV[2])",
+            "local seed = tonumber(ARGV[3])",
+            "local heldForMs = tonumber(ARGV[4]) or 0",
+            "if not current then",
+            "if seed > 0 then",
+            'redis.call("SET", KEYS[1], seed, "EX", ttl)',
+            "return {1, seed}",
+            "local value = tonumber(current) or 0",
+            "local maxRemaining = ttl * 1000 - heldForMs",
+            'local remaining = redis.call("PTTL", KEYS[1])',
+            "if remaining < 0 or remaining > maxRemaining + 1000 then",
+            "if delta > 0 and seed > 0 then",
+            'redis.call("INCRBY", KEYS[1], seed)',
+            "return {1, value + seed}",
+            "return {0, value}",
+            'local next = redis.call("INCRBY", KEYS[1], delta)',
+            "if next < 0 then",
+            'redis.call("SET", KEYS[1], 0, "KEEPTTL")',
+            "return {1, 0}",
+            "return {1, next}",
+          ]);
+          expect(
+            countOccurrences74(ADJUST_COUNTER_SCRIPT, 'redis.call("INCRBY", KEYS[1],'),
+          ).toBe(2);
+          expect(
+            countOccurrences74(ADJUST_COUNTER_SCRIPT, 'redis.call("SET", KEYS[1],'),
+          ).toBe(2);
+          expect(countOccurrences74(ADJUST_COUNTER_SCRIPT, '"PTTL"')).toBe(1);
+          expect(ADJUST_COUNTER_SCRIPT).not.toContain('"EXPIRE"');
+          expect(ADJUST_COUNTER_SCRIPT).not.toContain("unpack(values)");
+        },
+      ),
+      { numRuns: NUM_RUNS },
+    );
+  });
+
+  it("RESERVE_SCRIPT keeps the two-phase triple-ARGV scan, limit refusal, and first-write EXPIRE in order", () => {
+    fc.assert(
+      fc.property(
+        fc.record({ probe: fc.integer({ min: 0, max: 1000 }) }),
+        () => {
+          expect(RESERVE_SCRIPT.trim().startsWith("local values = {}")).toBe(
+            true,
+          );
+          expectFragmentsInOrder74(RESERVE_SCRIPT, [
+            "local values = {}",
+            "for i = 1, #KEYS do",
+            "local base = (i - 1) * 3",
+            "local limit = tonumber(ARGV[base + 1])",
+            "local amount = tonumber(ARGV[base + 2])",
+            'local current = tonumber(redis.call("GET", KEYS[i])) or 0',
+            "if limit >= 0 and current + amount > limit then",
+            "return {0, i}",
+            "for i = 1, #KEYS do",
+            "local base = (i - 1) * 3",
+            "local amount = tonumber(ARGV[base + 2])",
+            "local ttl = tonumber(ARGV[base + 3])",
+            'local next = redis.call("INCRBY", KEYS[i], amount)',
+            "if next == amount then",
+            'redis.call("EXPIRE", KEYS[i], ttl)',
+            "table.insert(values, next)",
+            "return {1, unpack(values)}",
+          ]);
+          expect(
+            countOccurrences74(RESERVE_SCRIPT, 'redis.call("GET", KEYS[i])'),
+          ).toBe(1);
+          expect(
+            countOccurrences74(RESERVE_SCRIPT, 'redis.call("INCRBY", KEYS[i],'),
+          ).toBe(1);
+          expect(
+            countOccurrences74(RESERVE_SCRIPT, 'redis.call("EXPIRE", KEYS[i], ttl)'),
+          ).toBe(1);
+          expect(RESERVE_SCRIPT).not.toContain('"PTTL"');
+          expect(RESERVE_SCRIPT).not.toContain("KEEPTTL");
+        },
+      ),
+      { numRuns: NUM_RUNS },
+    );
+  });
+});
+
+describe("email text-content slot backfill (round 74)", () => {
+  function normalize74(kind: string, stored: unknown) {
+    if (kind === "invoice") return normalizeInvoiceEmailTemplate(stored as never);
+    if (kind === "follow-up")
+      return normalizeQuoteFollowUpTemplate(stored as never);
+    return normalizeQuoteEmailTemplate(stored as never);
+  }
+
+  it("slot types backfill the per-kind default only for non-string content, keep string content verbatim (including blank), and let the CTA stage replace blank CTA labels", () => {
+    const slotTypes74 = ["greeting", "intro", "text", "cta", "closing"] as const;
+    fc.assert(
+      fc.property(
+        fc.record({
+          kind: fc.constantFrom("quote", "invoice", "follow-up"),
+          type: fc.constantFrom(...slotTypes74),
+          content: fc.oneof(
+            fc.constant(undefined),
+            fc.constant(null),
+            fc.integer({ min: -9, max: 99 }),
+            fc.boolean(),
+            fc.string({ maxLength: 24 }),
+            fc.constantFrom("", "   ", " padded "),
+          ),
+        }),
+        ({ kind, type, content }) => {
+          const result = normalize74(kind, {
+            version: 2,
+            subject: "s",
+            blocks: [{ type, id: "slot0", content }],
+          });
+          const found = result.blocks.find((block) => block.type === type);
+          expect(found).toBeDefined();
+          const slotDefault = getDefaultContentForBlockType(type, kind);
+          let expected =
+            typeof content === "string"
+              ? content.slice(0, 2000)
+              : slotDefault;
+          // The later CTA pass (not the slot fill) replaces a blank first
+          // CTA's label with the kind default; other slots keep blanks.
+          if (type === "cta" && !expected.trim()) expected = slotDefault;
+          expect(found && Object.hasOwn(found, "content")).toBe(true);
+          expect(found?.content).toBe(expected);
+        },
+      ),
+      { numRuns: NUM_RUNS },
+    );
+  });
+
+  it("non-slot types never gain a content key from absent/non-string content", () => {
+    const pairs74 = [
+      ["invoice", "summary"],
+      ["invoice", "line-items"],
+      ["invoice", "totals"],
+      ["invoice", "notes"],
+      ["invoice", "signature"],
+      ["invoice", "payment-terms"],
+      ["invoice", "divider"],
+      ["invoice", "spacer"],
+      ["quote", "summary"],
+      ["quote", "line-items"],
+      ["quote", "totals"],
+      ["quote", "notes"],
+      ["quote", "signature"],
+      ["quote", "divider"],
+      ["quote", "spacer"],
+      ["follow-up", "signature"],
+      ["follow-up", "divider"],
+      ["follow-up", "spacer"],
+    ] as const;
+    fc.assert(
+      fc.property(
+        fc.record({
+          pair: fc.constantFrom(...pairs74),
+          content: fc.oneof(
+            fc.constant(undefined),
+            fc.constant(null),
+            fc.integer({ min: -9, max: 99 }),
+            fc.boolean(),
+          ),
+        }),
+        ({ pair, content }) => {
+          const [kind, type] = pair as readonly [string, string];
+          const result = normalize74(kind, {
+            version: 2,
+            subject: "s",
+            blocks: [{ type, id: "slot0", content }],
+          });
+          const found = result.blocks.find((block) => block.type === type);
+          expect(found).toBeDefined();
+          expect(found && Object.hasOwn(found, "content")).toBe(false);
+          expect(found?.content).toBeUndefined();
+        },
+      ),
+      { numRuns: NUM_RUNS },
+    );
   });
 });
