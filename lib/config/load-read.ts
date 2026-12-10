@@ -65,7 +65,7 @@ export function stripUnknown(value: unknown, shape: unknown): unknown {
   if (!isRecord(shape)) return value;
   const out: Record<string, unknown> = {};
   for (const [key, item] of Object.entries(value)) {
-    if (key.startsWith("$") || !(key in shape)) continue;
+    if (key.startsWith("$") || !Object.hasOwn(shape, key)) continue;
     out[key] = stripUnknown(item, shape[key]);
   }
   return out;

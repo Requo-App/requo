@@ -44,7 +44,7 @@ vi.mock("next/headers", async () => {
 
 vi.mock("next/server", () => ({ after: vi.fn() }));
 
-import { deleteServiceAction } from "@/features/settings/actions-services";
+import { deleteServiceAction } from "@/features/settings/actions-services-lifecycle";
 import { updateServicePageAction } from "@/features/settings/actions-service-page";
 
 import {

@@ -156,7 +156,7 @@ export function applyLimitsEnvOverrides(
       throw new ConfigError("REQUO_PLAN_LIMITS must be a JSON object.");
     }
     for (const [tier, values] of Object.entries(overrides)) {
-      if (!(tier in out.tiers)) {
+      if (!Object.hasOwn(out.tiers, tier)) {
         throw new ConfigError(`REQUO_PLAN_LIMITS: unknown tier "${tier}".`);
       }
       if (!isRecord(values)) {

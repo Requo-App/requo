@@ -5,10 +5,8 @@ import { Suspense } from "react";
 import { DashboardPage } from "@/components/shared/dashboard-layout";
 import { PageHeader } from "@/components/shared/page-header";
 import { ServicesPageSkeleton } from "@/components/shell/services-page-skeleton";
-import {
-  createServiceAction,
-  unarchiveServiceAction,
-} from "@/features/settings/actions-services";
+import { createServiceAction } from "@/features/settings/actions-services-catalog";
+import { unarchiveServiceAction } from "@/features/settings/actions-services-lifecycle";
 import { ServicesList } from "@/features/settings/components/services-list";
 import { getServicesSettingsForBusiness } from "@/features/settings/queries";
 import { createNoIndexMetadata } from "@/lib/seo/site";

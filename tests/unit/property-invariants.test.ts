@@ -457,6 +457,29 @@ import {
 } from "@/features/inquiries/types";
 import { ConfigError } from "@/lib/config/load";
 import {
+  deepMerge,
+  isRecord,
+  readBool,
+  readEnv,
+  readJson,
+  readList,
+  stripComments,
+  stripUnknown,
+} from "@/lib/config/load-read";
+import {
+  SELF_HOSTED_IDENTITY,
+  applyLimitsEnvOverrides,
+} from "@/lib/config/load-sections";
+import {
+  CSP_CONNECT_PATTERN,
+  CSP_SCRIPT_PATTERN,
+  SECRET_KEY,
+  assertNoSecrets,
+  validateCrossReferences,
+  validateCspOrigins,
+} from "@/lib/config/load-validation";
+import type { AppConfig, LimitsConfig } from "@/lib/config/schema";
+import {
   deriveQuoteDiscussionState,
   formatQuoteDiscussionTimestamp,
   getLatestCustomerMessageName,
@@ -11704,5 +11727,1341 @@ describe("provider error predicate invariants (round 70 gaps)", () => {
     expect(objectResult.message).toBe("[object Object]");
     expect(objectResult.statusCode).toBeNull();
     expect(objectResult.kind).toBe("unknown");
+  });
+});
+
+describe("config loader pure-helper invariants (round 71)", () => {
+  const leaf71: fc.Arbitrary<unknown> = fc.oneof(
+    fc.string({ maxLength: 10 }),
+    fc.integer({ min: -100, max: 100 }),
+    fc.boolean(),
+    fc.constant(null),
+  );
+  const jsonKey71: fc.Arbitrary<string> = fc.oneof(
+    fc.constantFrom("a", "b", "x", "$comment", "$schema", "$", "a$b"),
+    fc.string({ maxLength: 5 }).filter((s) => s !== "__proto__"),
+  );
+  const wrapJson71 = (inner: fc.Arbitrary<unknown>): fc.Arbitrary<unknown> =>
+    fc.oneof(
+      leaf71,
+      fc.array(inner, { maxLength: 3 }),
+      fc.dictionary(jsonKey71, inner, { maxKeys: 4 }),
+    );
+  const json71: fc.Arbitrary<unknown> = wrapJson71(
+    wrapJson71(wrapJson71(leaf71)),
+  );
+  const safeKey71: fc.Arbitrary<string> = fc.oneof(
+    fc.constantFrom("a", "b", "keep", "nested", "x", "arr"),
+    fc
+      .string({ maxLength: 6 })
+      .filter(
+        (s) =>
+          s.length > 0 &&
+          s !== "__proto__" &&
+          s !== "constructor" &&
+          s !== "prototype",
+      ),
+  );
+  const wideKey71: fc.Arbitrary<string> = fc.oneof(
+    fc.constantFrom(
+      "a",
+      "keep",
+      "$meta",
+      "constructor",
+      "toString",
+      "__proto__",
+      "prototype",
+      "hasOwnProperty",
+    ),
+    fc.string({ maxLength: 8 }),
+  );
+  const recordFromPairs71 = (
+    pairs: Array<[string, unknown]>,
+  ): Record<string, unknown> =>
+    Object.fromEntries(pairs) as Record<string, unknown>;
+  const record71 = (
+    valueArb: fc.Arbitrary<unknown>,
+    keyArb: fc.Arbitrary<string>,
+  ): fc.Arbitrary<Record<string, unknown>> =>
+    fc
+      .array(fc.tuple(keyArb, valueArb), { maxLength: 4 })
+      .map(recordFromPairs71);
+
+  function isRecordOracle71(value: unknown): boolean {
+    return typeof value === "object" && value !== null && !Array.isArray(value);
+  }
+
+  function stripCommentsOracle71(value: unknown): unknown {
+    if (Array.isArray(value)) return value.map(stripCommentsOracle71);
+    if (!isRecordOracle71(value)) return value;
+    const out: Record<string, unknown> = {};
+    for (const [key, item] of Object.entries(
+      value as Record<string, unknown>,
+    )) {
+      if (key.startsWith("$")) continue;
+      out[key] = stripCommentsOracle71(item);
+    }
+    return out;
+  }
+
+  function deepMergeOracle71(base: unknown, override: unknown): unknown {
+    if (!isRecordOracle71(override)) return base;
+    const result: Record<string, unknown> = {
+      ...(base as Record<string, unknown>),
+    };
+    for (const [key, value] of Object.entries(
+      override as Record<string, unknown>,
+    )) {
+      result[key] =
+        isRecordOracle71(value) && isRecordOracle71(result[key])
+          ? deepMergeOracle71(result[key], value)
+          : value;
+    }
+    return result;
+  }
+
+  function stripUnknownOracle71(value: unknown, shape: unknown): unknown {
+    if (Array.isArray(value) || !isRecordOracle71(value)) return value;
+    if (!isRecordOracle71(shape)) return value;
+    const out: Record<string, unknown> = {};
+    for (const [key, item] of Object.entries(
+      value as Record<string, unknown>,
+    )) {
+      if (key.startsWith("$") || !Object.hasOwn(shape as object, key)) continue;
+      out[key] = stripUnknownOracle71(
+        item,
+        (shape as Record<string, unknown>)[key],
+      );
+    }
+    return out;
+  }
+
+  function withEnvs71(
+    vars: Record<string, string | undefined>,
+    fn: () => void,
+  ): void {
+    const saved = Object.entries(vars).map(([name, raw]) => {
+      const had = Object.hasOwn(process.env, name);
+      const prev = process.env[name];
+      if (raw === undefined) delete process.env[name];
+      else process.env[name] = raw;
+      return { name, had, prev };
+    });
+    try {
+      fn();
+    } finally {
+      for (const { name, had, prev } of saved) {
+        if (had && prev !== undefined) process.env[name] = prev;
+        else delete process.env[name];
+      }
+    }
+  }
+
+  it("isRecord is exactly non-null non-array object", () => {
+    fc.assert(
+      fc.property(json71, (value) => {
+        expect(isRecord(value)).toBe(isRecordOracle71(value));
+      }),
+      { numRuns: NUM_RUNS },
+    );
+    expect(isRecord(new Date(0))).toBe(true);
+    expect(isRecord(Object.create(null))).toBe(true);
+    expect(isRecord(() => 1)).toBe(false);
+    expect(isRecord([])).toBe(false);
+    expect(isRecord(null)).toBe(false);
+    expect(isRecord("x")).toBe(false);
+    expect(isRecord(undefined)).toBe(false);
+  });
+
+  it("stripComments removes every $-prefixed key recursively without mutating input", () => {
+    fc.assert(
+      fc.property(json71, (value) => {
+        const before = JSON.stringify(value);
+        const result = stripComments(value);
+        expect(result).toEqual(stripCommentsOracle71(value));
+        expect(JSON.stringify(value)).toBe(before);
+        if (Array.isArray(value) || isRecordOracle71(value)) {
+          expect(result).not.toBe(value);
+        }
+      }),
+      { numRuns: NUM_RUNS },
+    );
+    expect(
+      stripComments({ $a: 1, b: { $c: 2, d: [{ $e: 3, f: 4 }] }, "a$b": 5 }),
+    ).toEqual({ b: { d: [{ f: 4 }] }, "a$b": 5 });
+    expect(stripComments({ $: 1, ok: 2 })).toEqual({ ok: 2 });
+    expect(stripComments(new Date(0))).toEqual({});
+    expect(stripComments("x")).toBe("x");
+    expect(stripComments(null)).toBe(null);
+  });
+
+  it("deepMerge merges records recursively, replaces everything else by reference, and returns base for non-record overrides", () => {
+    const shallowJson71 = wrapJson71(wrapJson71(leaf71));
+    const baseArb71 = record71(shallowJson71, safeKey71);
+    const overrideArb71 = fc.oneof(
+      record71(shallowJson71, safeKey71),
+      fc.array(leaf71, { maxLength: 3 }),
+      leaf71,
+    );
+    fc.assert(
+      fc.property(
+        fc.record({ base: baseArb71, override: overrideArb71 }),
+        ({ base, override }) => {
+          const beforeBase = JSON.stringify(base);
+          const beforeOverride = JSON.stringify(override);
+          const result = deepMerge(base, override);
+          expect(result).toEqual(deepMergeOracle71(base, override));
+          expect(JSON.stringify(base)).toBe(beforeBase);
+          expect(JSON.stringify(override)).toBe(beforeOverride);
+          if (!isRecordOracle71(override)) {
+            expect(result).toBe(base);
+          }
+        },
+      ),
+      { numRuns: NUM_RUNS },
+    );
+    const basePin = { nested: { a: 1 }, keep: { z: 9 }, arr: [1, 2] };
+    const overrideArr = [3];
+    const merged = deepMerge(basePin, {
+      nested: { b: 2 },
+      arr: overrideArr,
+    });
+    expect(merged.nested).toEqual({ a: 1, b: 2 });
+    expect(merged.nested).not.toBe(basePin.nested);
+    expect(merged.keep).toBe(basePin.keep);
+    expect(merged.arr).toBe(overrideArr);
+    expect(basePin.nested).toEqual({ a: 1 });
+    expect(deepMerge(basePin, "nope")).toBe(basePin);
+    expect(deepMerge(basePin, null)).toBe(basePin);
+    expect(deepMerge(basePin, [1])).toBe(basePin);
+    try {
+      const payload = JSON.parse(
+        '{"__proto__":{"pollutedRound71":1}}',
+      ) as unknown;
+      deepMerge<Record<string, unknown>>({}, payload);
+      expect(
+        ({} as { pollutedRound71?: unknown }).pollutedRound71,
+      ).toBeUndefined();
+      const withCtor = deepMerge<Record<string, unknown>>({}, {
+        constructor: { x: 1 },
+      });
+      expect(Object.hasOwn(withCtor, "constructor")).toBe(true);
+      expect(withCtor["constructor"]).toEqual({ x: 1 });
+    } finally {
+      Reflect.deleteProperty(Object.prototype, "pollutedRound71");
+    }
+  });
+
+  it("stripUnknown keeps only own shape keys (never $-keys or prototype keys)", () => {
+    const valueArb71 = fc.oneof(
+      leaf71,
+      fc.array(json71, { maxLength: 3 }),
+      record71(json71, wideKey71),
+    );
+    const shapeArb71 = fc.oneof(
+      leaf71,
+      fc.array(leaf71, { maxLength: 3 }),
+      record71(wrapJson71(leaf71), wideKey71),
+    );
+    fc.assert(
+      fc.property(
+        fc.record({ value: valueArb71, shape: shapeArb71 }),
+        ({ value, shape }) => {
+          const result = stripUnknown(value, shape);
+          expect(result).toEqual(stripUnknownOracle71(value, shape));
+          if (Array.isArray(value)) expect(result).toBe(value);
+          if (isRecordOracle71(value) && !isRecordOracle71(shape)) {
+            expect(result).toBe(value);
+          }
+        },
+      ),
+      { numRuns: NUM_RUNS },
+    );
+    const protoInput = JSON.parse(
+      '{"keep":1,"constructor":2,"toString":3,"__proto__":{"p":1},"$x":4}',
+    ) as unknown;
+    expect(stripUnknown(protoInput, { keep: 0 })).toEqual({ keep: 1 });
+    const arrPin = [{ a: 1 }];
+    expect(stripUnknown(arrPin, { a: {} })).toBe(arrPin);
+    const recPin = { a: 1 };
+    expect(stripUnknown(recPin, 5)).toBe(recPin);
+    expect(stripUnknown(recPin, [])).toBe(recPin);
+    expect(stripUnknown({ a: { b: 1, c: 2 } }, { a: { b: 0 } })).toEqual({
+      a: { b: 1 },
+    });
+  });
+
+  it("readEnv trims and maps missing/blank to undefined", () => {
+    fc.assert(
+      fc.property(
+        fc.oneof(fc.constant(undefined), fc.string({ maxLength: 20 })),
+        (raw) => {
+          withEnvs71({ ROUND71_READ_ENV: raw }, () => {
+            const trimmed = raw?.trim();
+            expect(readEnv("ROUND71_READ_ENV")).toBe(
+              trimmed ? trimmed : undefined,
+            );
+          });
+        },
+      ),
+      { numRuns: NUM_RUNS },
+    );
+  });
+
+  it("readBool accepts the pinned token sets case-insensitively and throws the exact message otherwise", () => {
+    const name71 = "ROUND71_READ_BOOL";
+    fc.assert(
+      fc.property(
+        fc.oneof(
+          fc.constant(undefined),
+          fc.constantFrom(
+            "1",
+            "true",
+            "TRUE",
+            " yes ",
+            "On",
+            "0",
+            "false",
+            "NO",
+            "off",
+            "2",
+            "",
+            "   ",
+            "truex",
+          ),
+          fc.string({ maxLength: 12 }),
+        ),
+        (raw) => {
+          withEnvs71({ [name71]: raw }, () => {
+            const trimmed = raw?.trim();
+            const lowered = trimmed?.toLowerCase();
+            if (!trimmed) {
+              expect(readBool(name71)).toBeUndefined();
+            } else if (
+              lowered !== undefined &&
+              ["1", "true", "yes", "on"].includes(lowered)
+            ) {
+              expect(readBool(name71)).toBe(true);
+            } else if (
+              lowered !== undefined &&
+              ["0", "false", "no", "off"].includes(lowered)
+            ) {
+              expect(readBool(name71)).toBe(false);
+            } else {
+              let thrown: unknown;
+              try {
+                readBool(name71);
+              } catch (error) {
+                thrown = error;
+              }
+              expect(thrown).toBeInstanceOf(ConfigError);
+              expect((thrown as Error).message).toBe(
+                `${name71} must be one of 1/0/true/false.`,
+              );
+            }
+          });
+        },
+      ),
+      { numRuns: NUM_RUNS },
+    );
+  });
+
+  it("readJson parses then strips $ keys, and throws a prefixed ConfigError on invalid JSON", () => {
+    const name71 = "ROUND71_READ_JSON";
+    fc.assert(
+      fc.property(
+        fc.oneof(
+          fc.constant(undefined),
+          fc.constantFrom("", "  ", "{", "[1,", "nope", "01", "{'a':1}"),
+          fc.array(json71, { maxLength: 3 }).map((v) => JSON.stringify(v)),
+          record71(json71, jsonKey71).map((v) => JSON.stringify(v)),
+          leaf71.map((v) => JSON.stringify(v)),
+        ),
+        (raw) => {
+          withEnvs71({ [name71]: raw }, () => {
+            const trimmed = raw?.trim();
+            if (!trimmed) {
+              expect(readJson(name71)).toBeUndefined();
+              return;
+            }
+            let parsed: unknown;
+            let parseOk = true;
+            try {
+              parsed = JSON.parse(trimmed);
+            } catch {
+              parseOk = false;
+            }
+            if (!parseOk) {
+              let thrown: unknown;
+              try {
+                readJson(name71);
+              } catch (error) {
+                thrown = error;
+              }
+              expect(thrown).toBeInstanceOf(ConfigError);
+              expect(
+                (thrown as Error).message.startsWith(
+                  `${name71} must be valid JSON:`,
+                ),
+              ).toBe(true);
+            } else {
+              expect(readJson(name71)).toEqual(
+                stripCommentsOracle71(parsed),
+              );
+            }
+          });
+        },
+      ),
+      { numRuns: NUM_RUNS },
+    );
+  });
+
+  it("readList splits CSV, String()-maps JSON arrays, and propagates JSON errors", () => {
+    const name71 = "ROUND71_READ_LIST";
+    fc.assert(
+      fc.property(
+        fc.oneof(
+          fc.constant(undefined),
+          fc.constantFrom("", "   ", "a,b", " a, ,b,, c ", ",", "single"),
+          fc
+            .array(json71, { maxLength: 4 })
+            .map((v) => JSON.stringify(v)),
+          fc.constantFrom("[", "[1,", "[abc", "[]", "[1, 2"),
+          fc.string({ maxLength: 16 }),
+        ),
+        (raw) => {
+          withEnvs71({ [name71]: raw }, () => {
+            const trimmed = raw?.trim();
+            if (!trimmed) {
+              expect(readList(name71)).toBeUndefined();
+            } else if (trimmed.startsWith("[")) {
+              let parsed: unknown;
+              let parseOk = true;
+              try {
+                parsed = JSON.parse(trimmed);
+              } catch {
+                parseOk = false;
+              }
+              if (!parseOk) {
+                let thrown: unknown;
+                try {
+                  readList(name71);
+                } catch (error) {
+                  thrown = error;
+                }
+                expect(thrown).toBeInstanceOf(ConfigError);
+                expect(
+                  (thrown as Error).message.startsWith(
+                    `${name71} must be valid JSON:`,
+                  ),
+                ).toBe(true);
+              } else {
+                const stripped = stripCommentsOracle71(parsed);
+                expect(readList(name71)).toEqual(
+                  Array.isArray(stripped)
+                    ? stripped.map(String)
+                    : undefined,
+                );
+              }
+            } else {
+              expect(readList(name71)).toEqual(
+                trimmed
+                  .split(",")
+                  .map((s) => s.trim())
+                  .filter(Boolean),
+              );
+            }
+          });
+        },
+      ),
+      { numRuns: NUM_RUNS },
+    );
+    withEnvs71({ [name71]: '[1,"a",null,true,{"x":1},[1,2]]' }, () => {
+      expect(readList(name71)).toEqual([
+        "1",
+        "a",
+        "null",
+        "true",
+        "[object Object]",
+        "1,2",
+      ]);
+    });
+    withEnvs71({ [name71]: " a, ,b,, c " }, () => {
+      expect(readList(name71)).toEqual(["a", "b", "c"]);
+    });
+  });
+
+  it("SECRET_KEY is the pinned case-insensitive pattern and stays stateless across calls", () => {
+    expect(SECRET_KEY.source).toBe("(apiKey|password|secret|token|privateKey)");
+    expect(SECRET_KEY.flags).toBe("i");
+    const oracle71 = /(apiKey|password|secret|token|privateKey)/i;
+    fc.assert(
+      fc.property(fc.string({ maxLength: 20 }), (key) => {
+        const first = SECRET_KEY.test(key);
+        expect(SECRET_KEY.test(key)).toBe(first);
+        expect(first).toBe(oracle71.test(key));
+      }),
+      { numRuns: NUM_RUNS },
+    );
+  });
+
+  it("assertNoSecrets throws on the first non-empty secret-string value with its exact path", () => {
+    const secretKeyArb71 = fc.constantFrom(
+      "apiKey",
+      "apiKeyEnv",
+      "ApiKeyEnv",
+      "password",
+      "token",
+      "myToken",
+      "secret",
+      "privateKey",
+      "tokenCount",
+      "APIKEY",
+      "normal",
+      "x",
+    );
+    const wrapSecret71 = (
+      inner: fc.Arbitrary<unknown>,
+    ): fc.Arbitrary<unknown> =>
+      fc.oneof(
+        leaf71,
+        fc.array(inner, { maxLength: 3 }),
+        record71(
+          inner,
+          fc.oneof(secretKeyArb71, fc.string({ maxLength: 6 })),
+        ),
+      );
+    const secretValue71 = wrapSecret71(wrapSecret71(wrapSecret71(leaf71)));
+    function firstSecret71(value: unknown, path: string): string | null {
+      if (Array.isArray(value)) {
+        for (let i = 0; i < value.length; i += 1) {
+          const hit = firstSecret71(value[i], `${path}[${i}]`);
+          if (hit) return hit;
+        }
+        return null;
+      }
+      if (!isRecordOracle71(value)) return null;
+      for (const [key, item] of Object.entries(
+        value as Record<string, unknown>,
+      )) {
+        if (
+          /(apiKey|password|secret|token|privateKey)/i.test(key) &&
+          key !== "apiKeyEnv" &&
+          typeof item === "string" &&
+          item.length > 0
+        ) {
+          return `${path}.${key}`;
+        }
+        const hit = firstSecret71(item, `${path}.${key}`);
+        if (hit) return hit;
+      }
+      return null;
+    }
+    fc.assert(
+      fc.property(secretValue71, (value) => {
+        const hit = firstSecret71(value, "config");
+        if (hit) {
+          let thrown: unknown;
+          try {
+            assertNoSecrets(value);
+          } catch (error) {
+            thrown = error;
+          }
+          expect(thrown).toBeInstanceOf(ConfigError);
+          expect((thrown as Error).message).toContain(
+            `${hit} looks like a secret.`,
+          );
+        } else {
+          expect(() => assertNoSecrets(value)).not.toThrow();
+        }
+      }),
+      { numRuns: NUM_RUNS },
+    );
+    expect(() => assertNoSecrets({ apiKeyEnv: "KEY" })).not.toThrow();
+    expect(() => assertNoSecrets({ apiKey: "" })).not.toThrow();
+    expect(() => assertNoSecrets({ apiKey: 123 })).not.toThrow();
+    expect(() => assertNoSecrets({ token: ["abc"] })).not.toThrow();
+    expect(() => assertNoSecrets({ ApiKeyEnv: "KEY" })).toThrow(
+      "config.ApiKeyEnv looks like a secret.",
+    );
+    expect(() =>
+      assertNoSecrets({ a: [{ b: 1 }, { password: "hunter2" }] }),
+    ).toThrow("config.a[1].password looks like a secret.");
+    expect(() => assertNoSecrets({ secret: "x" }, "root")).toThrow(
+      "root.secret looks like a secret.",
+    );
+  });
+
+  it("validateCspOrigins flags exactly the non-https/wss, wildcard, data:, and unsafe-eval origins per group", () => {
+    expect(CSP_SCRIPT_PATTERN.source).toBe("^https:\\/\\/[^\\s]+$");
+    expect(CSP_SCRIPT_PATTERN.flags).toBe("");
+    expect(CSP_CONNECT_PATTERN.source).toBe(
+      "^(https|wss):\\/\\/[^\\s]+$",
+    );
+    expect(CSP_CONNECT_PATTERN.flags).toBe("");
+    const originArb71 = fc.oneof(
+      fc.constantFrom(
+        "https://cdn.example.com",
+        "https://x.y/path?q=1",
+        "wss://socket.example.com",
+        "ws://insecure.example.com",
+        "http://insecure.example.com",
+        "https://*.example.com",
+        "data:text/html;base64,x",
+        "https://x.example.com/unsafe-eval",
+        "HTTPS://UP.example.com",
+        "https://has space.example.com",
+        "",
+        "https://ok.example.com",
+      ),
+      fc.string({ maxLength: 15 }),
+    );
+    const groupArb71 = fc.array(originArb71, { maxLength: 3 });
+    function cspOracle71(csp: Record<string, string[]>): string[] {
+      const script71 = /^https:\/\/[^\s]+$/;
+      const connect71 = /^(https|wss):\/\/[^\s]+$/;
+      const groups71: Array<[string, RegExp]> = [
+        ["extraScriptSrc", script71],
+        ["extraConnectSrc", connect71],
+        ["extraFrameSrc", script71],
+        ["extraStyleSrc", script71],
+        ["extraImgSrc", script71],
+      ];
+      const issues: string[] = [];
+      for (const [group, pattern] of groups71) {
+        for (const origin of csp[group] ?? []) {
+          if (
+            origin.includes("*") ||
+            origin.includes("data:") ||
+            origin.includes("unsafe-eval") ||
+            !pattern.test(origin)
+          ) {
+            issues.push(
+              `integrations.csp.${group}: invalid origin "${origin}". Use absolute https origins (wss also allowed for connect); wildcards and data: are not permitted.`,
+            );
+          }
+        }
+      }
+      return issues;
+    }
+    fc.assert(
+      fc.property(
+        fc.record({
+          extraScriptSrc: groupArb71,
+          extraConnectSrc: groupArb71,
+          extraFrameSrc: groupArb71,
+          extraStyleSrc: groupArb71,
+          extraImgSrc: groupArb71,
+        }),
+        (csp) => {
+          const config = { integrations: { csp } } as unknown as AppConfig;
+          expect(validateCspOrigins(config)).toEqual(cspOracle71(csp));
+        },
+      ),
+      { numRuns: NUM_RUNS },
+    );
+    const emptyCsp71 = {
+      extraScriptSrc: [],
+      extraConnectSrc: [],
+      extraFrameSrc: [],
+      extraStyleSrc: [],
+      extraImgSrc: [],
+    };
+    expect(
+      validateCspOrigins({ integrations: { csp: emptyCsp71 } } as unknown as AppConfig),
+    ).toEqual([]);
+  });
+
+  it("validateCrossReferences matches the replicated provider/model/routing/embeddings/extraction oracle", () => {
+    type CrossModel71 = {
+      modelId: string;
+      quality: number;
+      toolCapable: boolean;
+    };
+    type CrossProfile71 = {
+      needsTools: boolean;
+      minQuality: number;
+      order: string[];
+      excludedProviders: string[];
+    };
+    type CrossInput71 = {
+      providerIds: string[];
+      models: CrossModel71[];
+      routing: Record<string, CrossProfile71>;
+      aiEnabled: boolean;
+      embeddingProviderId: string;
+      extractionIds: string[];
+    };
+    function crossConfig71(input: CrossInput71): AppConfig {
+      return {
+        ai: {
+          providers: input.providerIds.map((id) => ({ id })),
+          models: input.models,
+          routing: input.routing,
+          embeddings: { providerId: input.embeddingProviderId },
+          extraction: { modelIds: input.extractionIds },
+        },
+        features: { ai: input.aiEnabled },
+        identity: {
+          legalMode: "internal",
+          legalUrls: { terms: null, privacy: null, dpa: null, security: null },
+        },
+        integrations: {
+          csp: {
+            extraScriptSrc: [],
+            extraConnectSrc: [],
+            extraFrameSrc: [],
+            extraStyleSrc: [],
+            extraImgSrc: [],
+          },
+        },
+      } as unknown as AppConfig;
+    }
+    function crossOracle71(input: CrossInput71): string[] {
+      const issues: string[] = [];
+      const providerIds = new Set(input.providerIds);
+      if (providerIds.size !== input.providerIds.length) {
+        issues.push("ai.providers: duplicate provider ids are not allowed.");
+      }
+      const modelIds = new Set<string>();
+      for (const model of input.models) {
+        if (modelIds.has(model.modelId)) {
+          issues.push(`ai.models: duplicate model id "${model.modelId}".`);
+        }
+        modelIds.add(model.modelId);
+        const prefix = model.modelId.split(":")[0] ?? "";
+        if (!providerIds.has(prefix)) {
+          issues.push(
+            `ai.models: "${model.modelId}" references provider "${prefix}" which is not configured.`,
+          );
+        }
+      }
+      for (const [profile, def] of Object.entries(input.routing)) {
+        for (const id of def.order) {
+          const model = input.models.find((m) => m.modelId === id);
+          if (!model) {
+            issues.push(`ai.routing.${profile}: "${id}" is not in ai.models.`);
+            continue;
+          }
+          if (def.needsTools && !model.toolCapable) {
+            issues.push(
+              `ai.routing.${profile}: "${id}" is not tool-capable.`,
+            );
+          }
+          if (model.quality < def.minQuality) {
+            issues.push(
+              `ai.routing.${profile}: "${id}" quality ${model.quality} is below minQuality ${def.minQuality}.`,
+            );
+          }
+          const prefix = id.split(":")[0] ?? "";
+          if (def.excludedProviders.includes(prefix)) {
+            issues.push(
+              `ai.routing.${profile}: "${id}" belongs to an excluded provider.`,
+            );
+          }
+        }
+        const configured = def.order.some((id) =>
+          providerIds.has(id.split(":")[0] ?? ""),
+        );
+        if (input.aiEnabled && def.order.length > 0 && !configured) {
+          issues.push(
+            `ai.routing.${profile}: no ordered model references a configured provider.`,
+          );
+        }
+      }
+      if (input.aiEnabled) {
+        const hasRoute = Object.values(input.routing).some(
+          (r) => r.order.length > 0,
+        );
+        if (!hasRoute) {
+          issues.push(
+            "ai.routing: at least one profile must have a non-empty order when AI is enabled.",
+          );
+        }
+      }
+      if (!providerIds.has(input.embeddingProviderId)) {
+        issues.push(
+          `ai.embeddings: provider "${input.embeddingProviderId}" is not configured.`,
+        );
+      }
+      for (const id of input.extractionIds) {
+        if (!modelIds.has(id)) {
+          issues.push(`ai.extraction: "${id}" is not in ai.models.`);
+        }
+      }
+      return issues;
+    }
+    const profileArb71 = fc.record({
+      needsTools: fc.boolean(),
+      minQuality: fc.integer({ min: 1, max: 5 }),
+      order: fc.array(
+        fc.constantFrom("p1:m1", "p2:m2", "p3:m3", "p9:m9", "bare"),
+        { maxLength: 3 },
+      ),
+      excludedProviders: fc.array(fc.constantFrom("p1", "p2", "p3"), {
+        maxLength: 2,
+      }),
+    });
+    const modelIdArb71 = fc.constantFrom(
+      "p1:m1",
+      "p2:m2",
+      "p3:m3",
+      "bare",
+      "",
+      "p1:",
+    );
+    fc.assert(
+      fc.property(
+        fc.record({
+          providerIds: fc.array(fc.constantFrom("p1", "p2"), {
+            maxLength: 3,
+          }),
+          models: fc.array(
+            fc.record({
+              modelId: modelIdArb71,
+              quality: fc.integer({ min: 1, max: 5 }),
+              toolCapable: fc.boolean(),
+            }),
+            { maxLength: 4 },
+          ),
+          routing: fc.record({
+            assistant_chat: profileArb71,
+            agent_chat: profileArb71,
+          }),
+          aiEnabled: fc.boolean(),
+          embeddingProviderId: fc.constantFrom("p1", "p2", "p9"),
+          extractionIds: fc.array(modelIdArb71, { maxLength: 3 }),
+        }),
+        (input) => {
+          expect(validateCrossReferences(crossConfig71(input))).toEqual(
+            crossOracle71(input),
+          );
+        },
+      ),
+      { numRuns: NUM_RUNS },
+    );
+    const validProfile71: CrossProfile71 = {
+      needsTools: true,
+      minQuality: 1,
+      order: ["p1:m1"],
+      excludedProviders: [],
+    };
+    const emptyProfile71: CrossProfile71 = {
+      needsTools: false,
+      minQuality: 1,
+      order: [],
+      excludedProviders: [],
+    };
+    expect(
+      validateCrossReferences(
+        crossConfig71({
+          providerIds: ["p1"],
+          models: [{ modelId: "p1:m1", quality: 5, toolCapable: true }],
+          routing: {
+            assistant_chat: validProfile71,
+            agent_chat: emptyProfile71,
+          },
+          aiEnabled: true,
+          embeddingProviderId: "p1",
+          extractionIds: ["p1:m1"],
+        }),
+      ),
+    ).toEqual([]);
+    expect(
+      validateCrossReferences(
+        crossConfig71({
+          providerIds: ["p1", "p1", "p1"],
+          models: [{ modelId: "p1:m1", quality: 5, toolCapable: true }],
+          routing: {
+            assistant_chat: validProfile71,
+            agent_chat: emptyProfile71,
+          },
+          aiEnabled: true,
+          embeddingProviderId: "p1",
+          extractionIds: [],
+        }),
+      ),
+    ).toEqual(["ai.providers: duplicate provider ids are not allowed."]);
+  });
+
+  it("SELF_HOSTED_IDENTITY is the exact pinned partial identity", () => {
+    fc.assert(
+      fc.property(fc.record({ ignored: fc.string({ maxLength: 10 }) }), () => {
+        expect(SELF_HOSTED_IDENTITY).toEqual({
+          productName: "Service Hub",
+          companyName: "Service Hub",
+          legalEntity: "Service Hub",
+          supportEmail: "support@example.com",
+          helpCenterUrl: null,
+          privacyEmail: "privacy@example.com",
+          securityEmail: "security@example.com",
+          domain: "https://example.com",
+          logoMode: "none",
+          socialLinks: [],
+          brandFont: "none",
+          legalMode: "external",
+          legalUrls: { terms: null, privacy: null, dpa: null, security: null },
+          subprocessors: [],
+        });
+        expect(Object.keys(SELF_HOSTED_IDENTITY)).toEqual([
+          "productName",
+          "companyName",
+          "legalEntity",
+          "supportEmail",
+          "helpCenterUrl",
+          "privacyEmail",
+          "securityEmail",
+          "domain",
+          "logoMode",
+          "socialLinks",
+          "brandFont",
+          "legalMode",
+          "legalUrls",
+          "subprocessors",
+        ]);
+      }),
+      { numRuns: NUM_RUNS },
+    );
+  });
+
+  function limitsBase71(): LimitsConfig {
+    return {
+      trialDays: 14,
+      entitlementPolicy: "plans",
+      tiers: {
+        free: { inquiriesPerMonth: 3 },
+        pro: { inquiriesPerMonth: 10 },
+        business: { inquiriesPerMonth: 100 },
+      },
+    } as unknown as LimitsConfig;
+  }
+
+  it("applyLimitsEnvOverrides matches the trial/policy/plan-limits env oracle and never mutates the base tiers", () => {
+    const tierValues71 = record71(
+      fc.integer({ min: 0, max: 500 }),
+      safeKey71,
+    );
+    fc.assert(
+      fc.property(
+        fc.record({
+          mode: fc.constantFrom("cloud", "self-hosted", "bogus"),
+          trialRaw: fc.oneof(
+            fc.constant(undefined),
+            fc.constantFrom("", "  ", "1", "7", " 30 ", "07", "1e2", "365"),
+            fc.integer({ min: 1, max: 400 }).map(String),
+          ),
+          policyRaw: fc.oneof(
+            fc.constant(undefined),
+            fc.constant(""),
+            fc.constant("full"),
+            fc.constant("plans"),
+            fc.constant("bogus"),
+            fc.string({ maxLength: 10 }),
+          ),
+          planLimits: fc.oneof(
+            fc.constant(undefined),
+            fc
+              .array(
+                fc.tuple(
+                  fc.constantFrom("free", "pro", "business"),
+                  tierValues71,
+                ),
+                { maxLength: 3 },
+              )
+              .map(
+                (pairs) =>
+                  Object.fromEntries(pairs) as Record<
+                    string,
+                    Record<string, unknown>
+                  >,
+              ),
+          ),
+        }),
+        ({ mode, trialRaw, policyRaw, planLimits }) => {
+          withEnvs71(
+            {
+              REQUO_TRIAL_DAYS: trialRaw,
+              REQUO_ENTITLEMENT_POLICY: policyRaw,
+              REQUO_PLAN_LIMITS:
+                planLimits === undefined
+                  ? undefined
+                  : JSON.stringify(planLimits),
+            },
+            () => {
+              const expected = {
+                trialDays: 14,
+                entitlementPolicy: "plans",
+                tiers: {
+                  free: { inquiriesPerMonth: 3 },
+                  pro: { inquiriesPerMonth: 10 },
+                  business: { inquiriesPerMonth: 100 },
+                } as Record<string, Record<string, unknown>>,
+              };
+              const trimmedTrial = trialRaw?.trim();
+              if (trimmedTrial) {
+                expected.trialDays = Number(trimmedTrial);
+              }
+              const trimmedPolicy = policyRaw?.trim();
+              if (trimmedPolicy) {
+                expected.entitlementPolicy = trimmedPolicy;
+              } else if (mode === "self-hosted") {
+                expected.entitlementPolicy = "full";
+              }
+              if (planLimits !== undefined) {
+                const strippedPlan = stripCommentsOracle71(
+                  JSON.parse(JSON.stringify(planLimits)),
+                ) as Record<string, Record<string, unknown>>;
+                for (const [tier, values] of Object.entries(strippedPlan)) {
+                  Object.assign(expected.tiers[tier], values);
+                }
+              }
+              const base = limitsBase71();
+              const before = JSON.stringify(base);
+              const result = applyLimitsEnvOverrides(
+                base,
+                mode as AppConfig["deploymentMode"],
+              );
+              expect(result).toEqual(expected);
+              expect(JSON.stringify(base)).toBe(before);
+              expect(result.tiers.free).not.toBe(base.tiers.free);
+              expect(result.tiers.pro).not.toBe(base.tiers.pro);
+              expect(result.tiers.business).not.toBe(base.tiers.business);
+            },
+          );
+        },
+      ),
+      { numRuns: NUM_RUNS },
+    );
+  });
+
+  it("applyLimitsEnvOverrides rejects invalid trial days and malformed plan-limits payloads, including prototype tier names", () => {
+    fc.assert(
+      fc.property(
+        fc.constantFrom("0", "-1", "1.5", "abc", "NaN", "Infinity", "1e-1"),
+        (raw) => {
+          withEnvs71(
+            {
+              REQUO_TRIAL_DAYS: raw,
+              REQUO_ENTITLEMENT_POLICY: undefined,
+              REQUO_PLAN_LIMITS: undefined,
+            },
+            () => {
+              let thrown: unknown;
+              try {
+                applyLimitsEnvOverrides(limitsBase71(), "cloud");
+              } catch (error) {
+                thrown = error;
+              }
+              expect(thrown).toBeInstanceOf(ConfigError);
+              expect((thrown as Error).message).toBe(
+                "REQUO_TRIAL_DAYS must be a positive integer.",
+              );
+            },
+          );
+        },
+      ),
+      { numRuns: NUM_RUNS },
+    );
+    fc.assert(
+      fc.property(
+        fc.constantFrom(
+          "[1,2]",
+          '"x"',
+          "42",
+          "null",
+          '{"free":5}',
+          '{"pro":"x"}',
+          '{"nope":{}}',
+          '{"constructor":{"pollutedRound71":1}}',
+          '{"__proto__":{"pollutedRound71":1}}',
+          '{"toString":{}}',
+          '{"hasOwnProperty":{}}',
+        ),
+        (raw) => {
+          try {
+            withEnvs71(
+              {
+                REQUO_TRIAL_DAYS: undefined,
+                REQUO_ENTITLEMENT_POLICY: undefined,
+                REQUO_PLAN_LIMITS: raw,
+              },
+              () => {
+                const parsed = stripCommentsOracle71(JSON.parse(raw));
+                let expectedMessage: string | null;
+                if (!isRecordOracle71(parsed)) {
+                  expectedMessage =
+                    "REQUO_PLAN_LIMITS must be a JSON object.";
+                } else {
+                  const entries = Object.entries(
+                    parsed as Record<string, unknown>,
+                  );
+                  if (entries.length === 0) {
+                    expectedMessage = null;
+                  } else {
+                    const [tier] = entries[0] as [string, unknown];
+                    expectedMessage = Object.hasOwn(
+                      limitsBase71().tiers,
+                      tier,
+                    )
+                      ? `REQUO_PLAN_LIMITS.${tier} must be an object.`
+                      : `REQUO_PLAN_LIMITS: unknown tier "${tier}".`;
+                  }
+                }
+                let thrown: unknown;
+                try {
+                  applyLimitsEnvOverrides(limitsBase71(), "cloud");
+                } catch (error) {
+                  thrown = error;
+                }
+                if (expectedMessage === null) {
+                  expect(thrown).toBeUndefined();
+                } else {
+                  expect(thrown).toBeInstanceOf(ConfigError);
+                  expect((thrown as Error).message).toBe(expectedMessage);
+                }
+                expect(
+                  ({} as { pollutedRound71?: unknown }).pollutedRound71,
+                ).toBeUndefined();
+              },
+            );
+          } finally {
+            Reflect.deleteProperty(Object.prototype, "pollutedRound71");
+          }
+        },
+      ),
+      { numRuns: NUM_RUNS },
+    );
+  });
+});
+
+describe("email template normalization gaps (round 71)", () => {
+  function sanitizeStyleOracle71(
+    style: unknown,
+  ): Record<string, string> | undefined {
+    if (!style || typeof style !== "object") return undefined;
+    const input = style as Record<string, unknown>;
+    const output: Record<string, string> = {};
+    if (input.align === "left" || input.align === "center" || input.align === "right") {
+      output.align = input.align;
+    }
+    if (input.fontSize === "sm" || input.fontSize === "md" || input.fontSize === "lg") {
+      output.fontSize = input.fontSize;
+    }
+    if (typeof input.textColor === "string" && input.textColor.length <= 32) {
+      const color = input.textColor.trim();
+      if (
+        color === "default" ||
+        color === "muted" ||
+        /^#[0-9a-fA-F]{6}$/.test(color)
+      ) {
+        output.textColor = color;
+      }
+    }
+    if (
+      typeof input.buttonColor === "string" &&
+      /^#[0-9a-fA-F]{6}$/.test(input.buttonColor.trim())
+    ) {
+      output.buttonColor = input.buttonColor.trim();
+    }
+    if (
+      typeof input.buttonTextColor === "string" &&
+      /^#[0-9a-fA-F]{6}$/.test(input.buttonTextColor.trim())
+    ) {
+      output.buttonTextColor = input.buttonTextColor.trim();
+    }
+    if (
+      input.spacing === "compact" ||
+      input.spacing === "comfortable" ||
+      input.spacing === "spacious"
+    ) {
+      output.spacing = input.spacing;
+    }
+    return Object.keys(output).length ? output : undefined;
+  }
+
+  it("sanitizeBlock/sanitizeStyle preserve exactly the valid trimmed/sliced fields and never mutate stored input", () => {
+    const styleField71 = fc.oneof(
+      fc.constant(undefined),
+      fc.string({ maxLength: 40 }),
+    );
+    fc.assert(
+      fc.property(
+        fc.record({
+          id: fc.oneof(fc.constant(undefined), fc.string({ maxLength: 80 })),
+          content: fc.oneof(
+            fc.constant(undefined),
+            fc.string({ maxLength: 60 }),
+          ),
+          visible: fc.oneof(fc.constant(undefined), fc.boolean()),
+          style: fc.oneof(
+            fc.constant(undefined),
+            fc.record({
+              align: styleField71,
+              fontSize: styleField71,
+              textColor: styleField71,
+              buttonColor: styleField71,
+              buttonTextColor: styleField71,
+              spacing: styleField71,
+            }),
+          ),
+        }),
+        (input) => {
+          const stored = {
+            version: 2,
+            subject: "s",
+            blocks: [
+              {
+                type: "text",
+                id: input.id,
+                content: input.content,
+                visible: input.visible,
+                style: input.style,
+              },
+            ],
+          };
+          const before = JSON.stringify(stored);
+          const result = normalizeQuoteEmailTemplate(stored as never);
+          expect(JSON.stringify(stored)).toBe(before);
+          const texts = result.blocks.filter((b) => b.type === "text");
+          expect(texts).toHaveLength(1);
+          const expectedId = (
+            typeof input.id === "string" && input.id.trim()
+              ? input.id.trim()
+              : "blk_0"
+          ).slice(0, 64);
+          expect(texts[0].id).toBe(expectedId);
+          expect(texts[0].visible).toBe(
+            input.visible === false ? false : true,
+          );
+          expect(texts[0].content).toBe(
+            typeof input.content === "string"
+              ? input.content.slice(0, 2000)
+              : getDefaultContentForBlockType("text", "quote"),
+          );
+          expect(texts[0].style).toEqual(
+            sanitizeStyleOracle71(input.style),
+          );
+        },
+      ),
+      { numRuns: NUM_RUNS },
+    );
+    const longIdResult = normalizeQuoteEmailTemplate({
+      version: 2,
+      subject: "s",
+      blocks: [
+        {
+          type: "text",
+          id: `  ${"a".repeat(70)}  `,
+          content: "x".repeat(2500),
+          visible: false,
+          style: { textColor: " #AABBCC ", buttonColor: " #112233 " },
+        },
+      ],
+    } as never);
+    const longText = longIdResult.blocks.find((b) => b.type === "text");
+    expect(longText?.id).toBe("a".repeat(64));
+    expect(longText?.content?.length).toBe(2000);
+    expect(longText?.visible).toBe(false);
+    expect(longText?.style).toEqual({
+      textColor: "#AABBCC",
+      buttonColor: "#112233",
+    });
+    const paddedColorResult = normalizeQuoteEmailTemplate({
+      version: 2,
+      subject: "s",
+      blocks: [
+        {
+          type: "text",
+          id: "t",
+          content: "c",
+          style: { textColor: `${" ".repeat(30)}#aabbcc` },
+        },
+      ],
+    } as never);
+    expect(
+      paddedColorResult.blocks.find((b) => b.type === "text")?.style,
+    ).toBeUndefined();
+  });
+
+  it("duplicate singletons keep the first occurrence (later greeting/CTA blocks are dropped, not converted)", () => {
+    fc.assert(
+      fc.property(
+        fc.record({
+          id1: fc.string({ maxLength: 12 }),
+          id2: fc.string({ maxLength: 12 }),
+          content1: fc.string({ maxLength: 20 }),
+          content2: fc.string({ maxLength: 20 }),
+        }),
+        (input) => {
+          const stored = {
+            version: 2,
+            subject: "s",
+            blocks: [
+              { type: "greeting", id: input.id1, content: input.content1 },
+              { type: "greeting", id: input.id2, content: input.content2 },
+            ],
+          };
+          const result = normalizeQuoteEmailTemplate(stored as never);
+          const greetings = result.blocks.filter(
+            (b) => b.type === "greeting",
+          );
+          expect(greetings).toHaveLength(1);
+          const expectedId = (
+            typeof input.id1 === "string" && input.id1.trim()
+              ? input.id1.trim()
+              : "blk_0"
+          ).slice(0, 64);
+          expect(greetings[0].id).toBe(expectedId);
+          expect(greetings[0].content).toBe(
+            typeof input.content1 === "string"
+              ? input.content1.slice(0, 2000)
+              : getDefaultContentForBlockType("greeting", "quote"),
+          );
+        },
+      ),
+      { numRuns: NUM_RUNS },
+    );
+    const ctaResult = normalizeQuoteEmailTemplate({
+      version: 2,
+      subject: "s",
+      blocks: [
+        { type: "cta", id: "c1", content: "First", visible: false },
+        { type: "cta", id: "c2", content: "Second", visible: true },
+      ],
+    } as never);
+    const ctas = ctaResult.blocks.filter((b) => b.type === "cta");
+    expect(ctas).toHaveLength(1);
+    expect(ctas[0].id).toBe("c1");
+    expect(ctas[0].content).toBe("First");
+    expect(ctas[0].visible).toBe(true);
+    expect(
+      ctaResult.blocks.some((b) => b.id === "c2_text"),
+    ).toBe(false);
+  });
+
+  it("characterized: the 20-block slice runs after backfill, so over-cap raw text blocks keep only the first 20", () => {
+    fc.assert(
+      fc.property(
+        fc.integer({ min: 21, max: 30 }),
+        (count) => {
+          const stored = {
+            version: 2,
+            subject: "s",
+            blocks: Array.from({ length: count }, (_, i) => ({
+              type: "text",
+              id: `t${i}`,
+              content: `c${i}`,
+            })),
+          };
+          const result = normalizeQuoteEmailTemplate(stored as never);
+          expect(result.blocks).toHaveLength(MAX_EMAIL_TEMPLATE_BLOCKS);
+          expect(result.blocks.map((b) => b.id)).toEqual(
+            Array.from({ length: MAX_EMAIL_TEMPLATE_BLOCKS }, (_, i) => `t${i}`),
+          );
+          expect(result.blocks.every((b) => b.type === "text")).toBe(true);
+        },
+      ),
+      { numRuns: NUM_RUNS },
+    );
   });
 });
