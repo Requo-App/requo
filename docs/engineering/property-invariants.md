@@ -323,6 +323,12 @@ test.
   `--max-old-space-size=4096` ran the unit tier at 36.33s vs
   29.02s at the current 8192 cap — more frequent GC on this box
   outweighs any footprint benefit; 8192 stays.
+  Splitting the unit tier into sequential property/rest
+  invocations was measured and rejected: split sum 65.73s
+  Duration / 81.64s wall vs 38.86s / 45.73s single-run
+  baseline (import+setup dominate at ~69% overhead; each
+  extra invocation pays startup and loses worker overlap).
+  Single `vp test run tests/unit/` invocation stays.
   Full `npm run check` re-measured warm at 46.5s (vs the 53.3s
   two-stage record; delta is cache warmth on repeated runs, not a
   config change). Note the tenant-boundary audit allowlist is keyed
