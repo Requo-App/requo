@@ -21,19 +21,6 @@ function CropperSkeleton() {
   );
 }
 
-/**
- * Skeleton placeholder for PDF/export operations.
- * Shows a document-shaped loading area matching export preview dimensions.
- */
-function PdfExportSkeleton() {
-  return (
-    <div className="flex min-h-[200px] w-full flex-col items-center justify-center gap-3 rounded-lg border border-border/50 bg-muted/10 p-6">
-      <Skeleton className="h-8 w-8 rounded-md" />
-      <Skeleton className="h-4 w-32 rounded-sm" />
-    </div>
-  );
-}
-
 // ssr: false — react-easy-crop uses browser APIs (touch/pointer events, canvas 2D context) for image cropping
 const InternalCropper = dynamic(
   () => import("react-easy-crop").then((mod) => mod.default),
@@ -59,22 +46,4 @@ export function LazyCropper(
   );
 }
 
-/**
- * Lazy-loaded html-to-image utilities.
- * Returns the module namespace — consumers call methods on the result.
- * Usage: const htmlToImage = await loadHtmlToImage();
- *
- * Since html-to-image is a utility module (not a React component),
- * we export a lazy loader function rather than a dynamic component.
- */
-export async function loadHtmlToImage() {
-  return import("html-to-image");
-}
-
-/**
- * Lazy-loaded pdf-lib utilities.
- * Since pdf-lib is a utility module (not a React component),
- * we export a lazy loader function rather than a dynamic component.
- */
-
-export { CropperSkeleton, PdfExportSkeleton };
+export { CropperSkeleton };

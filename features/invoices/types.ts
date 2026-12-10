@@ -28,10 +28,6 @@ export const paymentMethods = ["cash",
   "check",
   "other"] as const;
 
-/** Single home for the void reason vocabulary — see `features/invoices/void-reasons.ts`. */
-export { voidReasonValues,
-} from "@/features/invoices/void-reasons";
-
 export const invoiceStatusFilterValues = ["all", ...invoiceStatuses] as const;
 
 export type InvoiceStatusFilterValue = (typeof invoiceStatusFilterValues)[number];

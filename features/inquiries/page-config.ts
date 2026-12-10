@@ -1,9 +1,7 @@
 
 
 export {
-  inquiryPageCardIconKeys,
   inquiryPageCardSchema,
-  inquiryPageMobileLayouts,
   inquiryPageMobileLayoutMeta,
   inquiryPageMobileLayoutSchema,
   inquiryPageShowcaseImageFrameMeta,
@@ -11,7 +9,6 @@ export {
   inquiryPageShowcaseImageSizeMeta,
   inquiryPageShowcaseImageSizes,
   inquiryPageTemplateMeta,
-  inquiryPageTemplates,
   inquiryPageTemplateSchema,
   maxInquiryPageCardDescriptionLength,
   maxInquiryPageCardTitleLength,
@@ -24,20 +21,13 @@ export {
   type InquiryPageTemplate,
 } from "./page-config-catalogues";
 export {
-  inquiryPageBusinessContactSchema,
-  inquiryPageBusinessContactSocialKeys,
   inquiryPageBusinessContactSocialMeta,
   inquiryPageImageUrlSchema,
-  inquiryPageShowcaseImageCropSchema,
-  inquiryPageShowcaseImageSchema,
-  type InquiryPageBusinessContact,
-  type InquiryPageBusinessContactSocialKey,
   type InquiryPageShowcaseImageCrop,
 } from "./page-config-contact";
 export {
   createInquiryPageBusinessContact,
   createInquiryPageConfigDefaults,
   getNormalizedInquiryPageConfig,
-  inquiryPageConfigSchema,
   type InquiryPageConfig,
 } from "./page-config-defaults";
