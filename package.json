@@ -37,6 +37,7 @@
     "vercel-build": "npm run db:migrate:strict && next build",
     "start": "next start",
     "start:app": "next start",
+    "start:proxy": "node scripts/brotli-proxy.mjs",
     "lint": "eslint --config config/eslint.config.mjs --cache --cache-location node_modules/.cache/eslint/.eslintcache",
     "typecheck": "node --max-old-space-size=8192 ./node_modules/typescript/bin/tsc --noEmit",
     "audit:loading-coverage": "vpx scripts/audit-loading-coverage.ts",

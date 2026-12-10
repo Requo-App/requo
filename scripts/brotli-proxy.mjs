@@ -5,17 +5,17 @@
  * on this app's oversized SSR HTML (measured 2026-12-10, WSL cold build:
  * /, /pricing, /login combined 779,652B gzip -> 285,952B brotli), but
  * per-request compression costs ~55ms/page. This proxy compresses once
- * per URL and serves cached brotli bytes afterwards.
+ * per URL+country and serves cached brotli bytes afterwards.
  *
  * Measured scope (same day): only publicly-cacheable HTML is compressed
  * and cached (`/` and `/pricing`). `/pricing` carries an explicit
  * `public, s-maxage=60` policy in `next.config.ts` (its only per-request
  * variance is the geo display currency; Next does not emit geo `Vary`
- * values on this route, verified live, so shared caches — including this
- * proxy's URL-only cache — may serve the first-cached currency for up to
- * 60s: display-only, checkout recalculates. The proxy additionally drops
- * the geo header when fetching the origin, as it already did on the
- * bypass path before this rule existed, so proxied pricing is USD.)
+ * values on this route, verified live). This proxy forwards the geo
+ * country headers (`x-vercel-ip-country` / `cf-ipcountry`) to the origin
+ * and keys its cache by normalized country, so each country's display
+ * currency is cached separately for up to 60s (display-only; checkout
+ * recalculates from the visitor IP).
  * `/login` stays
  * bypassed: it has an explicit `private, no-store` policy (session-reading
  * redirect guard) that must not be weakened here.
@@ -29,11 +29,13 @@
  * - Bounded: max 256 entries, max 64MB total, TTL 60s (deploy-safe:
  *   HTML is revalidated within a minute; static assets carry their own
  *   long Cache-Control from Next and are unaffected by the short TTL
- *   because they are also keyed by URL — a deploy changes hashed asset
- *   URLs, and HTML pages are re-fetched at TTL expiry).
+ *   because they are also keyed by URL+country — a deploy changes hashed
+ *   asset URLs, and HTML pages are re-fetched at TTL expiry).
  * - Origin is forced to identity for cacheable fits so we compress once.
  *
- * Run: node scripts/brotli-proxy.mjs   (env: PORT=3101, ORIGIN=http://127.0.0.1:3100)
+ * Run (self-host): `npm run build`, then `npm run start:app` (origin,
+ * default :3000) and `npm run start:proxy` (env: PORT=3101,
+ * ORIGIN=http://127.0.0.1:3000). Expose the proxy port, not the origin.
  * In production, prefer terminating brotli at the CDN/reverse proxy and
  * keep this as the self-host fallback.
  */
@@ -54,6 +56,35 @@ const COMPRESSIBLE = [
   "application/xml",
   "image/svg+xml",
 ];
+
+const GEO_COUNTRY_HEADERS = ["x-vercel-ip-country", "cf-ipcountry"];
+
+function normalizedCountry(value) {
+  const raw = Array.isArray(value) ? value[0] : value;
+  const trimmed = typeof raw === "string" ? raw.trim().toUpperCase() : "";
+  return /^[A-Z]{2}$/.test(trimmed) ? trimmed : "";
+}
+
+export function geoCountry(headers) {
+  for (const name of GEO_COUNTRY_HEADERS) {
+    const country = normalizedCountry(headers?.[name]);
+    if (country) return country;
+  }
+  return "";
+}
+
+export function forwardedGeoHeaders(headers) {
+  const forwarded = {};
+  for (const name of GEO_COUNTRY_HEADERS) {
+    const country = normalizedCountry(headers?.[name]);
+    if (country) forwarded[name] = country;
+  }
+  return forwarded;
+}
+
+export function brotliCacheKey(path, headers) {
+  return `${geoCountry(headers)}\n${path}`;
+}
 
 export function isCacheableRequest(req) {
   if (req.method !== "GET") return false;
@@ -114,25 +145,30 @@ export function compressBrotli(buffer) {
   });
 }
 
-export function createBrotliProxy(cache = createCache()) {
+export function createBrotliProxy(cache = createCache(), origin = ORIGIN) {
   return createServer(async (req, res) => {
-    const url = new URL(req.url ?? "/", ORIGIN);
+    const url = new URL(req.url ?? "/", origin);
     try {
       if (isCacheableRequest(req)) {
-        const key = url.pathname + url.search;
+        const cachePath = url.pathname + url.search;
+        const key = brotliCacheKey(cachePath, req.headers);
         const hit = cache.get(key);
         if (hit) {
           res.writeHead(200, {
             "content-type": hit.contentType,
             "content-encoding": "br",
             "content-length": hit.body.length,
+            "vary": "Accept-Encoding, x-vercel-ip-country, cf-ipcountry",
             "x-brotli-cache": "hit",
           });
           res.end(hit.body);
           return;
         }
-        const originRes = await fetch(`${ORIGIN}${key}`, {
-          headers: { "accept-encoding": "identity" },
+        const originRes = await fetch(`${origin}${cachePath}`, {
+          headers: {
+            "accept-encoding": "identity",
+            ...forwardedGeoHeaders(req.headers),
+          },
         });
         const headers = Object.fromEntries(originRes.headers.entries());
         const body = Buffer.from(await originRes.arrayBuffer());
@@ -146,6 +182,7 @@ export function createBrotliProxy(cache = createCache()) {
             "content-type": headers["content-type"] ?? "text/html; charset=utf-8",
             "content-encoding": "br",
             "content-length": compressed.length,
+            "vary": "Accept-Encoding, x-vercel-ip-country, cf-ipcountry",
             "x-brotli-cache": "miss",
           });
           res.end(compressed);
@@ -158,10 +195,20 @@ export function createBrotliProxy(cache = createCache()) {
         res.end(body);
         return;
       }
-      // Passthrough (non-br clients, auth, non-GET): stream unchanged.
-      const originRes = await fetch(`${ORIGIN}${url.pathname}${url.search}`, {
+      // Passthrough (non-br clients, auth, non-GET): stream unchanged,
+      // but keep credentials and geo country so the origin renders the
+      // same response it would have served directly.
+      const passthroughHeaders = {
+        "accept-encoding": req.headers["accept-encoding"] ?? "identity",
+        ...forwardedGeoHeaders(req.headers),
+      };
+      if (req.headers.cookie) passthroughHeaders.cookie = req.headers.cookie;
+      if (req.headers.authorization) {
+        passthroughHeaders.authorization = req.headers.authorization;
+      }
+      const originRes = await fetch(`${origin}${url.pathname}${url.search}`, {
         method: req.method,
-        headers: { "accept-encoding": req.headers["accept-encoding"] ?? "identity" },
+        headers: passthroughHeaders,
       });
       const headers = Object.fromEntries(originRes.headers.entries());
       delete headers["content-length"];

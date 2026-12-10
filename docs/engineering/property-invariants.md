@@ -428,10 +428,16 @@ test.
   287,024B gzip). `/login` stays bypassed by explicit
   policy (session-dependent shell; security audit requires
   it). Caveat: Next does not emit the geo Vary on this PPR
-  route, so a shared cache may serve one country's display
-  prices for ≤60s (display-only; checkout recalculates),
-  and the proxy currently drops geo headers on origin
-  fetch — fixing that is a deliberate follow-up.
+  route, so downstream shared caches (not this proxy) may
+  serve one country's display prices for ≤60s (display-only;
+  checkout recalculates). Geo follow-up (same day,
+  resolved): the proxy now forwards `x-vercel-ip-country`
+  / `cf-ipcountry` to the origin (cache and passthrough
+  paths; credentials forwarded on passthrough) and keys
+  its cache by normalized country; WSL-verified per-country
+  entries (GB £9, DE €9, US $; GB miss→hit).
+  `npm run start:proxy` wires the self-host deployment
+  (origin `start:app`, expose the proxy port).
   Caching-proxy follow-up (same day): with an in-memory
   brotli cache (miss = compress once, ~53-61ms/page), warm
   hits serve in ~2ms on loopback and bytes stay at the
