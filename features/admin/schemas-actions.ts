@@ -68,21 +68,6 @@ export const adminDeleteUserSchema = z
   })
   .strict();
 
-/* ── Subscription override mutations ─────────────────────────────────────── */
-
-export const adminManualPlanOverrideSchema = z
-  .object({
-    userId: adminIdSchema,
-    plan: paidPlanSchema,
-    reason: z
-      .string()
-      .trim()
-      .max(500, "Override reasons must be 500 characters or fewer.")
-      .optional(),
-    confirmToken: adminConfirmTokenSchema,
-  })
-  .strict();
-
 /* ── Business lifecycle mutations ────────────────────────────────────────── */
 
 export const adminArchiveBusinessSchema = z
@@ -179,9 +164,6 @@ export type AdminRevokeAllSessionsInput = z.infer<
 export type AdminSuspendUserInput = z.infer<typeof adminSuspendUserSchema>;
 export type AdminUnsuspendUserInput = z.infer<typeof adminUnsuspendUserSchema>;
 export type AdminDeleteUserInput = z.infer<typeof adminDeleteUserSchema>;
-export type AdminManualPlanOverrideInput = z.infer<
-  typeof adminManualPlanOverrideSchema
->;
 export type AdminArchiveBusinessInput = z.infer<
   typeof adminArchiveBusinessSchema
 >;
