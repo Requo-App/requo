@@ -17,7 +17,6 @@ import { cacheLife, cacheTag } from "next/cache";
 import { cache } from "react";
 
 import type {
-  BusinessDashboardSummaryData,
   BusinessOverviewData,
 } from "@/features/businesses/types";
 import {
