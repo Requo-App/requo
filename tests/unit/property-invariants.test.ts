@@ -620,7 +620,7 @@ import {
   getResendFromEmailConfigurationError,
 } from "@/lib/email/transactional-shared";
 import { getProductName } from "@/lib/config/identity";
-import { env } from "@/lib/env";
+import { env, isEmailConfigured } from "@/lib/env";
 import {
   CHAT_ATTACHMENT_ACCEPT_EXTENSIONS,
   CHAT_ATTACHMENT_ACCEPT_MIME_TYPES,
@@ -662,8 +662,18 @@ import {
   WINDOW_TTL_SKEW_MS,
 } from "@/lib/ai/cache-layer-shared";
 import { generateAssistantTitle } from "@/features/assistant/session-service";
-import { calculateTotals } from "@/features/invoices/mutations-shared";
+import {
+  calculateTotals,
+  insertInvoiceActivity,
+} from "@/features/invoices/mutations-shared";
 import { AGENT_SYSTEM_USER_ID } from "@/features/agent/orchestrator-shared";
+import {
+  createCache,
+  isCacheableRequest,
+  isCacheableResponse,
+} from "../../scripts/brotli-proxy.mjs";
+import { extractRetryAfterMs } from "@/lib/ai/errors-extraction";
+import { buildSendDialogProps } from "@/features/quotes/components/quote-detail-sections";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -14954,6 +14964,964 @@ describe("email text-content slot backfill (round 74)", () => {
           expect(found).toBeDefined();
           expect(found && Object.hasOwn(found, "content")).toBe(false);
           expect(found?.content).toBeUndefined();
+        },
+      ),
+      { numRuns: NUM_RUNS },
+    );
+  });
+});
+
+describe("brotli proxy cache guards (round 75)", () => {
+  it("isCacheableRequest parses br tokens segment-wise ignoring q-values, and rejects non-GET/credential requests (empty credential values are falsy and pass)", () => {
+    const segment75 = fc.record({
+      pre: fc.constantFrom("", " ", "  ", "\t"),
+      name: fc.constantFrom(
+        "br",
+        "gzip",
+        "deflate",
+        "BR",
+        "Br",
+        "brotli",
+        "xbr",
+        "br2",
+        "*",
+        "identity",
+        "",
+      ),
+      suffix: fc.constantFrom(
+        "",
+        ";q=0",
+        "; q=0.5",
+        ";q=1",
+        ";",
+        " ",
+        ";x=y",
+        "2",
+        ";q=0 ",
+      ),
+    });
+    fc.assert(
+      fc.property(
+        fc.record({
+          method: fc.constantFrom("GET", "get", "POST", "HEAD", "", "GET "),
+          cookie: fc.oneof(
+            fc.constant(undefined),
+            fc.constant(""),
+            fc.string({ minLength: 1, maxLength: 6 }),
+          ),
+          authorization: fc.oneof(
+            fc.constant(undefined),
+            fc.constant(""),
+            fc.string({ minLength: 1, maxLength: 6 }),
+          ),
+          segments: fc.array(segment75, { maxLength: 4 }),
+        }),
+        ({ method, cookie, authorization, segments }) => {
+          const segmentText = (s: {
+            pre: string;
+            name: string;
+            suffix: string;
+          }) => `${s.pre}${s.name}${s.suffix}`;
+          const accept = segments.map(segmentText).join(",");
+          const headers: Record<string, string | undefined> = {
+            "accept-encoding": accept,
+          };
+          if (cookie !== undefined) headers.cookie = cookie;
+          if (authorization !== undefined)
+            headers.authorization = authorization;
+          const segmentIsBr = (raw: string) =>
+            /^\s*br(?:\s*;[^,]*)?$/.test(raw);
+          const expected =
+            method === "GET" &&
+            !cookie &&
+            !authorization &&
+            segments.some((s) => segmentIsBr(segmentText(s)));
+          expect(
+            isCacheableRequest({ method, headers } as never),
+          ).toBe(expected);
+        },
+      ),
+      { numRuns: NUM_RUNS },
+    );
+    const req75 = (headers: Record<string, unknown>, method = "GET") =>
+      ({ method, headers }) as never;
+    expect(isCacheableRequest(req75({ "accept-encoding": "br" }))).toBe(true);
+    // Characterized quirks of the token regex: a bare trailing space is not
+    // consumed (only a ;-suffix absorbs trailing space), matching is
+    // case-sensitive, and q-values are ignored (br;q=0 still cacheable).
+    expect(isCacheableRequest(req75({ "accept-encoding": "br " }))).toBe(
+      false,
+    );
+    expect(isCacheableRequest(req75({ "accept-encoding": "BR" }))).toBe(
+      false,
+    );
+    expect(isCacheableRequest(req75({ "accept-encoding": "gzip;br" }))).toBe(
+      false,
+    );
+    expect(isCacheableRequest(req75({ "accept-encoding": "br;q=0" }))).toBe(
+      true,
+    );
+    expect(isCacheableRequest(req75({ "accept-encoding": "gzip,br" }))).toBe(
+      true,
+    );
+    expect(
+      isCacheableRequest(req75({ "accept-encoding": "br", cookie: "" })),
+    ).toBe(true);
+    expect(
+      isCacheableRequest(
+        req75({ "accept-encoding": "br", authorization: " " }),
+      ),
+    ).toBe(false);
+    expect(
+      isCacheableRequest(req75({ "accept-encoding": ["gzip", "br"] })),
+    ).toBe(true);
+    expect(isCacheableRequest(req75({}))).toBe(false);
+  });
+
+  it("isCacheableResponse blocks cache-control substrings and Set-Cookie, and substring-matches compressible content types case-insensitively", () => {
+    const compressible75 = [
+      "text/html",
+      "text/css",
+      "text/javascript",
+      "application/javascript",
+      "application/json",
+      "application/xml",
+      "image/svg+xml",
+    ] as const;
+    fc.assert(
+      fc.property(
+        fc.record({
+          contentTypeBase: fc.constantFrom(
+            ...compressible75,
+            "image/png",
+            "text/plain",
+            "application/octet-stream",
+            "application/json-patch",
+            "",
+            "text/htmlx",
+          ),
+          ctPrefix: fc.constantFrom("", "x", " ", "TEXT/"),
+          ctSuffix: fc.constantFrom(
+            "",
+            "; charset=utf-8",
+            ";charset=UTF-8",
+            "x",
+            "; boundary=abc",
+          ),
+          ctUpper: fc.boolean(),
+          cacheControl: fc.oneof(
+            fc.constant(undefined),
+            fc.constant(""),
+            fc.constantFrom(
+              "max-age=60",
+              "public",
+              "private",
+              "no-store",
+              "No-Store",
+              "PRIVATE",
+              "xprivate",
+              "no-storex",
+              "max-age=0, private",
+              "no-cache",
+              "s-maxage=5, must-revalidate",
+            ),
+          ),
+          setCookie: fc.oneof(
+            fc.constant(undefined),
+            fc.constant(""),
+            fc.constant("session=abc"),
+          ),
+        }),
+        ({
+          contentTypeBase,
+          ctPrefix,
+          ctSuffix,
+          ctUpper,
+          cacheControl,
+          setCookie,
+        }) => {
+          let contentType = `${ctPrefix}${contentTypeBase}${ctSuffix}`;
+          if (ctUpper) contentType = contentType.toUpperCase();
+          const headers: Record<string, string | undefined> = {
+            "content-type": contentType,
+          };
+          if (cacheControl !== undefined)
+            headers["cache-control"] = cacheControl;
+          if (setCookie !== undefined) headers["set-cookie"] = setCookie;
+          const cc = String(cacheControl ?? "").toLowerCase();
+          const expected =
+            !cc.includes("private") &&
+            !cc.includes("no-store") &&
+            !setCookie &&
+            compressible75.some((t) =>
+              contentType.toLowerCase().includes(t),
+            );
+          expect(isCacheableResponse(headers)).toBe(expected);
+        },
+      ),
+      { numRuns: NUM_RUNS },
+    );
+    expect(isCacheableResponse({})).toBe(false);
+    // Characterized: substring (not token) matching on both gates.
+    expect(isCacheableResponse({ "content-type": "text/htmlx" })).toBe(true);
+    expect(isCacheableResponse({ "content-type": "xtext/css" })).toBe(true);
+    expect(
+      isCacheableResponse({ "content-type": "TEXT/HTML; CHARSET=UTF-8" }),
+    ).toBe(true);
+    expect(
+      isCacheableResponse({ "content-type": "application/json-patch+json" }),
+    ).toBe(true);
+    expect(
+      isCacheableResponse({ "content-type": "text/html", "set-cookie": "" }),
+    ).toBe(true);
+    expect(
+      isCacheableResponse({
+        "content-type": "text/html",
+        "cache-control": "no-storex",
+      }),
+    ).toBe(false);
+    expect(
+      isCacheableResponse({ "content-type": ["text/html"] as never }),
+    ).toBe(true);
+  });
+
+  it("createCache expires strictly after ttlMs (the exact boundary still hits), evicts on expiry, and refreshes storedAt on overwrite", () => {
+    fc.assert(
+      fc.property(
+        fc.record({
+          ttlMs: fc.integer({ min: 0, max: 5000 }),
+          elapsed: fc.integer({ min: 0, max: 6000 }),
+          bodyLen: fc.integer({ min: 0, max: 64 }),
+          secondLen: fc.integer({ min: 0, max: 64 }),
+          refreshElapsed: fc.integer({ min: 0, max: 6000 }),
+        }),
+        ({ ttlMs, elapsed, bodyLen, secondLen, refreshElapsed }) => {
+          const cache = createCache({
+            maxEntries: 8,
+            maxBytes: 1_000_000,
+            ttlMs,
+          });
+          cache.set(
+            "k",
+            { body: Buffer.alloc(bodyLen), contentType: "text/html" },
+            1000,
+          );
+          if (elapsed <= ttlMs) {
+            expect(cache.get("k", 1000 + elapsed)?.body.length).toBe(bodyLen);
+            expect(cache.get("k", 1000 + elapsed)?.storedAt).toBe(1000);
+            expect(cache.stats()).toEqual({ entries: 1, bytes: bodyLen });
+          } else {
+            expect(cache.get("k", 1000 + elapsed)).toBeNull();
+            expect(cache.stats()).toEqual({ entries: 0, bytes: 0 });
+          }
+          cache.set(
+            "k",
+            { body: Buffer.alloc(secondLen), contentType: "text/css" },
+            2000,
+          );
+          const refreshed = cache.get("k", 2000 + refreshElapsed);
+          if (refreshElapsed <= ttlMs) {
+            expect(refreshed?.storedAt).toBe(2000);
+            expect(refreshed?.body.length).toBe(secondLen);
+            expect(refreshed?.contentType).toBe("text/css");
+            expect(cache.stats()).toEqual({ entries: 1, bytes: secondLen });
+          } else {
+            expect(refreshed).toBeNull();
+            expect(cache.stats()).toEqual({ entries: 0, bytes: 0 });
+          }
+        },
+      ),
+      { numRuns: NUM_RUNS },
+    );
+    const boundaryCache = createCache({
+      maxEntries: 4,
+      maxBytes: 1000,
+      ttlMs: 1000,
+    });
+    boundaryCache.set(
+      "a",
+      { body: Buffer.alloc(3), contentType: "text/html" },
+      500,
+    );
+    expect(boundaryCache.get("a", 1500)?.body.length).toBe(3);
+    expect(boundaryCache.get("a", 1501)).toBeNull();
+    const zeroTtlCache = createCache({ ttlMs: 0 });
+    zeroTtlCache.set(
+      "z",
+      { body: Buffer.alloc(1), contentType: "text/html" },
+      42,
+    );
+    expect(zeroTtlCache.get("z", 42)?.body.length).toBe(1);
+    expect(zeroTtlCache.get("z", 43)).toBeNull();
+  });
+
+  it("createCache overwrite replaces body/contentType, fixes byte accounting exactly, stores a copy, and keeps the original FIFO insertion position", () => {
+    fc.assert(
+      fc.property(
+        fc.record({
+          lenA1: fc.integer({ min: 0, max: 50 }),
+          lenA2: fc.integer({ min: 0, max: 50 }),
+          lenB: fc.integer({ min: 0, max: 50 }),
+          lenC: fc.integer({ min: 0, max: 50 }),
+        }),
+        ({ lenA1, lenA2, lenB, lenC }) => {
+          const cache = createCache({
+            maxEntries: 2,
+            maxBytes: 1_000_000,
+            ttlMs: 60_000,
+          });
+          const entryA2 = {
+            body: Buffer.alloc(lenA2),
+            contentType: "text/css",
+          };
+          cache.set(
+            "a",
+            { body: Buffer.alloc(lenA1), contentType: "text/html" },
+            0,
+          );
+          cache.set(
+            "b",
+            { body: Buffer.alloc(lenB), contentType: "text/html" },
+            1,
+          );
+          cache.set("a", entryA2, 2);
+          expect(Object.hasOwn(entryA2, "storedAt")).toBe(false);
+          expect(cache.stats()).toEqual({ entries: 2, bytes: lenA2 + lenB });
+          const hitA = cache.get("a", 2);
+          expect(hitA).not.toBe(entryA2);
+          expect(hitA?.body.length).toBe(lenA2);
+          expect(hitA?.contentType).toBe("text/css");
+          expect(hitA?.storedAt).toBe(2);
+          // Overwriting "a" does not move it: it remains the oldest entry
+          // and is the one evicted when "c" arrives.
+          cache.set(
+            "c",
+            { body: Buffer.alloc(lenC), contentType: "text/html" },
+            3,
+          );
+          expect(cache.get("a", 3)).toBeNull();
+          expect(cache.get("b", 3)?.body.length).toBe(lenB);
+          expect(cache.get("c", 3)?.body.length).toBe(lenC);
+          expect(cache.stats()).toEqual({ entries: 2, bytes: lenB + lenC });
+        },
+      ),
+      { numRuns: NUM_RUNS },
+    );
+  });
+
+  it("createCache evicts oldest-first until count and byte bounds both hold after every set (an oversize entry, or maxEntries 0, self-evicts)", () => {
+    fc.assert(
+      fc.property(
+        fc.record({
+          maxEntries: fc.integer({ min: 0, max: 4 }),
+          maxBytes: fc.integer({ min: 0, max: 24 }),
+          lens: fc.array(fc.integer({ min: 0, max: 12 }), { maxLength: 6 }),
+        }),
+        ({ maxEntries, maxBytes, lens }) => {
+          const cache = createCache({
+            maxEntries,
+            maxBytes,
+            ttlMs: 60_000,
+          });
+          const model: Array<{ key: string; len: number }> = [];
+          let modelBytes = 0;
+          lens.forEach((len, index) => {
+            const key = `k${index}`;
+            cache.set(
+              key,
+              { body: Buffer.alloc(len), contentType: "text/html" },
+              index,
+            );
+            model.push({ key, len });
+            modelBytes += len;
+            while (model.length > maxEntries || modelBytes > maxBytes) {
+              const oldest = model.shift();
+              if (!oldest) break;
+              modelBytes -= oldest.len;
+            }
+            expect(cache.stats()).toEqual({
+              entries: model.length,
+              bytes: modelBytes,
+            });
+            expect(cache.stats().entries).toBeLessThanOrEqual(maxEntries);
+            expect(cache.stats().bytes).toBeLessThanOrEqual(maxBytes);
+          });
+          for (const { key, len } of model) {
+            expect(cache.get(key, 100)?.body.length).toBe(len);
+          }
+          expect(cache.get("missing", 100)).toBeNull();
+        },
+      ),
+      { numRuns: NUM_RUNS },
+    );
+    const tinyCache = createCache({
+      maxEntries: 4,
+      maxBytes: 5,
+      ttlMs: 60_000,
+    });
+    tinyCache.set(
+      "big",
+      { body: Buffer.alloc(9), contentType: "text/html" },
+      0,
+    );
+    expect(tinyCache.stats()).toEqual({ entries: 0, bytes: 0 });
+    expect(tinyCache.get("big", 0)).toBeNull();
+    const zeroEntryCache = createCache({
+      maxEntries: 0,
+      maxBytes: 1000,
+      ttlMs: 60_000,
+    });
+    zeroEntryCache.set(
+      "x",
+      { body: Buffer.alloc(1), contentType: "text/html" },
+      0,
+    );
+    expect(zeroEntryCache.stats()).toEqual({ entries: 0, bytes: 0 });
+  });
+});
+
+describe("extractRetryAfterMs header precedence (round 75)", () => {
+  const modes75 = [
+    "topGet",
+    "topPlain",
+    "responsePlain",
+    "responseGet",
+    "topGetNonFn",
+    "bothTopEmpty",
+    "bothTopGetNull",
+    "topNull",
+    "bothTopValid",
+    "none",
+  ] as const;
+  type Mode75 = (typeof modes75)[number];
+  type Raw75 = {
+    kind: "secs" | "frac" | "edge" | "date" | "num";
+    secs?: number;
+    ws?: string;
+    tenths?: number;
+    edge?: string;
+    offsetSec?: number;
+  };
+
+  it("selects top-level headers whenever the key exists (even null/empty/get-null — response.headers is then ignored), falls back get-to-plain only within the selected source, and caps at the caller's maxMs verbatim", () => {
+    const raw75 = fc.oneof(
+      fc.record({
+        kind: fc.constant("secs"),
+        secs: fc.integer({ min: 0, max: 12 }),
+        ws: fc.constantFrom("", " ", "  "),
+      }),
+      fc.record({
+        kind: fc.constant("frac"),
+        tenths: fc.integer({ min: 0, max: 99 }),
+      }),
+      fc.record({
+        kind: fc.constant("edge"),
+        edge: fc.constantFrom(
+          "0",
+          "-1",
+          "abc",
+          "",
+          "1e3",
+          "0x10",
+          "Infinity",
+          "999999",
+          "NaN",
+        ),
+      }),
+      fc.record({
+        kind: fc.constant("date"),
+        offsetSec: fc.integer({ min: -90, max: 90 }),
+      }),
+      fc.record({
+        kind: fc.constant("num"),
+        secs: fc.integer({ min: -5, max: 20 }),
+      }),
+    );
+    const resolveTop75 = (raw: Raw75): unknown => {
+      switch (raw.kind) {
+        case "secs":
+          return `${raw.ws ?? ""}${raw.secs ?? 0}${raw.ws ?? ""}`;
+        case "frac":
+          return ((raw.tenths ?? 0) / 10).toFixed(1);
+        case "edge":
+          return raw.edge ?? "";
+        case "date":
+          return new Date(
+            Date.now() + (raw.offsetSec ?? 0) * 1000,
+          ).toUTCString();
+        case "num":
+          return raw.secs ?? 0;
+      }
+    };
+    fc.assert(
+      fc.property(
+        fc.record({
+          mode: fc.constantFrom(...modes75),
+          topRaw: raw75,
+          respSecs: fc.integer({ min: 0, max: 12 }),
+          maxMs: fc.oneof(
+            fc.constant(undefined),
+            fc.integer({ min: -100, max: 10000 }),
+          ),
+        }),
+        (input: {
+          mode: Mode75;
+          topRaw: Raw75;
+          respSecs: number;
+          maxMs: number | undefined;
+        }) => {
+          const topValue75 = resolveTop75(input.topRaw);
+          const respValue75 = String(input.respSecs);
+          const getTop75 = {
+            get: (key: string) =>
+              key === "retry-after" ? topValue75 : null,
+          };
+          const plainSelected75 =
+            typeof topValue75 === "string" ? topValue75 : null;
+          let error75: Record<string, unknown>;
+          let selected75: unknown;
+          switch (input.mode) {
+            case "topGet":
+              error75 = { headers: getTop75 };
+              selected75 = topValue75;
+              break;
+            case "topPlain":
+              error75 = { headers: { "retry-after": topValue75 } };
+              selected75 = plainSelected75;
+              break;
+            case "responsePlain":
+              error75 = {
+                response: { headers: { "retry-after": topValue75 } },
+              };
+              selected75 = plainSelected75;
+              break;
+            case "responseGet":
+              error75 = { response: { headers: getTop75 } };
+              selected75 = topValue75;
+              break;
+            case "topGetNonFn":
+              error75 = {
+                headers: { get: "nope", "retry-after": topValue75 },
+              };
+              selected75 = plainSelected75;
+              break;
+            case "bothTopEmpty":
+              error75 = {
+                headers: { "x-other": "1" },
+                response: { headers: { "retry-after": respValue75 } },
+              };
+              selected75 = null;
+              break;
+            case "bothTopGetNull":
+              error75 = {
+                headers: { get: () => null },
+                response: { headers: { "retry-after": respValue75 } },
+              };
+              selected75 = null;
+              break;
+            case "topNull":
+              error75 = {
+                headers: null,
+                response: { headers: { "retry-after": respValue75 } },
+              };
+              selected75 = null;
+              break;
+            case "bothTopValid":
+              error75 = {
+                headers: { "retry-after": topValue75 },
+                response: { headers: { "retry-after": respValue75 } },
+              };
+              selected75 = plainSelected75;
+              break;
+            case "none":
+              error75 = {};
+              selected75 = null;
+              break;
+          }
+          const maxMsEff75 = input.maxMs ?? 5000;
+          const result75 = extractRetryAfterMs(error75, input.maxMs);
+          const offsetSec75 = input.topRaw.offsetSec ?? 0;
+          const isFutureDate75 =
+            input.topRaw.kind === "date" &&
+            offsetSec75 > 0 &&
+            selected75 === topValue75 &&
+            typeof selected75 === "string";
+          if (isFutureDate75) {
+            if (maxMsEff75 <= 0) {
+              expect(result75).toBe(maxMsEff75);
+            } else {
+              expect(result75).not.toBeNull();
+              expect(result75 as number).toBeLessThanOrEqual(
+                Math.min(maxMsEff75, offsetSec75 * 1000),
+              );
+              expect(result75 as number).toBeGreaterThanOrEqual(
+                Math.min(maxMsEff75, offsetSec75 * 1000 - 1500),
+              );
+            }
+            return;
+          }
+          let expected75: number | null;
+          if (!selected75) {
+            expected75 = null;
+          } else {
+            const secs75 = Number(selected75);
+            if (!Number.isNaN(secs75) && secs75 > 0) {
+              expected75 = Math.min(secs75 * 1000, maxMsEff75);
+            } else {
+              const parsed75 = new Date(
+                selected75 as string,
+              ).getTime();
+              const delay75 = parsed75 - Date.now();
+              expected75 =
+                !Number.isNaN(parsed75) && delay75 > 0
+                  ? Math.min(delay75, maxMsEff75)
+                  : null;
+            }
+          }
+          expect(result75).toBe(expected75);
+        },
+      ),
+      { numRuns: NUM_RUNS },
+    );
+    expect(extractRetryAfterMs(null)).toBeNull();
+    expect(extractRetryAfterMs("boom")).toBeNull();
+    expect(extractRetryAfterMs(42)).toBeNull();
+    expect(extractRetryAfterMs({ response: null })).toBeNull();
+    expect(extractRetryAfterMs({ response: "x" })).toBeNull();
+    // Characterized: a get() returning a runtime number is Number()-coerced
+    // on the seconds path, while a plain non-string retry-after is null.
+    expect(extractRetryAfterMs({ headers: { get: () => 2 } })).toBe(2000);
+    expect(extractRetryAfterMs({ headers: { get: () => 2 } }, 1000)).toBe(
+      1000,
+    );
+    expect(extractRetryAfterMs({ headers: { "retry-after": 2 } })).toBeNull();
+    expect(
+      extractRetryAfterMs({
+        headers: { get: () => "" },
+        response: { headers: { "retry-after": "3" } },
+      }),
+    ).toBeNull();
+  });
+});
+
+describe("quote-detail buildSendDialogProps (round 75)", () => {
+  const sendAction75 = async () => undefined;
+  const logEventAction75 = async () => undefined;
+  const createFollowUpAction75 = async () => undefined;
+  const acknowledgeAction75 = async () => undefined;
+
+  it("composes the send-dialog props exactly: passthrough identity for actions/quote/items, the email-availability gate, the pdf export href, the unpriced count, the exact previewData shape, and watermark iff the free plan", () => {
+    fc.assert(
+      fc.property(
+        fc.record({
+          businessName: fc.string({ maxLength: 12 }),
+          businessSlug: fc.string({ maxLength: 12 }),
+          businessPlan: fc.constantFrom("free", "pro", "business"),
+          businessLogoStoragePath: fc.oneof(
+            fc.constant(null),
+            fc.string({ maxLength: 12 }),
+          ),
+          customerQuoteUrl: fc.string({ maxLength: 20 }),
+          needsAiConfirmation: fc.boolean(),
+          canAutoFollowUp: fc.boolean(),
+          autoFollowUpUnavailableNote: fc.oneof(
+            fc.constant(undefined),
+            fc.string({ maxLength: 20 }),
+          ),
+          previewHref: fc.string({ maxLength: 20 }),
+          acknowledge: fc.boolean(),
+          quoteId: fc.string({ maxLength: 12 }),
+          quoteNumber: fc.string({ maxLength: 12 }),
+          title: fc.string({ maxLength: 12 }),
+          customerName: fc.string({ maxLength: 12 }),
+          customerEmail: fc.oneof(
+            fc.constant(null),
+            fc.constant(""),
+            fc.string({ minLength: 1, maxLength: 16 }),
+          ),
+          customerContactMethod: fc.constantFrom(
+            "email",
+            "phone",
+            "Email",
+            " email",
+            "",
+            "sms",
+          ),
+          currency: fc.constantFrom("USD", "EUR", "php", ""),
+          validUntil: fc.string({ maxLength: 16 }),
+          notes: fc.oneof(fc.constant(null), fc.string({ maxLength: 12 })),
+          terms: fc.oneof(fc.constant(null), fc.string({ maxLength: 12 })),
+          subtotalInCents: fc.integer({ min: -1000, max: 100000 }),
+          discountInCents: fc.integer({ min: -1000, max: 100000 }),
+          taxInCents: fc.integer({ min: -1000, max: 100000 }),
+          taxLabel: fc.oneof(
+            fc.constant(null),
+            fc.string({ maxLength: 8 }),
+          ),
+          totalInCents: fc.integer({ min: -1000, max: 100000 }),
+          version: fc.integer({ min: -5, max: 100 }),
+          items: fc.array(
+            fc.record({
+              description: fc.string({ maxLength: 8 }),
+              unitPriceInCents: fc.integer({ min: -10, max: 100 }),
+            }),
+            { maxLength: 5 },
+          ),
+          paymentMode: fc.constantFrom(
+            "object",
+            "null",
+            "undefined",
+            "zero",
+          ),
+        }),
+        (input) => {
+          const quote75 = {
+            id: input.quoteId,
+            quoteNumber: input.quoteNumber,
+            title: input.title,
+            customerName: input.customerName,
+            customerEmail: input.customerEmail,
+            customerContactMethod: input.customerContactMethod,
+            currency: input.currency,
+            validUntil: input.validUntil,
+            notes: input.notes,
+            terms: input.terms,
+            subtotalInCents: input.subtotalInCents,
+            discountInCents: input.discountInCents,
+            taxInCents: input.taxInCents,
+            taxLabel: input.taxLabel,
+            totalInCents: input.totalInCents,
+            version: input.version,
+          };
+          const scopeBlocks75 = [{ type: "scope" }];
+          const paymentValue75: unknown =
+            input.paymentMode === "object"
+              ? { kind: "full" }
+              : input.paymentMode === "null"
+                ? null
+                : input.paymentMode === "undefined"
+                  ? undefined
+                  : 0;
+          const arg75: Parameters<typeof buildSendDialogProps>[0] = {
+            businessId: "biz75",
+            businessName: input.businessName,
+            businessPlan: input.businessPlan,
+            businessSlug: input.businessSlug,
+            businessLogoStoragePath: input.businessLogoStoragePath,
+            customerQuoteUrl: input.customerQuoteUrl,
+            needsAiConfirmation: input.needsAiConfirmation,
+            ...(input.acknowledge
+              ? { acknowledgeAction: acknowledgeAction75 as never }
+              : {}),
+            quote: quote75 as never,
+            sendAction: sendAction75 as never,
+            logEventAction: logEventAction75 as never,
+            createFollowUpAction: createFollowUpAction75 as never,
+            previewHref: input.previewHref,
+            items: input.items as never,
+            scopeBlocks: scopeBlocks75 as never,
+            paymentSchedule: paymentValue75 as never,
+            canAutoFollowUp: input.canAutoFollowUp,
+            autoFollowUpUnavailableNote: input.autoFollowUpUnavailableNote,
+          };
+          const result = buildSendDialogProps(arg75);
+          expect(Object.keys(result)).toEqual([
+            "sendAction",
+            "logEventAction",
+            "createFollowUpAction",
+            "quote",
+            "customerQuoteUrl",
+            "businessName",
+            "isRequoEmailAvailable",
+            "pdfExportHref",
+            "canAutoFollowUp",
+            "autoFollowUpUnavailableNote",
+            "unpricedItemCount",
+            "needsAiConfirmation",
+            "acknowledgeAction",
+            "previewHref",
+            "previewData",
+          ]);
+          expect(result.sendAction).toBe(sendAction75);
+          expect(result.logEventAction).toBe(logEventAction75);
+          expect(result.createFollowUpAction).toBe(createFollowUpAction75);
+          expect(result.quote).toBe(quote75);
+          expect(result.customerQuoteUrl).toBe(input.customerQuoteUrl);
+          expect(result.businessName).toBe(input.businessName);
+          expect(result.isRequoEmailAvailable).toBe(
+            isEmailConfigured &&
+              input.customerContactMethod === "email" &&
+              !!input.customerEmail,
+          );
+          expect(result.pdfExportHref).toBe(
+            `/api/business/${input.businessSlug}/quotes/${input.quoteId}/export`,
+          );
+          expect(result.canAutoFollowUp).toBe(input.canAutoFollowUp);
+          expect(result.autoFollowUpUnavailableNote).toBe(
+            input.autoFollowUpUnavailableNote,
+          );
+          expect(result.unpricedItemCount).toBe(
+            input.items.filter((i) => i.unitPriceInCents <= 0).length,
+          );
+          expect(result.needsAiConfirmation).toBe(input.needsAiConfirmation);
+          expect(Object.hasOwn(result, "acknowledgeAction")).toBe(true);
+          expect(result.acknowledgeAction).toBe(
+            input.acknowledge ? acknowledgeAction75 : undefined,
+          );
+          expect(result.previewHref).toBe(input.previewHref);
+          const preview = result.previewData;
+          expect(preview).toBeDefined();
+          expect(Object.keys(preview!)).toEqual([
+            "businessName",
+            "businessLogoStoragePath",
+            "businessSlug",
+            "quoteNumber",
+            "title",
+            "customerName",
+            "customerEmail",
+            "currency",
+            "validUntil",
+            "notes",
+            "terms",
+            "items",
+            "scopeBlocks",
+            "paymentSchedule",
+            "subtotalInCents",
+            "discountInCents",
+            "taxInCents",
+            "taxLabel",
+            "totalInCents",
+            "version",
+            "showWatermark",
+          ]);
+          expect(preview).toEqual({
+            businessName: input.businessName,
+            businessLogoStoragePath: input.businessLogoStoragePath,
+            businessSlug: input.businessSlug,
+            quoteNumber: input.quoteNumber,
+            title: input.title,
+            customerName: input.customerName,
+            customerEmail: input.customerEmail,
+            currency: input.currency,
+            validUntil: input.validUntil,
+            notes: input.notes,
+            terms: input.terms,
+            items: input.items,
+            scopeBlocks: scopeBlocks75,
+            paymentSchedule: paymentValue75 ?? null,
+            subtotalInCents: input.subtotalInCents,
+            discountInCents: input.discountInCents,
+            taxInCents: input.taxInCents,
+            taxLabel: input.taxLabel,
+            totalInCents: input.totalInCents,
+            version: input.version,
+            showWatermark: input.businessPlan === "free",
+          });
+          expect(preview!.items).toBe(input.items);
+          expect(preview!.scopeBlocks).toBe(scopeBlocks75);
+        },
+      ),
+      { numRuns: NUM_RUNS },
+    );
+  });
+});
+
+describe("invoice insertInvoiceActivity (round 75)", () => {
+  it("inserts exactly one row with nullish-only actor fallback, metadata spread precedence (a metadata invoiceId wins), and one shared created/updated timestamp", async () => {
+    fc.assert(
+      fc.asyncProperty(
+        fc.record({
+          businessId: fc.string({ maxLength: 12 }),
+          invoiceId: fc.string({ maxLength: 12 }),
+          actorMode: fc.constantFrom("undefined", "null", "empty", "value"),
+          actorId: fc.string({ minLength: 1, maxLength: 12 }),
+          type: fc.string({ maxLength: 12 }),
+          summary: fc.string({ maxLength: 20 }),
+          metadataMode: fc.constantFrom(
+            "absent",
+            "empty",
+            "plain",
+            "withInvoiceId",
+          ),
+          metaInvoiceId: fc.string({ maxLength: 12 }),
+          metaExtra: fc.integer({ min: -100, max: 100 }),
+        }),
+        async (input) => {
+          const inserted75: Array<Record<string, unknown>> = [];
+          const tables75: unknown[] = [];
+          const tx75 = {
+            insert: (table: unknown) => {
+              tables75.push(table);
+              return {
+                values: async (row: Record<string, unknown>) => {
+                  inserted75.push(row);
+                },
+              };
+            },
+          };
+          const actorUserId75 =
+            input.actorMode === "undefined"
+              ? undefined
+              : input.actorMode === "null"
+                ? null
+                : input.actorMode === "empty"
+                  ? ""
+                  : input.actorId;
+          const metadata75 =
+            input.metadataMode === "absent"
+              ? undefined
+              : input.metadataMode === "empty"
+                ? {}
+                : input.metadataMode === "plain"
+                  ? { amount: input.metaExtra }
+                  : {
+                      invoiceId: input.metaInvoiceId,
+                      amount: input.metaExtra,
+                    };
+          const before75 = Date.now();
+          await insertInvoiceActivity(tx75 as never, {
+            businessId: input.businessId,
+            invoiceId: input.invoiceId,
+            actorUserId: actorUserId75,
+            type: input.type,
+            summary: input.summary,
+            ...(metadata75 !== undefined ? { metadata: metadata75 } : {}),
+          });
+          const after75 = Date.now();
+          expect(tables75).toHaveLength(1);
+          expect(inserted75).toHaveLength(1);
+          const row75 = inserted75[0];
+          expect(Object.keys(row75).sort()).toEqual([
+            "actorUserId",
+            "businessId",
+            "createdAt",
+            "id",
+            "metadata",
+            "summary",
+            "type",
+            "updatedAt",
+          ]);
+          expect(row75.id).toMatch(
+            /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,
+          );
+          expect(row75.businessId).toBe(input.businessId);
+          expect(row75.actorUserId).toBe(actorUserId75 ?? null);
+          expect(row75.type).toBe(input.type);
+          expect(row75.summary).toBe(input.summary);
+          expect(row75.metadata).toEqual({
+            invoiceId: input.invoiceId,
+            ...metadata75,
+          });
+          if (metadata75 !== undefined)
+            expect(row75.metadata).not.toBe(metadata75);
+          expect(
+            Object.hasOwn(row75.metadata as object, "invoiceId"),
+          ).toBe(true);
+          expect(row75.createdAt).toBeInstanceOf(Date);
+          expect(row75.updatedAt).toBe(row75.createdAt);
+          const createdMs75 = (row75.createdAt as Date).getTime();
+          expect(createdMs75).toBeGreaterThanOrEqual(before75);
+          expect(createdMs75).toBeLessThanOrEqual(after75);
         },
       ),
       { numRuns: NUM_RUNS },

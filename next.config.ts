@@ -459,6 +459,34 @@ const nextConfig: NextConfig = {
         source: "/login",
         headers: sensitiveNoStoreHeaders,
       },
+      // /pricing is a static PPR shell whose only per-request hole is the
+      // geo display currency (`detectDisplayCurrency` reads the country
+      // header inside Suspense; checkout recalculates price/tax from the
+      // visitor IP, so this is display-only). Without this rule Next serves
+      // the route `private, no-store` (framework default for a resuming
+      // dynamic hole), which also bypasses the brotli proxy cache. Short
+      // shared-cache lifetimes bound staleness. Note: Next does not emit
+      // the geo `Vary` values on this route (verified live — only
+      // `Accept-Encoding` survives alongside its RSC dimensions), so a
+      // shared cache may serve another country's display prices for up
+      // to 60s; display-only, since checkout recalculates. `/login` is
+      // deliberately NOT given this treatment: it reads the session cookie
+      // (`AuthenticatedRedirectGuard`) and `searchParams`, and its explicit
+      // `sensitiveNoStoreHeaders` above are enforced by the security-header
+      // audit and e2e suite.
+      {
+        source: "/pricing",
+        headers: [
+          {
+            key: "Cache-Control",
+            value: "public, s-maxage=60, stale-while-revalidate=300",
+          },
+          {
+            key: "Vary",
+            value: "Accept-Encoding, x-vercel-ip-country, cf-ipcountry",
+          },
+        ],
+      },
       {
         source: "/inquire/:path*",
         headers: [

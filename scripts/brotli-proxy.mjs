@@ -8,11 +8,17 @@
  * per URL and serves cached brotli bytes afterwards.
  *
  * Measured scope (same day): only publicly-cacheable HTML is compressed
- * and cached (`/`). `/pricing` and `/login` carry
- * `Cache-Control: private, no-store` from Next's defaults, so they are
- * bypassed untouched — capturing their brotli win would require
- * changing those routes' cache policy, which is a product decision,
- * not a proxy setting.
+ * and cached (`/` and `/pricing`). `/pricing` carries an explicit
+ * `public, s-maxage=60` policy in `next.config.ts` (its only per-request
+ * variance is the geo display currency; Next does not emit geo `Vary`
+ * values on this route, verified live, so shared caches — including this
+ * proxy's URL-only cache — may serve the first-cached currency for up to
+ * 60s: display-only, checkout recalculates. The proxy additionally drops
+ * the geo header when fetching the origin, as it already did on the
+ * bypass path before this rule existed, so proxied pricing is USD.)
+ * `/login` stays
+ * bypassed: it has an explicit `private, no-store` policy (session-reading
+ * redirect guard) that must not be weakened here.
  *
  * Safety (all required — the test proxy had none):
  * - Bypass (never cached, never brotli'd): requests with Cookie or
