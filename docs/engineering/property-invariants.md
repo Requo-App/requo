@@ -395,6 +395,14 @@ test.
   runtime for prerendered routes (byte-identical HTML) —
   no runtime speedup is evidenced; DB-backed route latency
   remains unmeasured (all public routes are static/PPR).
+  Compression measurement (same day): gzip cuts transfer
+  ~86% on `/`, `/pricing`, `/login` (5.59MB → 0.78MB
+  combined) with TTFB unchanged within noise; loopback
+  total time is slightly worse with gzip (compression CPU),
+  so the win is network-transfer only (~1.2-1.5s/route at
+  10Mbps arithmetic). Brotli is unavailable from
+  `next start` (gzip-only default). This is Next's existing
+  production behavior, not a change made here.
   Full `npm run check` re-measured warm at 46.5s (vs the 53.3s
   two-stage record; delta is cache warmth on repeated runs, not a
   config change). Note the tenant-boundary audit allowlist is keyed

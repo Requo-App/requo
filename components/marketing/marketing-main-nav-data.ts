@@ -2,18 +2,8 @@
 "use client";
 
 import {
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-  type PointerEvent as ReactPointerEvent,
-  type ReactNode,
-} from "react";
-import Link from "next/link";
-import {
   BarChart3,
   BellRing,
-  ChevronDown,
   FileSignature,
   FileText,
   Inbox,
@@ -21,22 +11,11 @@ import {
   ShieldCheck,
   Sparkles,
 } from "lucide-react";
-import { NavigationMenu as NavigationMenuPrimitive } from "radix-ui";
 
-import { BrandLogoIcon } from "@/components/shared/brand-mark";
 import {
-  MarketingMenuList,
   type MarketingMenuItem,
 } from "@/components/marketing/marketing-menu-link";
-import { MarketingNavFooterArrow } from "@/components/marketing/marketing-nav-icons";
 import { solutionHref } from "@/components/marketing/solutions-data";
-import {
-  NavigationMenu,
-  NavigationMenuContent,
-  NavigationMenuItem,
-  NavigationMenuList,
-} from "@/components/ui/navigation-menu";
-import { cn } from "@/lib/utils";
 
 export const defaultTriggerClass = "marketing-pw-nav-link";
 
