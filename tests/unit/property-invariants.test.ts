@@ -256,6 +256,7 @@ import {
   isOversizedError,
   isRetryableError,
   isTransientProviderError,
+  wrapProviderError,
 } from "@/lib/ai/errors";
 import {
   MAX_SANITIZE_INPUT_CHARS,
@@ -409,13 +410,35 @@ import { averageWonInCents } from "@/features/analytics/lib/kpi";
 import {
   createInquiryFormConfigDefaults,
   getRecipeCriticalFieldIdForLabel,
+  inquiryContactFieldKeys,
   requireCriticalInquiryFields,
+  type InquiryFormConfig,
+  type InquiryFormCustomFieldDefinition,
 } from "@/features/inquiries/form-config";
 import {
   createManualQuickInquiryFormConfig,
+  inquiryAttachmentRouteParamsSchema,
+  inquiryFormSelectionSchema,
+  inquiryIdSchema,
+  inquiryListFiltersSchema,
+  inquiryNoteSchema,
+  inquiryRouteParamsSchema,
+  inquiryStatusChangeSchema,
+  publicInquiryUploadRequestSchema,
   validateManualQuickInquirySubmission,
   validatePublicInquirySubmission,
 } from "@/features/inquiries/schemas";
+import {
+  createPublicInquirySubmissionSchema,
+  isInquiryContactMethod,
+} from "@/features/inquiries/schemas-submission";
+import {
+  inquiryRecordViews,
+  inquirySourceFilterValues,
+  inquiryStatusFilterValues,
+  inquiryWorkflowStatuses,
+} from "@/features/inquiries/types";
+import { ConfigError } from "@/lib/config/load";
 import {
   deriveQuoteDiscussionState,
   formatQuoteDiscussionTimestamp,
@@ -9126,5 +9149,1910 @@ describe("analytics preset and bucket-label invariants (round 68)", () => {
     expect(clipped).toHaveLength(1);
     expect(clipped[0]?.start.getTime()).toBe(Date.UTC(2026, 5, 15));
     expect(clipped[0]?.end.getTime()).toBe(Date.UTC(2026, 5, 16));
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Round 69: public-inquiry submission schema builders (dynamic custom
+// fields, system/contact builders, snapshot capture) via the public
+// schema factory, manual-quick transform gaps, inquiry route/filter
+// schemas, the remaining lib/ai/errors wrappers, and pure ConfigError
+// formatting in lib/config/load. (buildSubmittedFieldSnapshot,
+// getSubmittedFieldSnapshotValue, and the create* field builders are
+// module-internal; they are pinned through createPublicInquirySubmissionSchema
+// and validatePublicInquirySubmission. The env/file-driven load.ts paths
+// stay with tests/unit/config.test.ts.)
+// ---------------------------------------------------------------------------
+
+describe("public inquiry submission schema builder invariants (round 69)", () => {
+  const probeOptions: InquiryFormCustomFieldDefinition["options"] = [
+    { id: "a", label: "A", value: "a" },
+    { id: "b", label: "B", value: "b" },
+  ];
+  const DETAILS_TEXT = "Please fix the deck now";
+
+  function customField(
+    id: string,
+    fieldType: InquiryFormCustomFieldDefinition["fieldType"],
+    required: boolean,
+    options?: InquiryFormCustomFieldDefinition["options"],
+  ): InquiryFormCustomFieldDefinition {
+    return {
+      kind: "custom",
+      id,
+      fieldType,
+      label: "Probe field",
+      required,
+      ...(options ? { options } : {}),
+    };
+  }
+
+  function enabledConfig(customs: InquiryFormCustomFieldDefinition[]): InquiryFormConfig {
+    const base = createInquiryFormConfigDefaults();
+    return {
+      ...base,
+      contactFields: {
+        customerName: { ...base.contactFields.customerName, enabled: true },
+        email: {
+          ...(base.contactFields.email ?? {
+            label: "Email",
+            placeholder: "you@example.com",
+            enabled: true,
+            required: true,
+          }),
+          enabled: true,
+        },
+        preferredContact: { ...base.contactFields.preferredContact, enabled: true },
+      },
+      projectFields: [
+        ...base.projectFields.map((field) =>
+          field.kind === "system" ? { ...field, enabled: true } : field,
+        ),
+        ...customs,
+      ],
+    };
+  }
+
+  function validBase(): Record<string, unknown> {
+    return {
+      customerName: "Jane Builder",
+      customerEmail: "jane@example.com",
+      customerContactMethod: "email",
+      customerContactHandle: "jane@example.com",
+      requestedDeadline: "2026-12-01",
+      budgetText: "5000",
+      details: DETAILS_TEXT,
+    };
+  }
+
+  function parseWith(
+    config: InquiryFormConfig,
+    overrides: Record<string, unknown>,
+  ): { success: boolean; data: Record<string, unknown> } {
+    const result = createPublicInquirySubmissionSchema(config).safeParse({
+      ...validBase(),
+      ...overrides,
+    });
+    return result.success
+      ? { success: true, data: result.data as Record<string, unknown> }
+      : { success: false, data: {} };
+  }
+
+  it("isInquiryContactMethod is exact case-sensitive membership for strings and false otherwise", () => {
+    fc.assert(
+      fc.property(
+        fc.oneof(
+          fc.string({ maxLength: 20 }),
+          fc.integer(),
+          fc.boolean(),
+          fc.constant(null),
+          fc.constant(undefined),
+          fc.array(fc.string(), { maxLength: 2 }),
+          fc.record({ a: fc.string({ maxLength: 5 }) }),
+        ),
+        (value: unknown) => {
+          const expected =
+            typeof value === "string" &&
+            (inquiryContactMethods as readonly string[]).includes(value);
+          expect(isInquiryContactMethod(value)).toBe(expected);
+        },
+      ),
+      { numRuns: NUM_RUNS },
+    );
+    for (const method of inquiryContactMethods) {
+      expect(isInquiryContactMethod(method)).toBe(true);
+    }
+  });
+
+  it("custom short/long text builders trim and enforce the per-type cap (160/4000)", () => {
+    fc.assert(
+      fc.property(
+        fc.record({
+          fieldType: fc.constantFrom("short_text", "long_text" as const),
+          required: fc.boolean(),
+          leftPad: fc.integer({ min: 0, max: 3 }),
+          coreLen: fc.integer({ min: 0, max: 4010 }),
+          rightPad: fc.integer({ min: 0, max: 3 }),
+        }),
+        (input: {
+          fieldType: "short_text" | "long_text";
+          required: boolean;
+          leftPad: number;
+          coreLen: number;
+          rightPad: number;
+        }) => {
+          const field = customField("probe1", input.fieldType, input.required);
+          const inputName = getInquiryFormFieldInputName(field);
+          expect(inputName).toBe("custom_probe1");
+          const text =
+            " ".repeat(input.leftPad) +
+            "x".repeat(input.coreLen) +
+            " ".repeat(input.rightPad);
+          const maxLength = input.fieldType === "short_text" ? 160 : 4000;
+          const trimmed = "x".repeat(input.coreLen);
+          const expectedValid = input.required
+            ? trimmed.length >= 1 && trimmed.length <= maxLength
+            : trimmed.length <= maxLength;
+          const result = parseWith(enabledConfig([field]), { [inputName]: text });
+          expect(result.success).toBe(expectedValid);
+          if (result.success) {
+            expect(result.data[inputName]).toBe(
+              trimmed.length > 0 ? trimmed : undefined,
+            );
+          }
+        },
+      ),
+      { numRuns: NUM_RUNS },
+    );
+  });
+
+  it("system customerName (2..120) and details (10..4000) text builders trim and enforce their bounds", () => {
+    fc.assert(
+      fc.property(
+        fc.record({
+          leftPad: fc.integer({ min: 0, max: 2 }),
+          coreLen: fc.integer({ min: 0, max: 130 }),
+          rightPad: fc.integer({ min: 0, max: 2 }),
+        }),
+        (input: { leftPad: number; coreLen: number; rightPad: number }) => {
+          const text =
+            " ".repeat(input.leftPad) +
+            "x".repeat(input.coreLen) +
+            " ".repeat(input.rightPad);
+          const result = parseWith(enabledConfig([]), { customerName: text });
+          expect(result.success).toBe(input.coreLen >= 2 && input.coreLen <= 120);
+          if (result.success) {
+            expect(result.data.customerName).toBe("x".repeat(input.coreLen));
+          }
+        },
+      ),
+      { numRuns: NUM_RUNS },
+    );
+    fc.assert(
+      fc.property(
+        fc.record({
+          leftPad: fc.integer({ min: 0, max: 2 }),
+          coreLen: fc.integer({ min: 0, max: 4010 }),
+          rightPad: fc.integer({ min: 0, max: 2 }),
+        }),
+        (input: { leftPad: number; coreLen: number; rightPad: number }) => {
+          const config = enabledConfig([]);
+          config.projectFields = config.projectFields.map((field) =>
+            field.kind === "system" && field.key === "details"
+              ? { ...field, required: false }
+              : field,
+          );
+          const text =
+            " ".repeat(input.leftPad) +
+            "x".repeat(input.coreLen) +
+            " ".repeat(input.rightPad);
+          const result = parseWith(config, { details: text });
+          // The details builder is unconditionally required-text (min 10)
+          // when enabled; the field's required flag does not relax it.
+          expect(result.success).toBe(input.coreLen >= 10 && input.coreLen <= 4000);
+          if (result.success) {
+            expect(result.data.details).toBe("x".repeat(input.coreLen));
+          }
+        },
+      ),
+      { numRuns: NUM_RUNS },
+    );
+  });
+
+  it("custom number builder keeps the trimmed string and enforces decimal shape, 80 chars, [0, 1e9]", () => {
+    fc.assert(
+      fc.property(
+        fc.record({
+          required: fc.boolean(),
+          mode: fc.constantFrom("int", "decimal", "neg", "any" as const),
+          n: fc.integer({ min: 0, max: 2_000_000_000 }),
+          frac: fc.integer({ min: 0, max: 99 }),
+          pad: fc.integer({ min: 0, max: 2 }),
+          text: fc.string({ maxLength: 10 }),
+        }),
+        (input: {
+          required: boolean;
+          mode: "int" | "decimal" | "neg" | "any";
+          n: number;
+          frac: number;
+          pad: number;
+          text: string;
+        }) => {
+          const field = customField("probe1", "number", input.required);
+          const inputName = getInquiryFormFieldInputName(field);
+          const core =
+            input.mode === "int"
+              ? String(input.n)
+              : input.mode === "decimal"
+                ? `${input.n}.${input.frac}`
+                : input.mode === "neg"
+                  ? `-${input.n}`
+                  : input.text;
+          const text = `${" ".repeat(input.pad)}${core}${" ".repeat(input.pad)}`;
+          const trimmed = text.trim();
+          const shapeOk = /^-?\d+(?:\.\d+)?$/.test(trimmed);
+          const num = Number(trimmed);
+          const expectedValid =
+            trimmed === ""
+              ? !input.required
+              : shapeOk && trimmed.length <= 80 && num >= 0 && num <= 1_000_000_000;
+          const result = parseWith(enabledConfig([field]), { [inputName]: text });
+          expect(result.success).toBe(expectedValid);
+          if (result.success) {
+            expect(result.data[inputName]).toBe(trimmed === "" ? undefined : trimmed);
+          }
+        },
+      ),
+      { numRuns: NUM_RUNS },
+    );
+    const field = customField("probe1", "number", false);
+    const inputName = getInquiryFormFieldInputName(field);
+    const config = enabledConfig([field]);
+    // Length cap is a string-length cap, independent of numeric value.
+    expect(parseWith(config, { [inputName]: "0".repeat(81) }).success).toBe(false);
+    expect(parseWith(config, { [inputName]: "1000000000" }).data[inputName]).toBe("1000000000");
+    // "-0" passes the >= 0 refine (Number("-0") is -0) — characterized.
+    expect(parseWith(config, { [inputName]: "-0" }).data[inputName]).toBe("-0");
+  });
+
+  it("custom date builder accepts only real trimmed calendar dates (required-aware blank handling)", () => {
+    fc.assert(
+      fc.property(
+        fc.record({
+          required: fc.boolean(),
+          mode: fc.constantFrom("date", "any" as const),
+          when: fc.date({
+            noInvalidDate: true,
+            min: new Date("2020-01-01T00:00:00.000Z"),
+            max: new Date("2030-12-31T00:00:00.000Z"),
+          }),
+          pad: fc.integer({ min: 0, max: 2 }),
+          text: fc.string({ maxLength: 12 }),
+        }),
+        (input: {
+          required: boolean;
+          mode: "date" | "any";
+          when: Date;
+          pad: number;
+          text: string;
+        }) => {
+          const field = customField("probe1", "date", input.required);
+          const inputName = getInquiryFormFieldInputName(field);
+          const text =
+            input.mode === "date"
+              ? `${" ".repeat(input.pad)}${input.when.toISOString().slice(0, 10)}${" ".repeat(input.pad)}`
+              : input.text;
+          const trimmed = text.trim();
+          const expectedValid =
+            trimmed === "" ? !input.required : isValidDateInput(trimmed);
+          const result = parseWith(enabledConfig([field]), { [inputName]: text });
+          expect(result.success).toBe(expectedValid);
+          if (result.success) {
+            expect(result.data[inputName]).toBe(trimmed === "" ? undefined : trimmed);
+          }
+        },
+      ),
+      { numRuns: NUM_RUNS },
+    );
+    const field = customField("probe1", "date", false);
+    const inputName = getInquiryFormFieldInputName(field);
+    const config = enabledConfig([field]);
+    expect(parseWith(config, { [inputName]: "2026-02-30" }).success).toBe(false);
+    expect(parseWith(config, { [inputName]: "2026-02-29" }).success).toBe(false);
+    expect(parseWith(config, { [inputName]: "2028-02-29" }).success).toBe(true);
+  });
+
+  it("custom boolean builder accepts only 'true'/'false' strings (and real booleans), blank is optional-only", () => {
+    fc.assert(
+      fc.property(
+        fc.record({
+          required: fc.boolean(),
+          mode: fc.constantFrom(
+            "true",
+            "false",
+            "blank",
+            "other",
+            "boolTrue",
+            "boolFalse" as const,
+          ),
+          text: fc.string({ maxLength: 6 }),
+        }),
+        (input: {
+          required: boolean;
+          mode: "true" | "false" | "blank" | "other" | "boolTrue" | "boolFalse";
+          text: string;
+        }) => {
+          const field = customField("probe1", "boolean", input.required);
+          const inputName = getInquiryFormFieldInputName(field);
+          const value: unknown =
+            input.mode === "true"
+              ? "true"
+              : input.mode === "false"
+                ? "false"
+                : input.mode === "blank"
+                  ? "   "
+                  : input.mode === "boolTrue"
+                    ? true
+                    : input.mode === "boolFalse"
+                      ? false
+                      : input.text;
+          let expectedValid: boolean;
+          let expectedOut: unknown;
+          if (value === "true" || value === true) {
+            expectedValid = true;
+            expectedOut = true;
+          } else if (value === "false" || value === false) {
+            expectedValid = true;
+            expectedOut = false;
+          } else if (typeof value === "string" && value.trim() === "") {
+            expectedValid = !input.required;
+            expectedOut = undefined;
+          } else {
+            expectedValid = false;
+            expectedOut = undefined;
+          }
+          const result = parseWith(enabledConfig([field]), { [inputName]: value });
+          expect(result.success).toBe(expectedValid);
+          if (result.success) {
+            expect(result.data[inputName]).toBe(expectedOut);
+          }
+        },
+      ),
+      { numRuns: NUM_RUNS },
+    );
+  });
+
+  it("custom select builder is exact-match (no trim) with blank only for optional fields", () => {
+    fc.assert(
+      fc.property(
+        fc.record({
+          required: fc.boolean(),
+          mode: fc.constantFrom("pick", "blank", "other", "padded" as const),
+          pickIndex: fc.integer({ min: 0, max: 5 }),
+          text: fc.string({ maxLength: 6 }),
+        }),
+        (input: {
+          required: boolean;
+          mode: "pick" | "blank" | "other" | "padded";
+          pickIndex: number;
+          text: string;
+        }) => {
+          const field = customField("probe1", "select", input.required, probeOptions);
+          const inputName = getInquiryFormFieldInputName(field);
+          const values = ["a", "b"];
+          const value =
+            input.mode === "pick"
+              ? values[input.pickIndex % values.length]
+              : input.mode === "blank"
+                ? "  "
+                : input.mode === "padded"
+                  ? ` ${values[input.pickIndex % values.length]} `
+                  : input.text;
+          const blank = typeof value === "string" && value.trim() === "";
+          const expectedValid = blank
+            ? !input.required
+            : values.includes(value as string);
+          const result = parseWith(enabledConfig([field]), { [inputName]: value });
+          expect(result.success).toBe(expectedValid);
+          if (result.success) {
+            expect(result.data[inputName]).toBe(blank ? undefined : value);
+          }
+        },
+      ),
+      { numRuns: NUM_RUNS },
+    );
+    // Empty option lists build without throwing; every present value rejects.
+    const optionalEmpty = customField("probe1", "select", false, []);
+    const optionalName = getInquiryFormFieldInputName(optionalEmpty);
+    const optionalConfig = enabledConfig([optionalEmpty]);
+    expect(parseWith(optionalConfig, {}) .success).toBe(true);
+    expect(parseWith(optionalConfig, { [optionalName]: "  " }).success).toBe(true);
+    expect(parseWith(optionalConfig, { [optionalName]: "a" }).success).toBe(false);
+    const requiredEmpty = customField("probe1", "select", true, []);
+    const requiredConfig = enabledConfig([requiredEmpty]);
+    expect(parseWith(requiredConfig, { [optionalName]: "a" }).success).toBe(false);
+    expect(parseWith(requiredConfig, { [optionalName]: "" }).success).toBe(false);
+  });
+
+  it("custom multi-select builder filters blanks verbatim, caps at 12, and requires >= 1 cleaned entry when required", () => {
+    fc.assert(
+      fc.property(
+        fc.record({
+          required: fc.boolean(),
+          entries: fc.array(
+            fc.constantFrom("a", "b", "", " ", " a", "a ", "c"),
+            { maxLength: 14 },
+          ),
+        }),
+        (input: { required: boolean; entries: string[] }) => {
+          const field = customField("probe1", "multi_select", input.required, probeOptions);
+          const inputName = getInquiryFormFieldInputName(field);
+          const cleaned = input.entries.filter((entry) => entry.trim().length > 0);
+          const expectedValid =
+            cleaned.length <= 12 &&
+            cleaned.every((entry) => entry === "a" || entry === "b") &&
+            (input.required ? cleaned.length >= 1 : true);
+          const result = parseWith(enabledConfig([field]), { [inputName]: input.entries });
+          expect(result.success).toBe(expectedValid);
+          if (result.success) {
+            expect(result.data[inputName]).toEqual(
+              !input.required && cleaned.length === 0 ? undefined : cleaned,
+            );
+          }
+        },
+      ),
+      { numRuns: NUM_RUNS },
+    );
+    const requiredField = customField("probe1", "multi_select", true, probeOptions);
+    const optionalField = customField("probe1", "multi_select", false, probeOptions);
+    const requiredName = getInquiryFormFieldInputName(requiredField);
+    // Non-array input preprocesses to [] (required) / undefined (optional).
+    expect(parseWith(enabledConfig([requiredField]), { [requiredName]: "a" }).success).toBe(false);
+    expect(parseWith(enabledConfig([optionalField]), { [requiredName]: "a" }).success).toBe(true);
+    expect(parseWith(enabledConfig([optionalField]), { [requiredName]: 42 }).success).toBe(true);
+    expect(parseWith(enabledConfig([requiredField]), {}).success).toBe(false);
+  });
+
+  it("preferred-contact superRefine requires a trimmed handle for every non-email method; email field enforces shape and 320 cap", () => {
+    fc.assert(
+      fc.property(
+        fc.record({
+          mode: fc.constantFrom("known", "email", "bogus" as const),
+          pickIndex: fc.integer({ min: 0, max: 20 }),
+          bogus: fc.string({ maxLength: 8 }),
+          handle: fc.string({ maxLength: 340 }),
+        }),
+        (input: {
+          mode: "known" | "email" | "bogus";
+          pickIndex: number;
+          bogus: string;
+          handle: string;
+        }) => {
+          const method =
+            input.mode === "email"
+              ? "email"
+              : input.mode === "known"
+                ? inquiryContactMethods[input.pickIndex % inquiryContactMethods.length]
+                : input.bogus;
+          const trimmedHandle = input.handle.trim();
+          const methodKnown = (inquiryContactMethods as readonly string[]).includes(method);
+          const expectedValid =
+            methodKnown &&
+            trimmedHandle.length <= 320 &&
+            (method === "email" || trimmedHandle.length > 0);
+          const result = parseWith(enabledConfig([]), {
+            customerContactMethod: method,
+            customerContactHandle: input.handle,
+          });
+          expect(result.success).toBe(expectedValid);
+          if (result.success) {
+            expect(result.data.customerContactMethod).toBe(method);
+            expect(result.data.customerContactHandle).toBe(trimmedHandle);
+          }
+        },
+      ),
+      { numRuns: NUM_RUNS },
+    );
+    fc.assert(
+      fc.property(
+        fc.record({
+          mode: fc.constantFrom("generated", "any" as const),
+          localLen: fc.integer({ min: 0, max: 30 }),
+          domain: fc.constantFrom("example.com", "b.co"),
+          pad: fc.integer({ min: 0, max: 2 }),
+          text: fc.string({ maxLength: 30 }),
+        }),
+        (input: {
+          mode: "generated" | "any";
+          localLen: number;
+          domain: string;
+          pad: number;
+          text: string;
+        }) => {
+          const raw =
+            input.mode === "generated"
+              ? `${"a".repeat(1 + (input.localLen % 20))}@${input.domain}`
+              : input.text;
+          const text = `${" ".repeat(input.pad)}${raw}${" ".repeat(input.pad)}`;
+          const trimmed = text.trim();
+          const expectedValid =
+            trimmed.length >= 1 &&
+            trimmed.length <= 320 &&
+            z.email().safeParse(trimmed).success;
+          const result = parseWith(enabledConfig([]), { customerEmail: text });
+          expect(result.success).toBe(expectedValid);
+          if (result.success) {
+            expect(result.data.customerEmail).toBe(trimmed);
+          }
+        },
+      ),
+      { numRuns: NUM_RUNS },
+    );
+    const atCap = `${"a".repeat(315)}@b.co`;
+    expect(atCap.length).toBe(320);
+    expect(parseWith(enabledConfig([]), { customerEmail: atCap }).success).toBe(true);
+    expect(parseWith(enabledConfig([]), { customerEmail: `${atCap}a` }).success).toBe(false);
+  });
+
+  it("attachment token builder maps blank to undefined and caps the trimmed token at 2000", () => {
+    fc.assert(
+      fc.property(
+        fc.record({
+          mode: fc.constantFrom("token", "blank", "any" as const),
+          len: fc.integer({ min: 0, max: 2010 }),
+          pad: fc.integer({ min: 0, max: 2 }),
+          text: fc.string({ maxLength: 20 }),
+        }),
+        (input: { mode: "token" | "blank" | "any"; len: number; pad: number; text: string }) => {
+          const raw =
+            input.mode === "token"
+              ? `${" ".repeat(input.pad)}${"t".repeat(input.len)}${" ".repeat(input.pad)}`
+              : input.mode === "blank"
+                ? "   "
+                : input.text;
+          const trimmed = raw.trim();
+          const config = enabledConfig([]);
+          const attachmentField = config.projectFields.find(
+            (field) => field.kind === "system" && field.key === "attachment",
+          );
+          const inputName = attachmentField
+            ? getInquiryFormFieldInputName(attachmentField)
+            : "attachment";
+          const expectedValid = trimmed === "" || trimmed.length <= 2000;
+          const result = parseWith(config, { [inputName]: raw });
+          expect(result.success).toBe(expectedValid);
+          if (result.success) {
+            expect(result.data[inputName]).toBe(trimmed === "" ? undefined : trimmed);
+          }
+        },
+      ),
+      { numRuns: NUM_RUNS },
+    );
+  });
+
+  it("validatePublicInquirySubmission maps fields and captures the snapshot (contact-key lookup characterized)", () => {
+    const boolField = customField("bool1", "boolean", false);
+    const multiField = customField("multi1", "multi_select", false, probeOptions);
+    const shortField = customField("short1", "short_text", false);
+    const numField = customField("num1", "number", false);
+    const dateField = customField("date1", "date", false);
+    const config = enabledConfig([shortField, numField, dateField, boolField, multiField]);
+    const snapshotValue = (
+      parsed: Record<string, unknown>,
+      key: string,
+    ): string | string[] | boolean | null => {
+      const value = parsed[key];
+      if (typeof value === "string") {
+        const trimmed = value.trim();
+        return trimmed ? trimmed : null;
+      }
+      if (Array.isArray(value)) return value.length ? (value as string[]) : null;
+      if (typeof value === "boolean") return value;
+      return null;
+    };
+
+    fc.assert(
+      fc.property(
+        fc.record({
+          nameCore: fc.stringMatching(/^[A-Za-z]{2,20}$/),
+          namePad: fc.integer({ min: 0, max: 2 }),
+          emailLocal: fc.stringMatching(/^[a-z][a-z0-9]{0,8}$/),
+          budgetMode: fc.constantFrom("blank", "text" as const),
+          budgetText: fc.stringMatching(/^[A-Za-z0-9$][A-Za-z0-9 $]{0,19}$/),
+          deadlineMode: fc.constantFrom("blank", "date" as const),
+          when: fc.date({
+            noInvalidDate: true,
+            min: new Date("2020-01-01T00:00:00.000Z"),
+            max: new Date("2030-12-31T00:00:00.000Z"),
+          }),
+          shortText: fc.string({ maxLength: 50 }),
+          numMode: fc.constantFrom("blank", "value" as const),
+          numInt: fc.integer({ min: 0, max: 100000 }),
+          boolMode: fc.constantFrom("true", "false", "blank" as const),
+          multiEntries: fc.array(fc.constantFrom("a", "b"), { maxLength: 3 }),
+          dateMode: fc.constantFrom("blank", "date" as const),
+          when2: fc.date({
+            noInvalidDate: true,
+            min: new Date("2020-01-01T00:00:00.000Z"),
+            max: new Date("2030-12-31T00:00:00.000Z"),
+          }),
+          tokenMode: fc.constantFrom("blank", "token" as const),
+          tokenLen: fc.integer({ min: 1, max: 40 }),
+          junkText: fc.stringMatching(/^[a-z]{3,8}$/),
+        }),
+        (input: {
+          nameCore: string;
+          namePad: number;
+          emailLocal: string;
+          budgetMode: "blank" | "text";
+          budgetText: string;
+          deadlineMode: "blank" | "date";
+          when: Date;
+          shortText: string;
+          numMode: "blank" | "value";
+          numInt: number;
+          boolMode: "true" | "false" | "blank";
+          multiEntries: string[];
+          dateMode: "blank" | "date";
+          when2: Date;
+          tokenMode: "blank" | "token";
+          tokenLen: number;
+          junkText: string;
+        }) => {
+          const name = `${" ".repeat(input.namePad)}${input.nameCore}${" ".repeat(input.namePad)}`;
+          const email = `${input.emailLocal}@example.com`;
+          const deadline =
+            input.deadlineMode === "date" ? input.when.toISOString().slice(0, 10) : "";
+          const budget = input.budgetMode === "text" ? input.budgetText : "  ";
+          const numValue = input.numMode === "value" ? String(input.numInt) : "";
+          const boolValue =
+            input.boolMode === "true" ? "true" : input.boolMode === "false" ? "false" : "";
+          const customDate =
+            input.dateMode === "date" ? input.when2.toISOString().slice(0, 10) : "";
+          const token = input.tokenMode === "token" ? "t".repeat(input.tokenLen) : "";
+
+          const formData = new FormData();
+          formData.set("customerName", name);
+          formData.set("customerEmail", email);
+          formData.set("customerContactMethod", "email");
+          formData.set("customerContactHandle", email);
+          formData.set("requestedDeadline", deadline);
+          formData.set("budgetText", budget);
+          formData.set("details", DETAILS_TEXT);
+          formData.set("custom_short1", input.shortText);
+          formData.set("custom_num1", numValue);
+          formData.set("custom_date1", customDate);
+          formData.set("custom_bool1", boolValue);
+          for (const entry of input.multiEntries) {
+            formData.append("custom_multi1", entry);
+          }
+          formData.set("attachment", token);
+          formData.set(`junk_${input.junkText}`, "ignored");
+
+          const result = validatePublicInquirySubmission(config, formData);
+          expect(result.success).toBe(true);
+          if (!result.success) return;
+          const data = result.data;
+          expect(data.customerName).toBe(input.nameCore);
+          expect(data.customerEmail).toBe(email);
+          expect(data.customerContactMethod).toBe("email");
+          expect(data.customerContactHandle).toBe(email);
+          expect(data.requestedDeadline).toBe(
+            input.deadlineMode === "date" ? deadline : undefined,
+          );
+          expect(data.budgetText).toBe(
+            input.budgetMode === "text" ? input.budgetText.trim() : undefined,
+          );
+          expect(data.details).toBe(DETAILS_TEXT);
+          expect(data.attachment).toBe(input.tokenMode === "token" ? token : undefined);
+
+          const parsedLike: Record<string, unknown> = {
+            customerName: input.nameCore,
+            customerEmail: email,
+            customerContactMethod: "email",
+            customerContactHandle: email,
+            requestedDeadline: input.deadlineMode === "date" ? deadline : undefined,
+            budgetText: input.budgetMode === "text" ? input.budgetText.trim() : undefined,
+            details: DETAILS_TEXT,
+            attachment: input.tokenMode === "token" ? token : undefined,
+            custom_short1: input.shortText.trim() || undefined,
+            custom_num1: input.numMode === "value" ? numValue : undefined,
+            custom_date1: input.dateMode === "date" ? customDate : undefined,
+            custom_bool1:
+              input.boolMode === "blank" ? undefined : input.boolMode === "true",
+            custom_multi1:
+              input.multiEntries.length > 0 ? [...input.multiEntries] : undefined,
+          };
+          const expectedFields: unknown[] = [];
+          for (const contactKey of inquiryContactFieldKeys) {
+            const contactField = config.contactFields[contactKey];
+            if (!contactField?.enabled) continue;
+            const value = snapshotValue(parsedLike, contactKey);
+            expectedFields.push({
+              id: contactKey,
+              label: contactField.label,
+              value,
+              displayValue: getInquirySubmittedFieldValueDisplay(value),
+              fieldKind: "contact",
+            });
+          }
+          for (const field of config.projectFields) {
+            if (field.kind === "system" && !field.enabled) continue;
+            if (field.kind === "system" && field.key === "attachment") continue;
+            const inputName = getInquiryFormFieldInputName(field);
+            const value = snapshotValue(parsedLike, inputName);
+            expectedFields.push({
+              id: field.kind === "system" ? field.key : field.id,
+              label: field.label,
+              value,
+              displayValue: getInquirySubmittedFieldValueDisplay(value),
+              fieldKind: field.kind === "system" ? "system" : "custom",
+            });
+          }
+          expect(data.submittedFieldSnapshot.version).toBe(1);
+          expect(data.submittedFieldSnapshot.businessType).toBe(config.businessType);
+          expect(data.submittedFieldSnapshot.fields).toEqual(expectedFields);
+          // Characterized: contact snapshot entries for email/preferredContact
+          // look up the contact key ("email"/"preferredContact") in parsed
+          // values keyed customerEmail/customerContactMethod, so they are
+          // always null even when those values were submitted.
+          expect(
+            data.submittedFieldSnapshot.fields.find((f) => f.id === "email")?.value,
+          ).toBeNull();
+          expect(
+            data.submittedFieldSnapshot.fields.find((f) => f.id === "preferredContact")
+              ?.value,
+          ).toBeNull();
+        },
+      ),
+      { numRuns: NUM_RUNS },
+    );
+
+    // A File submitted for a text field and a blank non-email handle both reject.
+    const fileForm = new FormData();
+    fileForm.set("customerName", "Jane Builder");
+    fileForm.set("customerEmail", "jane@example.com");
+    fileForm.set("customerContactMethod", "email");
+    fileForm.set("details", DETAILS_TEXT);
+    fileForm.set("details", new File(["x"], "x.txt"));
+    expect(validatePublicInquirySubmission(config, fileForm).success).toBe(false);
+
+    const phoneForm = new FormData();
+    phoneForm.set("customerName", "Jane Builder");
+    phoneForm.set("customerEmail", "jane@example.com");
+    phoneForm.set("customerContactMethod", "phone");
+    phoneForm.set("customerContactHandle", "   ");
+    phoneForm.set("details", DETAILS_TEXT);
+    expect(validatePublicInquirySubmission(config, phoneForm).success).toBe(false);
+    phoneForm.set("customerContactHandle", " 555 0100 ");
+    const phoneResult = validatePublicInquirySubmission(config, phoneForm);
+    expect(phoneResult.success).toBe(true);
+    if (phoneResult.success) {
+      expect(phoneResult.data.customerContactHandle).toBe(
+        normalizeInquiryContactHandleSubmissionValue("phone", " 555 0100 ").trim(),
+      );
+    }
+  });
+});
+
+describe("manual quick inquiry transform/validation invariants (round 69 gaps)", () => {
+  const quickKeys = new Set(["requestedDeadline", "budgetText", "details", "attachment"]);
+
+  it("createManualQuickInquiryFormConfig is the exact transform oracle (email fallback, required semantics, no input mutation)", () => {
+    fc.assert(
+      fc.property(
+        fc.record({
+          nameEnabled: fc.boolean(),
+          nameRequired: fc.boolean(),
+          nameLabel: fc.string({ minLength: 1, maxLength: 12 }),
+          emailMode: fc.constantFrom("present", "absent" as const),
+          emailEnabled: fc.boolean(),
+          emailRequired: fc.boolean(),
+          emailLabel: fc.string({ minLength: 1, maxLength: 12 }),
+          emailPlaceholder: fc.string({ minLength: 1, maxLength: 12 }),
+          prefEnabled: fc.boolean(),
+          prefRequired: fc.boolean(),
+          prefLabel: fc.string({ minLength: 1, maxLength: 12 }),
+          deadlineReq: fc.boolean(),
+          deadlineEn: fc.boolean(),
+          budgetReq: fc.boolean(),
+          budgetEn: fc.boolean(),
+          detailsReq: fc.boolean(),
+          detailsEn: fc.boolean(),
+          attachReq: fc.boolean(),
+          attachEn: fc.boolean(),
+          customReqs: fc.array(fc.boolean(), { minLength: 3, maxLength: 3 }),
+        }),
+        (input: {
+          nameEnabled: boolean;
+          nameRequired: boolean;
+          nameLabel: string;
+          emailMode: "present" | "absent";
+          emailEnabled: boolean;
+          emailRequired: boolean;
+          emailLabel: string;
+          emailPlaceholder: string;
+          prefEnabled: boolean;
+          prefRequired: boolean;
+          prefLabel: string;
+          deadlineReq: boolean;
+          deadlineEn: boolean;
+          budgetReq: boolean;
+          budgetEn: boolean;
+          detailsReq: boolean;
+          detailsEn: boolean;
+          attachReq: boolean;
+          attachEn: boolean;
+          customReqs: boolean[];
+        }) => {
+          const base = createInquiryFormConfigDefaults();
+          const customTypes = ["short_text", "number", "date"] as const;
+          const config: InquiryFormConfig = {
+            ...base,
+            contactFields: {
+              customerName: {
+                label: input.nameLabel,
+                placeholder: "Your name",
+                enabled: input.nameEnabled,
+                required: input.nameRequired,
+              },
+              ...(input.emailMode === "present"
+                ? {
+                    email: {
+                      label: input.emailLabel,
+                      placeholder: input.emailPlaceholder,
+                      enabled: input.emailEnabled,
+                      required: input.emailRequired,
+                    },
+                  }
+                : {}),
+              preferredContact: {
+                label: input.prefLabel,
+                enabled: input.prefEnabled,
+                required: input.prefRequired,
+              },
+            },
+            projectFields: [
+              { kind: "system", key: "requestedDeadline", label: "Deadline", enabled: input.deadlineEn, required: input.deadlineReq },
+              { kind: "system", key: "budgetText", label: "Budget", enabled: input.budgetEn, required: input.budgetReq },
+              { kind: "system", key: "details", label: "Message", enabled: input.detailsEn, required: input.detailsReq },
+              { kind: "system", key: "attachment", label: "Attachment", enabled: input.attachEn, required: input.attachReq },
+              ...customTypes.map((fieldType, i) => ({
+                kind: "custom" as const,
+                id: `quick${i}`,
+                fieldType,
+                label: `Custom ${i}`,
+                required: input.customReqs[i] ?? false,
+              })),
+            ],
+          };
+          const before = JSON.parse(JSON.stringify(config)) as InquiryFormConfig;
+          const expected: InquiryFormConfig = {
+            ...config,
+            contactFields: {
+              ...config.contactFields,
+              customerName: {
+                ...config.contactFields.customerName,
+                enabled: true,
+                required: true,
+              },
+              email: {
+                ...(config.contactFields.email ?? {
+                  label: "Email",
+                  placeholder: "you@example.com",
+                }),
+                enabled: true,
+                required: true,
+              },
+              preferredContact: {
+                ...config.contactFields.preferredContact,
+                enabled: true,
+                required: true,
+              },
+            },
+            projectFields: config.projectFields
+              .filter(
+                (field) =>
+                  (field.kind === "system" && quickKeys.has(field.key)) ||
+                  (field.kind === "custom" && field.required),
+              )
+              .map((field) => ({
+                ...field,
+                ...(field.kind === "system" ? { enabled: true } : {}),
+                required:
+                  field.kind === "custom"
+                    ? true
+                    : field.key === "details" || field.required,
+              })),
+          };
+          const quick = createManualQuickInquiryFormConfig(config);
+          expect(quick).toEqual(expected);
+          expect(quick.groupLabels).toBe(config.groupLabels);
+          expect(config).toEqual(before);
+        },
+      ),
+      { numRuns: NUM_RUNS },
+    );
+  });
+
+  it("validateManualQuickInquirySubmission delegates exactly to validatePublicInquirySubmission on the transformed config", () => {
+    type ValidationResult = ReturnType<typeof validateManualQuickInquirySubmission>;
+    const summarize = (result: ValidationResult): unknown =>
+      result.success
+        ? { success: true, data: result.data }
+        : {
+            success: false,
+            issues: result.error.issues.map((issue) => ({
+              path: issue.path,
+              message: issue.message,
+            })),
+          };
+    fc.assert(
+      fc.property(
+        fc.record({
+          deadlineReq: fc.boolean(),
+          deadlineEn: fc.boolean(),
+          budgetReq: fc.boolean(),
+          budgetEn: fc.boolean(),
+          detailsEn: fc.boolean(),
+          attachEn: fc.boolean(),
+          name: fc.stringMatching(/^[A-Za-z]{2,16}$/),
+          emailLocal: fc.stringMatching(/^[a-z][a-z0-9]{0,8}$/),
+          budgetText: fc.string({ maxLength: 15 }),
+          deadlineMode: fc.constantFrom("blank", "date" as const),
+          when: fc.date({
+            noInvalidDate: true,
+            min: new Date("2020-01-01T00:00:00.000Z"),
+            max: new Date("2030-12-31T00:00:00.000Z"),
+          }),
+        }),
+        (input: {
+          deadlineReq: boolean;
+          deadlineEn: boolean;
+          budgetReq: boolean;
+          budgetEn: boolean;
+          detailsEn: boolean;
+          attachEn: boolean;
+          name: string;
+          emailLocal: string;
+          budgetText: string;
+          deadlineMode: "blank" | "date";
+          when: Date;
+        }) => {
+          const base = createInquiryFormConfigDefaults();
+          const config: InquiryFormConfig = {
+            ...base,
+            projectFields: base.projectFields.map((field) => {
+              if (field.kind !== "system") return field;
+              if (field.key === "requestedDeadline") {
+                return { ...field, enabled: input.deadlineEn, required: input.deadlineReq };
+              }
+              if (field.key === "budgetText") {
+                return { ...field, enabled: input.budgetEn, required: input.budgetReq };
+              }
+              if (field.key === "details") return { ...field, enabled: input.detailsEn };
+              return { ...field, enabled: input.attachEn };
+            }),
+          };
+          const build = (): FormData => {
+            const formData = new FormData();
+            formData.set("customerName", input.name);
+            formData.set("customerEmail", `${input.emailLocal}@example.com`);
+            formData.set("customerContactMethod", "email");
+            formData.set(
+              "requestedDeadline",
+              input.deadlineMode === "date" ? input.when.toISOString().slice(0, 10) : "",
+            );
+            formData.set("budgetText", input.budgetText);
+            formData.set("details", "Please fix the deck now");
+            return formData;
+          };
+          const manual = validateManualQuickInquirySubmission(config, build());
+          const delegated = validatePublicInquirySubmission(
+            createManualQuickInquiryFormConfig(config),
+            build(),
+          );
+          expect(summarize(manual)).toEqual(summarize(delegated));
+        },
+      ),
+      { numRuns: NUM_RUNS },
+    );
+
+    // The attachment system field survives the quick transform, so its
+    // signed token validates and is carried through.
+    const withToken = new FormData();
+    withToken.set("customerName", "Jane Builder");
+    withToken.set("customerEmail", "jane@example.com");
+    withToken.set("customerContactMethod", "email");
+    withToken.set("details", "Please fix the deck now");
+    withToken.set("attachment", "signed-token-123");
+    const tokenResult = validateManualQuickInquirySubmission(
+      createInquiryFormConfigDefaults(),
+      withToken,
+    );
+    expect(tokenResult.success).toBe(true);
+    if (tokenResult.success) {
+      expect(tokenResult.data.attachment).toBe("signed-token-123");
+    }
+  });
+});
+
+describe("inquiry route/filter schema invariants (round 69)", () => {
+  const trimmedLen = (text: string, min: number, max: number): boolean =>
+    text.trim().length >= min && text.trim().length <= max;
+
+  it("inquiryIdSchema and route-params schemas trim, bound 1..128, and strip unknown keys", () => {
+    fc.assert(
+      fc.property(
+        fc.record({
+          idText: fc.string({ maxLength: 140 }),
+          attText: fc.string({ maxLength: 140 }),
+        }),
+        (input: { idText: string; attText: string }) => {
+          const idOk = trimmedLen(input.idText, 1, 128);
+          const idResult = inquiryIdSchema.safeParse(input.idText);
+          expect(idResult.success).toBe(idOk);
+          if (idResult.success) expect(idResult.data).toBe(input.idText.trim());
+
+          const route = inquiryRouteParamsSchema.safeParse({
+            id: input.idText,
+            extra: "drop-me",
+          });
+          expect(route.success).toBe(idOk);
+          if (route.success) expect(route.data).toEqual({ id: input.idText.trim() });
+
+          const attOk = trimmedLen(input.attText, 1, 128);
+          const attached = inquiryAttachmentRouteParamsSchema.safeParse({
+            id: input.idText,
+            attachmentId: input.attText,
+            extra: 1,
+          });
+          expect(attached.success).toBe(idOk && attOk);
+          if (attached.success) {
+            expect(attached.data).toEqual({
+              id: input.idText.trim(),
+              attachmentId: input.attText.trim(),
+            });
+          }
+        },
+      ),
+      { numRuns: NUM_RUNS },
+    );
+    for (const value of [5, true, null, undefined, [], {}] as unknown[]) {
+      expect(inquiryIdSchema.safeParse(value).success).toBe(false);
+    }
+  });
+
+  it("inquiryFormSelectionSchema and inquiryNoteSchema trim with their bounds and pinned blank copy", () => {
+    fc.assert(
+      fc.property(
+        fc.record({
+          slugText: fc.string({ maxLength: 130 }),
+          bodyText: fc.string({ maxLength: 2100 }),
+        }),
+        (input: { slugText: string; bodyText: string }) => {
+          const slugOk = trimmedLen(input.slugText, 1, 120);
+          const slug = inquiryFormSelectionSchema.safeParse({ serviceSlug: input.slugText });
+          expect(slug.success).toBe(slugOk);
+          if (slug.success) {
+            expect(slug.data).toEqual({ serviceSlug: input.slugText.trim() });
+          }
+          const bodyOk = trimmedLen(input.bodyText, 1, 2000);
+          const note = inquiryNoteSchema.safeParse({ body: input.bodyText });
+          expect(note.success).toBe(bodyOk);
+          if (note.success) {
+            expect(note.data).toEqual({ body: input.bodyText.trim() });
+          }
+        },
+      ),
+      { numRuns: NUM_RUNS },
+    );
+    const blankSlug = inquiryFormSelectionSchema.safeParse({ serviceSlug: "   " });
+    expect(blankSlug.success).toBe(false);
+    if (!blankSlug.success) {
+      expect(blankSlug.error.issues[0]?.message).toBe("Choose an inquiry form.");
+    }
+    const blankNote = inquiryNoteSchema.safeParse({ body: "   " });
+    expect(blankNote.success).toBe(false);
+    if (!blankNote.success) {
+      expect(blankNote.error.issues[0]?.message).toBe("Enter an internal note.");
+    }
+    const longNote = inquiryNoteSchema.safeParse({ body: "x".repeat(2001) });
+    expect(longNote.success).toBe(false);
+    if (!longNote.success) {
+      expect(longNote.error.issues[0]?.message).toBe(
+        "Notes must be 2,000 characters or fewer.",
+      );
+    }
+  });
+
+  it("inquiryStatusChangeSchema accepts exactly the workflow statuses", () => {
+    fc.assert(
+      fc.property(fc.string({ maxLength: 20 }), (status: string) => {
+        const expected = (inquiryWorkflowStatuses as readonly string[]).includes(status);
+        const result = inquiryStatusChangeSchema.safeParse({ status });
+        expect(result.success).toBe(expected);
+        if (result.success) expect(result.data).toEqual({ status });
+      }),
+      { numRuns: NUM_RUNS },
+    );
+    for (const rejected of ["all", "overdue", "archived", "NEW", ""]) {
+      expect(inquiryStatusChangeSchema.safeParse({ status: rejected }).success).toBe(false);
+    }
+  });
+
+  it("publicInquiryUploadRequestSchema trims/bounds fields, resolves serviceSlug from formSlug, and drops formSlug", () => {
+    fc.assert(
+      fc.property(
+        fc.record({
+          bizText: fc.string({ maxLength: 130 }),
+          svcMode: fc.constantFrom("absent", "present" as const),
+          svcText: fc.string({ maxLength: 130 }),
+          formMode: fc.constantFrom("absent", "present" as const),
+          formText: fc.string({ maxLength: 130 }),
+          fileText: fc.string({ maxLength: 260 }),
+          ctMode: fc.constantFrom("absent", "present" as const),
+          ctText: fc.string({ maxLength: 260 }),
+          sizeMode: fc.constantFrom(
+            "valid",
+            "zero",
+            "neg",
+            "float",
+            "over",
+            "string" as const,
+          ),
+          sizeInt: fc.integer({ min: 0, max: 200_000_000 }),
+        }),
+        (input: {
+          bizText: string;
+          svcMode: "absent" | "present";
+          svcText: string;
+          formMode: "absent" | "present";
+          formText: string;
+          fileText: string;
+          ctMode: "absent" | "present";
+          ctText: string;
+          sizeMode: "valid" | "zero" | "neg" | "float" | "over" | "string";
+          sizeInt: number;
+        }) => {
+          const size: unknown =
+            input.sizeMode === "valid"
+              ? 1 + (input.sizeInt % 100_000_000)
+              : input.sizeMode === "zero"
+                ? 0
+                : input.sizeMode === "neg"
+                  ? -1
+                  : input.sizeMode === "float"
+                    ? 1.5
+                    : input.sizeMode === "over"
+                      ? 100 * 1024 * 1024 + 1
+                      : String(input.sizeInt);
+          const raw: Record<string, unknown> = {
+            businessSlug: input.bizText,
+            fileName: input.fileText,
+            size,
+          };
+          if (input.svcMode === "present") raw.serviceSlug = input.svcText;
+          if (input.formMode === "present") raw.formSlug = input.formText;
+          if (input.ctMode === "present") raw.contentType = input.ctText;
+
+          const sizeOk =
+            typeof size === "number" &&
+            Number.isInteger(size) &&
+            size > 0 &&
+            size <= 100 * 1024 * 1024;
+          const expectedValid =
+            trimmedLen(input.bizText, 1, 120) &&
+            (input.svcMode === "absent" || trimmedLen(input.svcText, 1, 120)) &&
+            (input.formMode === "absent" || trimmedLen(input.formText, 1, 120)) &&
+            trimmedLen(input.fileText, 1, 255) &&
+            (input.ctMode === "absent" || input.ctText.trim().length <= 255) &&
+            sizeOk;
+          const result = publicInquiryUploadRequestSchema.safeParse(raw);
+          expect(result.success).toBe(expectedValid);
+          if (result.success) {
+            expect(result.data.businessSlug).toBe(input.bizText.trim());
+            expect(result.data.fileName).toBe(input.fileText.trim());
+            expect(result.data.size).toBe(size);
+            expect(result.data.contentType).toBe(
+              input.ctMode === "present" ? input.ctText.trim() : undefined,
+            );
+            expect(result.data.serviceSlug).toBe(
+              input.svcMode === "present"
+                ? input.svcText.trim()
+                : input.formMode === "present"
+                  ? input.formText.trim()
+                  : undefined,
+            );
+            expect(result.data).not.toHaveProperty("formSlug");
+          }
+        },
+      ),
+      { numRuns: NUM_RUNS },
+    );
+  });
+
+  it("inquiryListFiltersSchema always resolves an object to the oracle defaults (catch semantics per field)", () => {
+    const pageSchema = coercePositiveInteger("Page");
+    const rawValueArb = fc.oneof(
+      fc.string({ maxLength: 130 }),
+      fc.array(fc.string({ maxLength: 10 }), { maxLength: 3 }),
+      fc.integer({ min: -3, max: 100000 }),
+      fc.boolean(),
+      fc.constant(null),
+      fc.constant(undefined),
+    );
+    fc.assert(
+      fc.property(
+        fc.record({
+          q: rawValueArb,
+          view: rawValueArb,
+          status: rawValueArb,
+          form: rawValueArb,
+          source: rawValueArb,
+          sort: rawValueArb,
+          escalated: rawValueArb,
+          unread: rawValueArb,
+          page: rawValueArb,
+        }),
+        (input: {
+          q: unknown;
+          view: unknown;
+          status: unknown;
+          form: unknown;
+          source: unknown;
+          sort: unknown;
+          escalated: unknown;
+          unread: unknown;
+          page: unknown;
+        }) => {
+          const result = inquiryListFiltersSchema.safeParse(input);
+          expect(result.success).toBe(true);
+          if (!result.success) return;
+          const data = result.data;
+
+          const qValue = emptyToUndefined(firstString(input.q));
+          const expectedQ =
+            typeof qValue === "string" &&
+            qValue.trim().length >= 1 &&
+            qValue.trim().length <= 120
+              ? qValue.trim()
+              : undefined;
+          expect(data.q).toBe(expectedQ);
+
+          const viewValue = firstString(input.view) ?? "active";
+          expect(data.view).toBe(
+            typeof viewValue === "string" &&
+              (inquiryRecordViews as readonly string[]).includes(viewValue)
+              ? viewValue
+              : "active",
+          );
+          const statusValue = firstString(input.status) ?? "all";
+          expect(data.status).toBe(
+            typeof statusValue === "string" &&
+              (inquiryStatusFilterValues as readonly string[]).includes(statusValue)
+              ? statusValue
+              : "all",
+          );
+          const formValue = firstString(input.form) ?? "all";
+          expect(data.form).toBe(
+            typeof formValue === "string" && formValue.trim().length <= 120
+              ? formValue.trim()
+              : "all",
+          );
+          const sourceValue = firstString(input.source) ?? "all";
+          expect(data.source).toBe(
+            typeof sourceValue === "string" &&
+              (inquirySourceFilterValues as readonly string[]).includes(sourceValue)
+              ? sourceValue
+              : "all",
+          );
+          const sortValue = firstString(input.sort) ?? "newest";
+          expect(data.sort).toBe(
+            sortValue === "newest" || sortValue === "oldest" ? sortValue : "newest",
+          );
+          const flag = (raw: unknown): boolean => {
+            const first = firstString(raw);
+            return first === "1" || first === "true";
+          };
+          expect(data.escalated).toBe(flag(input.escalated));
+          expect(data.unread).toBe(flag(input.unread));
+          const pageParsed = pageSchema.safeParse(input.page);
+          expect(data.page).toBe(pageParsed.success ? pageParsed.data : 1);
+        },
+      ),
+      { numRuns: NUM_RUNS },
+    );
+    // Characterized: a blank form filter stays "" (no min length), while an
+    // overlong q is caught to undefined rather than failing the parse.
+    expect(inquiryListFiltersSchema.parse({ form: "" }).form).toBe("");
+    expect(inquiryListFiltersSchema.parse({ q: "x".repeat(121) }).q).toBeUndefined();
+    for (const raw of ["text", 5, null, true, [1, 2]] as unknown[]) {
+      expect(inquiryListFiltersSchema.safeParse(raw).success).toBe(false);
+    }
+  });
+});
+
+describe("provider error wrapper/transient invariants (round 69 gaps)", () => {
+  type Classification = ReturnType<typeof classifyProviderFailure>;
+
+  const NETWORK_PATTERNS = [
+    "econnrefused", "econnreset", "etimedout", "enotfound", "epipe",
+    "fetch failed", "network error", "socket hang up", "aborterror",
+    "the operation was aborted", "signal timed out",
+  ];
+  const RETRYABLE_MESSAGE_PATTERNS = [
+    "rate_limit_exceeded", "rate limit exceeded", "rate limit", "rate-limit",
+    "too many requests", "quota exceeded", "quota_exceeded", "tokens per minute",
+    "tpm", "capacity", "overloaded", "service unavailable", "model_overloaded",
+  ];
+  const OVERSIZED_PATTERNS = [
+    "request too large", "too many tokens", "context length", "context_length",
+    "maximum context", "max_tokens_exceeded", "input too long", "prompt too long",
+    "exceeds the maximum", "context window",
+  ];
+  const AUTH_PATTERNS = [
+    "invalid api key", "incorrect api key", "unauthorized", "permission denied",
+    "authentication", "not authorized", "forbidden", "api key", "access denied",
+  ];
+  const CONTENT_BLOCKED_PATTERNS = [
+    "safety", "content policy", "content_policy", "content filter", "moderation",
+    "harmful", "responsible ai", "recitation", "prohibited", "blocked by",
+  ];
+  const REQUEST_INVALID_PATTERNS = [
+    "unsupported", "not supported", "invalid argument", "invalid request",
+    "bad request", "malformed", "schema", "reasoning_content", "unknown field",
+    "unexpected field",
+  ];
+  const MODEL_NOT_FOUND_PATTERNS = [
+    "model_not_found", "model not found", "model does not exist", "no such model",
+    "unknown model", "invalid model", "model_not_available", "not a valid model",
+    "does not exist",
+  ];
+  const DAY_SCOPE_PATTERNS = [
+    "daily", "per day", "per-day", "rpd", "tpd", "day quota", "daily quota",
+    "quota per day", "requests per day", "tokens per day", "monthly", "per month",
+    "neurons", "neuron",
+  ];
+  const RETRYABLE_STATUSES = new Set([408, 409, 413, 429, 500, 502, 503, 504]);
+
+  function expectedHaystack(error: unknown): string {
+    const direct =
+      error instanceof Error ? error.message : typeof error === "string" ? error : "";
+    let nested = "";
+    if (typeof error === "object" && error !== null) {
+      const holder = error as {
+        error?: { message?: unknown };
+        body?: unknown;
+        responseBody?: unknown;
+        data?: { message?: unknown };
+      };
+      if (typeof holder.error?.message === "string") nested = holder.error.message;
+      if (typeof holder.body === "string") nested += ` ${holder.body}`;
+      if (typeof holder.responseBody === "string") nested += ` ${holder.responseBody}`;
+      if (typeof holder.data?.message === "string") nested += ` ${holder.data.message}`;
+    }
+    return `${direct} ${nested}`.toLowerCase();
+  }
+
+  function expectedStatusCode(error: unknown): number | null {
+    if (typeof error !== "object" || error === null) return null;
+    const record = error as Record<string, unknown>;
+    for (const key of ["status", "statusCode", "httpCode", "code"]) {
+      if (key in record) {
+        const value = record[key];
+        if (typeof value === "number" && value >= 100 && value < 600) return value;
+      }
+    }
+    if ("error" in record) return expectedStatusCode(record.error);
+    return null;
+  }
+
+  const errorRecordArb = fc.record({
+    provider: fc.string({ maxLength: 10 }),
+    message: fc.string({ maxLength: 60 }),
+    statusMode: fc.constantFrom(
+      "none",
+      "status",
+      "statusCode",
+      "httpCode",
+      "code",
+      "nested",
+      "badStatus" as const,
+    ),
+    status: fc.integer({ min: 90, max: 610 }),
+    status2: fc.integer({ min: 90, max: 610 }),
+    nestedStatus: fc.integer({ min: 90, max: 610 }),
+    headerMode: fc.constantFrom("none", "get", "plain", "response", "getNull" as const),
+    retrySecs: fc.integer({ min: 0, max: 12 }),
+  });
+  type ErrorRecord = {
+    provider: string;
+    message: string;
+    statusMode: "none" | "status" | "statusCode" | "httpCode" | "code" | "nested" | "badStatus";
+    status: number;
+    status2: number;
+    nestedStatus: number;
+    headerMode: "none" | "get" | "plain" | "response" | "getNull";
+    retrySecs: number;
+  };
+
+  function buildError(input: ErrorRecord): {
+    error: Error;
+    expectedRetryAfterMs: number | null;
+  } {
+    const props: Record<string, unknown> = {};
+    if (input.statusMode === "status") props.status = input.status;
+    if (input.statusMode === "statusCode") props.statusCode = input.status;
+    if (input.statusMode === "httpCode") props.httpCode = input.status;
+    if (input.statusMode === "code") props.code = input.status;
+    if (input.statusMode === "nested") props.error = { status: input.nestedStatus };
+    if (input.statusMode === "badStatus") {
+      props.status = "503";
+      props.statusCode = input.status2;
+    }
+    const secs = String(input.retrySecs);
+    if (input.headerMode === "get") {
+      props.headers = {
+        get: (key: string): string | null => (key === "retry-after" ? secs : null),
+      };
+    } else if (input.headerMode === "getNull") {
+      props.headers = { get: (_key: string): string | null => null };
+    } else if (input.headerMode === "plain") {
+      props.headers = { "retry-after": secs };
+    } else if (input.headerMode === "response") {
+      props.response = { headers: { "retry-after": secs } };
+    }
+    const expectedRetryAfterMs =
+      (input.headerMode === "get" ||
+        input.headerMode === "plain" ||
+        input.headerMode === "response") &&
+      input.retrySecs > 0
+        ? Math.min(input.retrySecs * 1000, 5000)
+        : null;
+    return { error: Object.assign(new Error(input.message), props), expectedRetryAfterMs };
+  }
+
+  it("wrapProviderError stamps provider/status/retryable/retry-after/message/cause exactly", () => {
+    fc.assert(
+      fc.property(errorRecordArb, (input: ErrorRecord) => {
+        const { error, expectedRetryAfterMs } = buildError(input);
+        const expectedStatus = expectedStatusCode(error);
+        const haystack = expectedHaystack(error);
+        const isNetwork = NETWORK_PATTERNS.some((p) => error.message.toLowerCase().includes(p));
+        const isRetryableMsg = RETRYABLE_MESSAGE_PATTERNS.some((p) => haystack.includes(p));
+        const expectedRetryable =
+          isNetwork ||
+          isRetryableMsg ||
+          (expectedStatus !== null ? RETRYABLE_STATUSES.has(expectedStatus) : true);
+        const wrapped = wrapProviderError(input.provider, error);
+        expect(wrapped).toBeInstanceOf(AiProviderError);
+        expect(wrapped.name).toBe("AiProviderError");
+        expect(wrapped.provider).toBe(input.provider);
+        expect(wrapped.statusCode).toBe(expectedStatus);
+        expect(wrapped.retryable).toBe(expectedRetryable);
+        expect(wrapped.retryAfterMs).toBe(expectedRetryAfterMs);
+        expect(wrapped.message).toBe(input.message);
+        expect(wrapped.cause).toBe(error);
+
+        const expectedTransient =
+          isNetwork ||
+          isRetryableMsg ||
+          expectedRetryAfterMs !== null ||
+          (expectedStatus !== null && RETRYABLE_STATUSES.has(expectedStatus));
+        expect(isTransientProviderError(error)).toBe(expectedTransient);
+        expect(getSanitizedErrorInfo(error).statusCode).toBe(expectedStatus);
+      }),
+      { numRuns: NUM_RUNS },
+    );
+
+    const withHeaders = (
+      extra: Record<string, unknown>,
+    ): Error => Object.assign(new Error("x"), extra);
+    expect(
+      wrapProviderError("groq", withHeaders({ headers: { get: () => "1.5" } })).retryAfterMs,
+    ).toBe(1500);
+    const futureDate = new Date(Date.now() + 60_000).toUTCString();
+    const futureError = withHeaders({
+      status: 418,
+      headers: { "retry-after": futureDate },
+    });
+    const futureWrapped = wrapProviderError("groq", futureError);
+    expect(futureWrapped.retryAfterMs).toBeGreaterThan(0);
+    expect(futureWrapped.retryAfterMs).toBeLessThanOrEqual(5000);
+    expect(isTransientProviderError(futureError)).toBe(true);
+    const pastError = withHeaders({
+      headers: { "retry-after": new Date(Date.now() - 60_000).toUTCString() },
+    });
+    expect(wrapProviderError("groq", pastError).retryAfterMs).toBeNull();
+    expect(isTransientProviderError(pastError)).toBe(false);
+    // Top-level headers win over response.headers.
+    expect(
+      wrapProviderError(
+        "groq",
+        withHeaders({
+          headers: { "retry-after": "1" },
+          response: { headers: { "retry-after": "9" } },
+        }),
+      ).retryAfterMs,
+    ).toBe(1000);
+    // Characterized: a status-less auth message wraps as retryable (the
+    // legacy wrap rule defaults to retryable with no status), even though
+    // classifyProviderFailure calls it non-retryable auth.
+    expect(wrapProviderError("groq", new Error("invalid api key")).retryable).toBe(true);
+
+    const statusCases: Array<[Record<string, unknown>, number | null]> = [
+      [{ status: 503, statusCode: 429 }, 503],
+      [{ statusCode: 429, httpCode: 500 }, 429],
+      [{ httpCode: 500, code: 502 }, 500],
+      [{ code: 502 }, 502],
+      [{ status: 99, statusCode: 503 }, 503],
+      [{ status: 600, statusCode: 503 }, 503],
+      [{ status: "503", statusCode: 429 }, 429],
+      [{ error: { status: 503 } }, 503],
+      [{ status: 99, error: { status: 503 } }, 503],
+      [{ error: { error: { httpCode: 502 } } }, 502],
+      [{ status: 599.5 }, 599.5],
+    ];
+    for (const [raw, expected] of statusCases) {
+      expect(getSanitizedErrorInfo(raw).statusCode).toBe(expected);
+      expect(wrapProviderError("groq", raw).statusCode).toBe(expected);
+    }
+
+    for (const raw of ["fetch failed", "boom", 42, null, true] as unknown[]) {
+      const wrapped = wrapProviderError("groq", raw);
+      expect(wrapped.message).toBe("Unknown provider error");
+      expect(wrapped.cause).toBe(raw);
+    }
+  });
+
+  it("classifyProviderFailure matches the full precedence/table oracle over status x fragment x abort inputs", () => {
+    function expectedClassification(
+      kind: Classification["kind"],
+      error: unknown,
+      statusCode: number | null,
+    ): Classification {
+      const base = {
+        kind,
+        statusCode,
+        message: error instanceof Error ? error.message : String(error),
+      };
+      switch (kind) {
+        case "cancelled":
+          return { ...base, retryable: false, advance: false, countsAttempt: false, markModelDead: false, cooldown: "none", keepTokenEstimate: true };
+        case "model_not_found":
+          return { ...base, retryable: false, advance: true, countsAttempt: false, markModelDead: true, cooldown: "none", keepTokenEstimate: false };
+        case "oversized":
+          return { ...base, retryable: false, advance: true, countsAttempt: true, markModelDead: false, cooldown: "none", keepTokenEstimate: false };
+        case "auth":
+          return { ...base, retryable: false, advance: true, countsAttempt: true, markModelDead: false, cooldown: "provider", keepTokenEstimate: false };
+        case "rate_limit":
+        case "quota":
+          return {
+            ...base,
+            retryable: true,
+            advance: true,
+            countsAttempt: true,
+            markModelDead: false,
+            cooldown:
+              kind === "quota" || classifyExhaustionScope(error) === "day" ? "day" : "minute",
+            keepTokenEstimate: false,
+          };
+        case "timeout":
+        case "network":
+          return { ...base, retryable: true, advance: true, countsAttempt: true, markModelDead: false, cooldown: "minute", keepTokenEstimate: true };
+        case "server":
+          return { ...base, retryable: true, advance: true, countsAttempt: true, markModelDead: false, cooldown: "minute", keepTokenEstimate: true };
+        case "request_invalid":
+        case "content_blocked":
+          return { ...base, retryable: false, advance: true, countsAttempt: true, markModelDead: false, cooldown: "none", keepTokenEstimate: false };
+        case "unknown":
+        default:
+          return { ...base, retryable: true, advance: true, countsAttempt: true, markModelDead: false, cooldown: "minute", keepTokenEstimate: true };
+      }
+    }
+
+    fc.assert(
+      fc.property(
+        fc.record({
+          statusMode: fc.constantFrom("none", "curated", "anyInt" as const),
+          statusVal: fc.constantFrom(
+            200, 400, 401, 403, 404, 408, 409, 413, 418, 422, 429, 451, 500, 503,
+          ),
+          statusInt: fc.integer({ min: 100, max: 599 }),
+          fragment: fc.constantFrom(
+            "",
+            "model_not_found zz",
+            "prompt too long zz",
+            "content policy zz",
+            "daily quota zz",
+            "rate limit zz",
+            "invalid api key zz",
+            "unsupported schema zz",
+            "fetch failed zz",
+            "daily quota api key zz",
+            "api key model_not_found zz",
+            "maximum context api key zz",
+            "service unavailable zz",
+          ),
+          nameMode: fc.constantFrom("none", "AbortError", "TimeoutError" as const),
+          turnMode: fc.constantFrom("omit", "true", "false" as const),
+        }),
+        (input: {
+          statusMode: "none" | "curated" | "anyInt";
+          statusVal: number;
+          statusInt: number;
+          fragment: string;
+          nameMode: "none" | "AbortError" | "TimeoutError";
+          turnMode: "omit" | "true" | "false";
+        }) => {
+          const message = input.fragment.trim() === "" ? "zz" : input.fragment;
+          const props: Record<string, unknown> = {};
+          let statusCode: number | null = null;
+          if (input.statusMode === "curated") {
+            props.status = input.statusVal;
+            statusCode = input.statusVal;
+          } else if (input.statusMode === "anyInt") {
+            props.status = input.statusInt;
+            statusCode = input.statusInt;
+          }
+          if (input.nameMode !== "none") props.name = input.nameMode;
+          const error = Object.assign(new Error(message), props);
+          const haystack = expectedHaystack(error);
+          const abortName = (error as { name?: unknown }).name;
+          const isAbort =
+            abortName === "AbortError" ||
+            abortName === "TimeoutError" ||
+            haystack.includes("aborterror") ||
+            haystack.includes("the operation was aborted") ||
+            haystack.includes("request was aborted") ||
+            haystack.includes("signal is aborted");
+
+          let kind: Classification["kind"];
+          if (isAbort) {
+            kind = input.turnMode === "false" ? "timeout" : "cancelled";
+          } else if (statusCode === 404) kind = "model_not_found";
+          else if (statusCode === 401 || statusCode === 403) kind = "auth";
+          else if (statusCode === 451) kind = "content_blocked";
+          else if (MODEL_NOT_FOUND_PATTERNS.some((p) => haystack.includes(p))) kind = "model_not_found";
+          else if (OVERSIZED_PATTERNS.some((p) => haystack.includes(p))) kind = "oversized";
+          else if (CONTENT_BLOCKED_PATTERNS.some((p) => haystack.includes(p))) kind = "content_blocked";
+          else if (DAY_SCOPE_PATTERNS.some((p) => haystack.includes(p))) kind = "quota";
+          else if (RETRYABLE_MESSAGE_PATTERNS.some((p) => haystack.includes(p))) kind = "rate_limit";
+          else if (AUTH_PATTERNS.some((p) => haystack.includes(p))) kind = "auth";
+          else if (REQUEST_INVALID_PATTERNS.some((p) => haystack.includes(p))) kind = "request_invalid";
+          else if (statusCode === 408) kind = "timeout";
+          else if (statusCode === 429 || statusCode === 413) kind = "rate_limit";
+          else if (statusCode === 400 || statusCode === 422) kind = "request_invalid";
+          else if (statusCode !== null && statusCode >= 500) kind = "server";
+          else if (NETWORK_PATTERNS.some((p) => haystack.includes(p))) kind = "network";
+          else kind = "unknown";
+
+          const expected = expectedClassification(kind, error, statusCode);
+          const actual =
+            input.turnMode === "omit"
+              ? classifyProviderFailure(error)
+              : classifyProviderFailure(error, { turnAborted: input.turnMode === "true" });
+          expect(actual).toEqual(expected);
+          // isRetryableError delegates to classifyProviderFailure with no
+          // options, so an abort with turnAborted=false (timeout here) is
+          // cancelled/retryable-false through that delegate.
+          expect(isRetryableError(error)).toBe(classifyProviderFailure(error).retryable);
+          expect(isAbortError(error)).toBe(isAbort);
+        },
+      ),
+      { numRuns: NUM_RUNS },
+    );
+  });
+
+  it("abort/scope/not-found/oversized predicates read the collected haystack from every placement", () => {
+    const ABORT_FRAGMENTS = [
+      "aborterror",
+      "the operation was aborted",
+      "request was aborted",
+      "signal is aborted",
+    ];
+    fc.assert(
+      fc.property(
+        fc.record({
+          placement: fc.constantFrom(
+            "message",
+            "nestedError",
+            "body",
+            "responseBody",
+            "dataMessage",
+            "name",
+            "plainName" as const,
+          ),
+          fragment: fc.constantFrom(
+            "daily quota reached",
+            "rate limit per minute",
+            "the operation was aborted",
+            "signal is aborted",
+            "model_not_found",
+            "prompt too long",
+            "zz neutral",
+          ),
+          nameVal: fc.constantFrom("AbortError", "TimeoutError", "aborterror", "TypeError" as const),
+        }),
+        (input: {
+          placement:
+            | "message"
+            | "nestedError"
+            | "body"
+            | "responseBody"
+            | "dataMessage"
+            | "name"
+            | "plainName";
+          fragment: string;
+          nameVal: "AbortError" | "TimeoutError" | "aborterror" | "TypeError";
+        }) => {
+          let error: unknown;
+          if (input.placement === "message") error = new Error(input.fragment);
+          else if (input.placement === "nestedError") {
+            error = Object.assign(new Error("zz"), { error: { message: input.fragment } });
+          } else if (input.placement === "body") {
+            error = Object.assign(new Error("zz"), { body: input.fragment });
+          } else if (input.placement === "responseBody") {
+            error = Object.assign(new Error("zz"), { responseBody: input.fragment });
+          } else if (input.placement === "dataMessage") {
+            error = Object.assign(new Error("zz"), { data: { message: input.fragment } });
+          } else if (input.placement === "name") {
+            error = Object.assign(new Error("zz"), { name: input.nameVal });
+          } else {
+            error = { name: input.nameVal };
+          }
+          const haystack = expectedHaystack(error);
+          const name =
+            typeof error === "object" && error !== null
+              ? (error as { name?: unknown }).name
+              : undefined;
+          const expectedAbort =
+            typeof error === "object" &&
+            error !== null &&
+            (name === "AbortError" ||
+              name === "TimeoutError" ||
+              ABORT_FRAGMENTS.some((p) => haystack.includes(p)));
+          expect(isAbortError(error)).toBe(expectedAbort);
+          expect(classifyExhaustionScope(error)).toBe(
+            DAY_SCOPE_PATTERNS.some((p) => haystack.includes(p)) ? "day" : "minute",
+          );
+          expect(isModelNotFoundError(error)).toBe(
+            MODEL_NOT_FOUND_PATTERNS.some((p) => haystack.includes(p)),
+          );
+          expect(isOversizedError(error)).toBe(
+            OVERSIZED_PATTERNS.some((p) => haystack.includes(p)),
+          );
+        },
+      ),
+      { numRuns: NUM_RUNS },
+    );
+    // Non-objects never abort, even when the string names an abort.
+    expect(isAbortError("AbortError")).toBe(false);
+    expect(isAbortError(0)).toBe(false);
+  });
+
+  it("AiProviderError fields pass through isRetryableError/getSanitizedErrorInfo verbatim; other inputs sanitize via delegates", () => {
+    fc.assert(
+      fc.property(
+        fc.record({
+          provider: fc.string({ maxLength: 10 }),
+          status: fc.oneof(fc.integer({ min: 100, max: 599 }), fc.constant(null)),
+          retryable: fc.boolean(),
+          retryAfter: fc.oneof(fc.integer({ min: 0, max: 10000 }), fc.constant(null)),
+          message: fc.string({ maxLength: 30 }),
+        }),
+        (input: {
+          provider: string;
+          status: number | null;
+          retryable: boolean;
+          retryAfter: number | null;
+          message: string;
+        }) => {
+          const error = new AiProviderError(
+            input.provider,
+            input.status,
+            input.retryable,
+            input.retryAfter,
+            input.message,
+          );
+          expect(error.provider).toBe(input.provider);
+          expect(error.statusCode).toBe(input.status);
+          expect(error.retryable).toBe(input.retryable);
+          expect(error.retryAfterMs).toBe(input.retryAfter);
+          expect(error.message).toBe(input.message);
+          expect(error.cause).toBeUndefined();
+          expect(isRetryableError(error)).toBe(input.retryable);
+          const info = getSanitizedErrorInfo(error);
+          expect(info).toEqual({
+            message: input.message,
+            statusCode: input.status,
+            retryable: input.retryable,
+          });
+          expect(Object.keys(info).sort()).toEqual([
+            "message",
+            "retryable",
+            "statusCode",
+          ]);
+        },
+      ),
+      { numRuns: NUM_RUNS },
+    );
+    const cause = { deep: true };
+    expect(new AiProviderError("groq", 500, true, null, "m", cause).cause).toBe(cause);
+
+    fc.assert(
+      fc.property(
+        fc.record({
+          kind: fc.constantFrom("error", "string", "object", "number", "null" as const),
+          message: fc.string({ maxLength: 40 }),
+          statusMode: fc.constantFrom("none", "status", "bad" as const),
+          status: fc.integer({ min: 90, max: 610 }),
+        }),
+        (input: {
+          kind: "error" | "string" | "object" | "number" | "null";
+          message: string;
+          statusMode: "none" | "status" | "bad";
+          status: number;
+        }) => {
+          let raw: unknown;
+          if (input.kind === "error") {
+            const props: Record<string, unknown> = {};
+            if (input.statusMode === "status") props.status = input.status;
+            if (input.statusMode === "bad") props.status = "503";
+            raw = Object.assign(new Error(input.message), props);
+          } else if (input.kind === "string") {
+            raw = input.message;
+          } else if (input.kind === "object") {
+            raw =
+              input.statusMode === "none"
+                ? {}
+                : { status: input.statusMode === "status" ? input.status : "503" };
+          } else if (input.kind === "number") {
+            raw = input.status;
+          } else {
+            raw = null;
+          }
+          expect(getSanitizedErrorInfo(raw)).toEqual({
+            message: input.kind === "error" ? input.message : "Unknown error",
+            statusCode: expectedStatusCode(raw),
+            retryable: classifyProviderFailure(raw).retryable,
+          });
+        },
+      ),
+      { numRuns: NUM_RUNS },
+    );
+  });
+});
+
+describe("ConfigError formatting invariants (round 69)", () => {
+  it("message joins issues verbatim, keeps the issues array identity, and defaults to a fresh empty array", () => {
+    fc.assert(
+      fc.property(
+        fc.record({
+          message: fc.string({ maxLength: 30 }),
+          issues: fc.array(fc.string({ maxLength: 15 }), { maxLength: 5 }),
+        }),
+        (input: { message: string; issues: string[] }) => {
+          const error = new ConfigError(input.message, input.issues);
+          expect(error).toBeInstanceOf(Error);
+          expect(error).toBeInstanceOf(ConfigError);
+          expect(error.name).toBe("ConfigError");
+          expect(error.issues).toBe(input.issues);
+          expect(error.message).toBe(
+            input.issues.length
+              ? `${input.message}\n  - ${input.issues.join("\n  - ")}`
+              : input.message,
+          );
+        },
+      ),
+      { numRuns: NUM_RUNS },
+    );
+    const first = new ConfigError("msg");
+    const second = new ConfigError("msg");
+    expect(first.issues).toEqual([]);
+    expect(first.issues).not.toBe(second.issues);
+    expect(new ConfigError("", []).message).toBe("");
+    expect(new ConfigError("", ["a"]).message).toBe("\n  - a");
   });
 });
