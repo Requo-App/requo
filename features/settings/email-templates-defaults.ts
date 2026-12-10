@@ -80,8 +80,12 @@ export function getDefaultContentForBlockType(
         ? DEFAULT_FOLLOW_UP_BLOCK_CONTENT
         : DEFAULT_BLOCK_CONTENT;
   // Own-property lookup: runtime strings like "constructor" must not
-  // resolve through the prototype chain to inherited values.
-  return Object.hasOwn(record, type) ? (record[type] ?? "") : "";
+  // resolve through the prototype chain to inherited values. The typeof
+  // guard also keeps non-string runtime keys (e.g. null-prototype objects,
+  // which throw during hasOwn key coercion) from leaking TypeErrors.
+  return typeof type === "string" && Object.hasOwn(record, type)
+    ? (record[type] ?? "")
+    : "";
 }
 
 export const DEFAULT_EMAIL_BLOCK_ORDER: readonly EmailBlockType[] = [

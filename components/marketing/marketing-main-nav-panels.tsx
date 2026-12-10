@@ -1,6 +1,7 @@
+"use client";
+
 /** Marketing nav trigger/panel primitives: trigger button, panel footer, solution promo. */
 import { defaultTriggerClass } from "./marketing-main-nav-data";
-"use client";
 
 import {
   useCallback,

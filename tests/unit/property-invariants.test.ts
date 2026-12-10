@@ -468,6 +468,9 @@ import {
 } from "@/lib/config/load-read";
 import {
   SELF_HOSTED_IDENTITY,
+  applyFeaturesEnvOverrides,
+  applyIdentityEnvOverrides,
+  applyIntegrationsEnvOverrides,
   applyLimitsEnvOverrides,
 } from "@/lib/config/load-sections";
 import {
@@ -478,7 +481,13 @@ import {
   validateCrossReferences,
   validateCspOrigins,
 } from "@/lib/config/load-validation";
-import type { AppConfig, LimitsConfig } from "@/lib/config/schema";
+import type {
+  AppConfig,
+  FeaturesConfig,
+  IdentityConfig,
+  IntegrationsConfig,
+  LimitsConfig,
+} from "@/lib/config/schema";
 import {
   deriveQuoteDiscussionState,
   formatQuoteDiscussionTimestamp,
@@ -13063,5 +13072,1218 @@ describe("email template normalization gaps (round 71)", () => {
       ),
       { numRuns: NUM_RUNS },
     );
+  });
+});
+
+describe("config section env overrides (round 72)", () => {
+  function withEnvs72(
+    vars: Record<string, string | undefined>,
+    fn: () => void,
+  ): void {
+    const saved = Object.entries(vars).map(([name, raw]) => {
+      const had = Object.hasOwn(process.env, name);
+      const prev = process.env[name];
+      if (raw === undefined) delete process.env[name];
+      else process.env[name] = raw;
+      return { name, had, prev };
+    });
+    try {
+      fn();
+    } finally {
+      for (const { name, had, prev } of saved) {
+        if (had && prev !== undefined) process.env[name] = prev;
+        else delete process.env[name];
+      }
+    }
+  }
+
+  function trimmed72(raw: string | undefined): string | undefined {
+    const trimmed = raw?.trim();
+    return trimmed ? trimmed : undefined;
+  }
+
+  function stripDollar72(value: unknown): unknown {
+    if (Array.isArray(value)) return value.map(stripDollar72);
+    if (typeof value !== "object" || value === null) return value;
+    const out: Record<string, unknown> = {};
+    for (const [key, item] of Object.entries(
+      value as Record<string, unknown>,
+    )) {
+      if (!key.startsWith("$")) out[key] = stripDollar72(item);
+    }
+    return out;
+  }
+
+  const envText72: fc.Arbitrary<string | undefined> = fc.oneof(
+    fc.constant(undefined),
+    fc.constant(""),
+    fc.constant("   "),
+    fc.constant("  padded  "),
+    fc.string({ maxLength: 10 }),
+  );
+
+  it("applyFeaturesEnvOverrides matches the bool/analytics/legal oracle, including self-hosted clobbers", () => {
+    const featuresBase72 = (): FeaturesConfig =>
+      ({
+        marketing: true,
+        billing: true,
+        ai: true,
+        importerExtraction: false,
+        analytics: "vercel",
+        legalMode: "requo",
+      }) as FeaturesConfig;
+    const boolEntries72 = [
+      ["REQUO_MARKETING_ENABLED", "marketing"],
+      ["REQUO_BILLING_ENABLED", "billing"],
+      ["REQUO_AI_ENABLED", "ai"],
+      ["REQUO_IMPORTER_EXTRACTION_ENABLED", "importerExtraction"],
+    ] as const;
+    const parseBool72 = (
+      raw: string | undefined,
+    ): boolean | undefined | "invalid" => {
+      const lowered = trimmed72(raw)?.toLowerCase();
+      if (lowered === undefined) return undefined;
+      if (["1", "true", "yes", "on"].includes(lowered)) return true;
+      if (["0", "false", "no", "off"].includes(lowered)) return false;
+      return "invalid";
+    };
+    fc.assert(
+      fc.property(
+        fc.record({
+          mode: fc.constantFrom("cloud", "self-hosted", "bogus"),
+          vercel: fc.oneof(
+            fc.constant(undefined),
+            fc.constantFrom("1", "0", "", " 1", "true"),
+          ),
+          marketingRaw: fc.oneof(
+            fc.constant(undefined),
+            fc.constantFrom("true", "0", " yes ", "OFF", "2", "maybe", ""),
+            envText72,
+          ),
+          billingRaw: fc.oneof(
+            fc.constant(undefined),
+            fc.constantFrom("1", "false", "on", "no", "bogus-token"),
+            envText72,
+          ),
+          aiRaw: fc.oneof(
+            fc.constant(undefined),
+            fc.constantFrom("TRUE", "0", "off", "yess"),
+            envText72,
+          ),
+          importerRaw: fc.oneof(
+            fc.constant(undefined),
+            fc.constantFrom("yes", "0", "2"),
+            envText72,
+          ),
+          analyticsRaw: fc.oneof(
+            fc.constant(undefined),
+            fc.constantFrom("", "none", "vercel", "bogus", " vercel "),
+            envText72,
+          ),
+          legalModeRaw: fc.oneof(
+            fc.constant(undefined),
+            fc.constantFrom("", "requo", "external", "bogus"),
+            envText72,
+          ),
+          billingDriverRaw: fc.oneof(
+            fc.constant(undefined),
+            fc.constantFrom("", "none", " none ", "stripe", "NONE", "bogus"),
+            envText72,
+          ),
+        }),
+        (input) => {
+          const raws72: Record<string, string | undefined> = {
+            REQUO_MARKETING_ENABLED: input.marketingRaw,
+            REQUO_BILLING_ENABLED: input.billingRaw,
+            REQUO_AI_ENABLED: input.aiRaw,
+            REQUO_IMPORTER_EXTRACTION_ENABLED: input.importerRaw,
+            REQUO_ANALYTICS: input.analyticsRaw,
+            REQUO_LEGAL_MODE: input.legalModeRaw,
+            REQUO_BILLING_DRIVER: input.billingDriverRaw,
+            VERCEL: input.vercel,
+          };
+          withEnvs72(raws72, () => {
+            const base = featuresBase72();
+            const before = JSON.stringify(base);
+            const firstInvalid = boolEntries72.find(
+              ([envName]) => parseBool72(raws72[envName]) === "invalid",
+            );
+            if (firstInvalid) {
+              let thrown: unknown;
+              try {
+                applyFeaturesEnvOverrides(
+                  base,
+                  input.mode as AppConfig["deploymentMode"],
+                );
+              } catch (error) {
+                thrown = error;
+              }
+              expect(thrown).toBeInstanceOf(ConfigError);
+              expect((thrown as Error).message).toBe(
+                `${firstInvalid[0]} must be one of 1/0/true/false.`,
+              );
+              expect(JSON.stringify(base)).toBe(before);
+              return;
+            }
+            const expected: Record<string, unknown> = { ...base };
+            for (const [envName, key] of boolEntries72) {
+              const parsed = parseBool72(raws72[envName]);
+              if (parsed !== undefined) expected[key] = parsed;
+            }
+            const analytics = trimmed72(input.analyticsRaw);
+            if (analytics) expected.analytics = analytics;
+            const legalMode = trimmed72(input.legalModeRaw);
+            if (legalMode) expected.legalMode = legalMode;
+            if (input.mode === "self-hosted") {
+              if (parseBool72(input.marketingRaw) === undefined) {
+                expected.marketing = false;
+              }
+              const driver = trimmed72(input.billingDriverRaw);
+              if (driver === undefined || driver === "none") {
+                expected.billing = false;
+              }
+              if (!analytics && input.vercel !== "1") {
+                expected.analytics = "none";
+              }
+              if (!legalMode) expected.legalMode = "external";
+            }
+            const result = applyFeaturesEnvOverrides(
+              base,
+              input.mode as AppConfig["deploymentMode"],
+            );
+            expect(result).toEqual(expected);
+            expect(result).not.toBe(base);
+            expect(JSON.stringify(base)).toBe(before);
+          });
+        },
+      ),
+      { numRuns: NUM_RUNS },
+    );
+    // Self-hosted billing clobber: an explicit enable is overridden when no
+    // (or a `none`, case-sensitive) billing driver is configured.
+    withEnvs72(
+      {
+        REQUO_BILLING_ENABLED: "true",
+        REQUO_BILLING_DRIVER: undefined,
+        REQUO_MARKETING_ENABLED: undefined,
+        REQUO_AI_ENABLED: undefined,
+        REQUO_IMPORTER_EXTRACTION_ENABLED: undefined,
+        REQUO_ANALYTICS: undefined,
+        REQUO_LEGAL_MODE: undefined,
+        VERCEL: undefined,
+      },
+      () => {
+        const clobbered = applyFeaturesEnvOverrides(
+          featuresBase72(),
+          "self-hosted",
+        );
+        expect(clobbered.billing).toBe(false);
+        expect(clobbered.marketing).toBe(false);
+        expect(clobbered.analytics).toBe("none");
+        expect(clobbered.legalMode).toBe("external");
+      },
+    );
+    withEnvs72(
+      {
+        REQUO_BILLING_ENABLED: "true",
+        REQUO_BILLING_DRIVER: "NONE",
+        REQUO_MARKETING_ENABLED: undefined,
+        REQUO_AI_ENABLED: undefined,
+        REQUO_IMPORTER_EXTRACTION_ENABLED: undefined,
+        REQUO_ANALYTICS: "vercel",
+        REQUO_LEGAL_MODE: undefined,
+        VERCEL: "1",
+      },
+      () => {
+        const kept = applyFeaturesEnvOverrides(
+          featuresBase72(),
+          "self-hosted",
+        );
+        expect(kept.billing).toBe(true);
+        expect(kept.analytics).toBe("vercel");
+        expect(kept.legalMode).toBe("external");
+      },
+    );
+  });
+
+  it("applyIntegrationsEnvOverrides matches the CSP/analytics/providers/inngest oracle", () => {
+    const integrationsBase72 = (): IntegrationsConfig =>
+      ({
+        csp: {
+          extraScriptSrc: ["https://a.example"],
+          extraConnectSrc: [],
+          extraFrameSrc: [],
+          extraStyleSrc: [],
+          extraImgSrc: [],
+        },
+        analytics: "vercel",
+        oauth: { providers: ["google"] },
+        inngestAppId: "app-base",
+        inngestBaseUrl: null,
+      }) as unknown as IntegrationsConfig;
+    const cspEntries72 = [
+      ["REQUO_CSP_SCRIPT_SRC", "extraScriptSrc"],
+      ["REQUO_CSP_CONNECT_SRC", "extraConnectSrc"],
+      ["REQUO_CSP_FRAME_SRC", "extraFrameSrc"],
+      ["REQUO_CSP_STYLE_SRC", "extraStyleSrc"],
+      ["REQUO_CSP_IMG_SRC", "extraImgSrc"],
+    ] as const;
+    const listRaw72: fc.Arbitrary<string | undefined> = fc.oneof(
+      fc.constant(undefined),
+      fc.constant(""),
+      fc.constant(","),
+      fc.constant(" https://x.example, https://y.example "),
+      fc.constant('["https://j.example", 1]'),
+      fc.constant("["),
+      envText72,
+    );
+    type ListResult72 =
+      | { value: string[] | undefined }
+      | { errorName: string };
+    const readListOracle72 = (
+      envName: string,
+      raw: string | undefined,
+    ): ListResult72 => {
+      const trimmed = trimmed72(raw);
+      if (!trimmed) return { value: undefined };
+      if (trimmed.startsWith("[")) {
+        let parsed: unknown;
+        try {
+          parsed = JSON.parse(trimmed);
+        } catch {
+          return { errorName: envName };
+        }
+        const stripped = stripDollar72(parsed);
+        return {
+          value: Array.isArray(stripped) ? stripped.map(String) : undefined,
+        };
+      }
+      return {
+        value: trimmed
+          .split(",")
+          .map((item) => item.trim())
+          .filter(Boolean),
+      };
+    };
+    fc.assert(
+      fc.property(
+        fc.record({
+          mode: fc.constantFrom("cloud", "self-hosted", "bogus"),
+          vercel: fc.oneof(
+            fc.constant(undefined),
+            fc.constantFrom("1", "0", "", " 1", "true"),
+          ),
+          analyticsRaw: fc.oneof(
+            fc.constant(undefined),
+            fc.constantFrom("", "none", "vercel", "bogus"),
+            envText72,
+          ),
+          scriptSrcRaw: listRaw72,
+          connectSrcRaw: listRaw72,
+          frameSrcRaw: listRaw72,
+          styleSrcRaw: listRaw72,
+          imgSrcRaw: listRaw72,
+          providersRaw: fc.oneof(
+            fc.constant(undefined),
+            fc.constant(""),
+            fc.constant(","),
+            fc.constant("google"),
+            fc.constant('["google"]'),
+            fc.constant("[bad"),
+            envText72,
+          ),
+          appIdRaw: envText72,
+          baseUrlRaw: envText72,
+        }),
+        (input) => {
+          const raws72: Record<string, string | undefined> = {
+            REQUO_CSP_SCRIPT_SRC: input.scriptSrcRaw,
+            REQUO_CSP_CONNECT_SRC: input.connectSrcRaw,
+            REQUO_CSP_FRAME_SRC: input.frameSrcRaw,
+            REQUO_CSP_STYLE_SRC: input.styleSrcRaw,
+            REQUO_CSP_IMG_SRC: input.imgSrcRaw,
+            REQUO_ANALYTICS: input.analyticsRaw,
+            AUTH_SOCIAL_PROVIDERS: input.providersRaw,
+            INNGEST_APP_ID: input.appIdRaw,
+            INNGEST_BASE_URL: input.baseUrlRaw,
+            VERCEL: input.vercel,
+          };
+          withEnvs72(raws72, () => {
+            const base = integrationsBase72();
+            const before = JSON.stringify(base);
+            const ordered72: Array<[string, string | undefined]> = [
+              ...cspEntries72.map(
+                ([envName]) => [envName, raws72[envName]] as [string, string | undefined],
+              ),
+              ["AUTH_SOCIAL_PROVIDERS", input.providersRaw],
+            ];
+            const firstError = ordered72
+              .map(([envName, raw]) => readListOracle72(envName, raw))
+              .find(
+                (res): res is { errorName: string } =>
+                  "errorName" in res,
+              );
+            if (firstError) {
+              let thrown: unknown;
+              try {
+                applyIntegrationsEnvOverrides(
+                  base,
+                  input.mode as AppConfig["deploymentMode"],
+                );
+              } catch (error) {
+                thrown = error;
+              }
+              expect(thrown).toBeInstanceOf(ConfigError);
+              expect(
+                (thrown as Error).message.startsWith(
+                  `${firstError.errorName} must be valid JSON:`,
+                ),
+              ).toBe(true);
+              expect(JSON.stringify(base)).toBe(before);
+              return;
+            }
+            const expected = {
+              csp: { ...base.csp },
+              analytics: base.analytics,
+              oauth: { ...base.oauth },
+              inngestAppId: base.inngestAppId,
+              inngestBaseUrl: base.inngestBaseUrl,
+            } as unknown as IntegrationsConfig;
+            const analytics = trimmed72(input.analyticsRaw);
+            if (
+              input.mode === "self-hosted" &&
+              !analytics &&
+              input.vercel !== "1"
+            ) {
+              expected.analytics = "none";
+            }
+            for (const [envName, key] of cspEntries72) {
+              const res = readListOracle72(envName, raws72[envName]);
+              if ("value" in res && res.value) {
+                expected.csp[key] = res.value;
+              }
+            }
+            if (analytics) expected.analytics = analytics as never;
+            const providers = readListOracle72(
+              "AUTH_SOCIAL_PROVIDERS",
+              input.providersRaw,
+            );
+            if ("value" in providers && providers.value) {
+              expected.oauth.providers = providers.value as never;
+            }
+            const appId = trimmed72(input.appIdRaw);
+            if (appId) expected.inngestAppId = appId;
+            const baseUrl = trimmed72(input.baseUrlRaw);
+            if (baseUrl) expected.inngestBaseUrl = baseUrl as never;
+            const result = applyIntegrationsEnvOverrides(
+              base,
+              input.mode as AppConfig["deploymentMode"],
+            );
+            expect(result).toEqual(expected);
+            expect(result.csp).not.toBe(base.csp);
+            expect(result.oauth).not.toBe(base.oauth);
+            expect(JSON.stringify(base)).toBe(before);
+            if (!trimmed72(input.scriptSrcRaw)) {
+              expect(result.csp.extraScriptSrc).toBe(base.csp.extraScriptSrc);
+            }
+            if (
+              "value" in providers &&
+              providers.value === undefined
+            ) {
+              expect(result.oauth.providers).toBe(base.oauth.providers);
+            }
+          });
+        },
+      ),
+      { numRuns: NUM_RUNS },
+    );
+    // `VERCEL` is compared raw: " 1" does not suppress the self-hosted
+    // analytics default, but "1" does.
+    withEnvs72(
+      {
+        REQUO_ANALYTICS: undefined,
+        VERCEL: " 1",
+        REQUO_CSP_SCRIPT_SRC: undefined,
+        REQUO_CSP_CONNECT_SRC: undefined,
+        REQUO_CSP_FRAME_SRC: undefined,
+        REQUO_CSP_STYLE_SRC: undefined,
+        REQUO_CSP_IMG_SRC: undefined,
+        AUTH_SOCIAL_PROVIDERS: ",",
+        INNGEST_APP_ID: undefined,
+        INNGEST_BASE_URL: undefined,
+      },
+      () => {
+        const result = applyIntegrationsEnvOverrides(
+          integrationsBase72(),
+          "self-hosted",
+        );
+        expect(result.analytics).toBe("none");
+        expect(result.oauth.providers).toEqual([]);
+      },
+    );
+    withEnvs72(
+      {
+        REQUO_ANALYTICS: undefined,
+        VERCEL: "1",
+        REQUO_CSP_SCRIPT_SRC: undefined,
+        REQUO_CSP_CONNECT_SRC: undefined,
+        REQUO_CSP_FRAME_SRC: undefined,
+        REQUO_CSP_STYLE_SRC: undefined,
+        REQUO_CSP_IMG_SRC: undefined,
+        AUTH_SOCIAL_PROVIDERS: undefined,
+        INNGEST_APP_ID: undefined,
+        INNGEST_BASE_URL: undefined,
+      },
+      () => {
+        const result = applyIntegrationsEnvOverrides(
+          integrationsBase72(),
+          "self-hosted",
+        );
+        expect(result.analytics).toBe("vercel");
+      },
+    );
+  });
+
+  it("applyIdentityEnvOverrides matches the string/help/logo/legal/JSON oracle", () => {
+    const identityBase72 = (): IdentityConfig =>
+      ({
+        productName: "BaseProd",
+        companyName: "BaseCo",
+        legalEntity: "BaseLegal",
+        tagline: "BaseTag",
+        description: "BaseDesc",
+        twitterHandle: "@base",
+        supportEmail: "support@base.example",
+        privacyEmail: "privacy@base.example",
+        securityEmail: "security@base.example",
+        helpCenterUrl: "https://help.base.example",
+        domain: "https://base.example",
+        logoUrl: null,
+        logoMode: "glyph",
+        iconUrl: null,
+        ogImageUrl: null,
+        brandFont: "none",
+        brandFontUrl: null,
+        legalMode: "requo",
+        socialLinks: ["https://social.base.example"],
+        subprocessors: [{ name: "BaseSub" }],
+        legal: {
+          address: "1 Base St",
+          country: "US",
+          governingLaw: "BaseLaw",
+          venue: "BaseVenue",
+          effectiveDate: "2026-01-01",
+          hostingProvider: "HostBase",
+          storageProvider: "StoreBase",
+          paymentProvider: "PayBase",
+          qrPaymentProvider: "QrBase",
+          qrPaymentCountry: "US",
+        },
+        legalUrls: {
+          terms: null,
+          privacy: "https://privacy.base.example",
+          dpa: null,
+          security: null,
+        },
+      }) as unknown as IdentityConfig;
+    const stringMap72: Array<[string, string]> = [
+      ["REQUO_PRODUCT_NAME", "productName"],
+      ["REQUO_COMPANY_NAME", "companyName"],
+      ["REQUO_LEGAL_ENTITY", "legalEntity"],
+      ["REQUO_TAGLINE", "tagline"],
+      ["REQUO_DESCRIPTION", "description"],
+      ["REQUO_TWITTER_HANDLE", "twitterHandle"],
+      ["REQUO_SUPPORT_EMAIL", "supportEmail"],
+      ["REQUO_PRIVACY_EMAIL", "privacyEmail"],
+      ["REQUO_SECURITY_EMAIL", "securityEmail"],
+      ["REQUO_DOMAIN", "domain"],
+    ];
+    const legalMap72: Array<[string, string]> = [
+      ["REQUO_LEGAL_ADDRESS", "address"],
+      ["REQUO_LEGAL_COUNTRY", "country"],
+      ["REQUO_GOVERNING_LAW", "governingLaw"],
+      ["REQUO_VENUE", "venue"],
+      ["REQUO_LEGAL_EFFECTIVE_DATE", "effectiveDate"],
+    ];
+    const legalUrlKeys72 = ["terms", "privacy", "dpa", "security"];
+    const jsonRaw72: fc.Arbitrary<string | undefined> = fc.oneof(
+      fc.constant(undefined),
+      fc.constant(""),
+      fc.constant("[]"),
+      fc.constant('["https://a.example"]'),
+      fc.constant('[{"$x":1,"ok":2}]'),
+      fc.constant('{"x":1}'),
+      fc.constant('"str"'),
+      fc.constant("42"),
+      fc.constant("null"),
+      fc.constant("["),
+    );
+    type JsonResult72 =
+      | { value: unknown[] | undefined }
+      | { errorMessage: string; prefix: boolean };
+    const resolveJson72 = (
+      envName: string,
+      raw: string | undefined,
+      arrayMessage: string,
+    ): JsonResult72 => {
+      const trimmed = trimmed72(raw);
+      if (!trimmed) return { value: undefined };
+      let parsed: unknown;
+      try {
+        parsed = JSON.parse(trimmed);
+      } catch {
+        return {
+          errorMessage: `${envName} must be valid JSON:`,
+          prefix: true,
+        };
+      }
+      const stripped = stripDollar72(parsed);
+      if (!Array.isArray(stripped)) {
+        return { errorMessage: arrayMessage, prefix: false };
+      }
+      return { value: stripped };
+    };
+    fc.assert(
+      fc.property(
+        fc.record({
+          productNameRaw: envText72,
+          companyNameRaw: envText72,
+          legalEntityRaw: envText72,
+          taglineRaw: envText72,
+          descriptionRaw: envText72,
+          twitterHandleRaw: envText72,
+          supportEmailRaw: envText72,
+          privacyEmailRaw: envText72,
+          securityEmailRaw: envText72,
+          domainRaw: envText72,
+          helpRaw: fc.oneof(
+            fc.constant(undefined),
+            fc.constantFrom(
+              "none",
+              "NONE",
+              " None ",
+              "https://help.example.com",
+              "",
+            ),
+            envText72,
+          ),
+          logoUrlRaw: envText72,
+          logoModeRaw: envText72,
+          iconUrlRaw: envText72,
+          ogImageUrlRaw: envText72,
+          brandFontRaw: envText72,
+          brandFontUrlRaw: envText72,
+          legalModeRaw: envText72,
+          socialRaw: jsonRaw72,
+          subprocessorsRaw: jsonRaw72,
+          legalAddressRaw: envText72,
+          legalCountryRaw: envText72,
+          governingLawRaw: envText72,
+          venueRaw: envText72,
+          effectiveDateRaw: envText72,
+          termsUrlRaw: envText72,
+          privacyUrlRaw: envText72,
+          dpaUrlRaw: envText72,
+          securityUrlRaw: envText72,
+        }),
+        (input) => {
+          const raws72: Record<string, string | undefined> = {
+            REQUO_PRODUCT_NAME: input.productNameRaw,
+            REQUO_COMPANY_NAME: input.companyNameRaw,
+            REQUO_LEGAL_ENTITY: input.legalEntityRaw,
+            REQUO_TAGLINE: input.taglineRaw,
+            REQUO_DESCRIPTION: input.descriptionRaw,
+            REQUO_TWITTER_HANDLE: input.twitterHandleRaw,
+            REQUO_SUPPORT_EMAIL: input.supportEmailRaw,
+            REQUO_PRIVACY_EMAIL: input.privacyEmailRaw,
+            REQUO_SECURITY_EMAIL: input.securityEmailRaw,
+            REQUO_DOMAIN: input.domainRaw,
+            REQUO_HELP_CENTER_URL: input.helpRaw,
+            REQUO_LOGO_URL: input.logoUrlRaw,
+            REQUO_LOGO_MODE: input.logoModeRaw,
+            REQUO_ICON_URL: input.iconUrlRaw,
+            REQUO_OG_IMAGE_URL: input.ogImageUrlRaw,
+            REQUO_BRAND_FONT: input.brandFontRaw,
+            REQUO_BRAND_FONT_URL: input.brandFontUrlRaw,
+            REQUO_LEGAL_MODE: input.legalModeRaw,
+            REQUO_SOCIAL_LINKS: input.socialRaw,
+            REQUO_SUBPROCESSORS: input.subprocessorsRaw,
+            REQUO_LEGAL_ADDRESS: input.legalAddressRaw,
+            REQUO_LEGAL_COUNTRY: input.legalCountryRaw,
+            REQUO_GOVERNING_LAW: input.governingLawRaw,
+            REQUO_VENUE: input.venueRaw,
+            REQUO_LEGAL_EFFECTIVE_DATE: input.effectiveDateRaw,
+            REQUO_TERMS_URL: input.termsUrlRaw,
+            REQUO_PRIVACY_URL: input.privacyUrlRaw,
+            REQUO_DPA_URL: input.dpaUrlRaw,
+            REQUO_SECURITY_URL: input.securityUrlRaw,
+          };
+          const socialRes = resolveJson72(
+            "REQUO_SOCIAL_LINKS",
+            input.socialRaw,
+            "REQUO_SOCIAL_LINKS must be a JSON array of URLs.",
+          );
+          const subRes = resolveJson72(
+            "REQUO_SUBPROCESSORS",
+            input.subprocessorsRaw,
+            "REQUO_SUBPROCESSORS must be a JSON array.",
+          );
+          const firstThrow =
+            "errorMessage" in socialRes
+              ? socialRes
+              : "errorMessage" in subRes
+                ? subRes
+                : null;
+          withEnvs72(raws72, () => {
+            const base = identityBase72();
+            const before = JSON.stringify(base);
+            if (firstThrow) {
+              let thrown: unknown;
+              try {
+                applyIdentityEnvOverrides(base);
+              } catch (error) {
+                thrown = error;
+              }
+              expect(thrown).toBeInstanceOf(ConfigError);
+              const message = (thrown as Error).message;
+              if (firstThrow.prefix) {
+                expect(message.startsWith(firstThrow.errorMessage)).toBe(
+                  true,
+                );
+              } else {
+                expect(message).toBe(firstThrow.errorMessage);
+              }
+              expect(JSON.stringify(base)).toBe(before);
+              return;
+            }
+            if (!("value" in socialRes) || !("value" in subRes)) return;
+            const baseRec = base as unknown as Record<string, unknown>;
+            const expected: Record<string, unknown> = {
+              ...baseRec,
+              legal: {
+                ...(baseRec.legal as Record<string, unknown>),
+              },
+              legalUrls: {
+                ...(baseRec.legalUrls as Record<string, unknown>),
+              },
+            };
+            for (const [envName, key] of stringMap72) {
+              const value = trimmed72(raws72[envName]);
+              if (value) expected[key] = value;
+            }
+            const help = trimmed72(input.helpRaw);
+            if (help?.toLowerCase() === "none") expected.helpCenterUrl = null;
+            else if (help) expected.helpCenterUrl = help;
+            const logoUrl = trimmed72(input.logoUrlRaw);
+            if (logoUrl) {
+              expected.logoUrl = logoUrl;
+              expected.logoMode = "image";
+            }
+            const logoMode = trimmed72(input.logoModeRaw);
+            if (logoMode) expected.logoMode = logoMode;
+            for (const [envName, key] of [
+              ["REQUO_ICON_URL", "iconUrl"],
+              ["REQUO_OG_IMAGE_URL", "ogImageUrl"],
+              ["REQUO_BRAND_FONT", "brandFont"],
+              ["REQUO_BRAND_FONT_URL", "brandFontUrl"],
+              ["REQUO_LEGAL_MODE", "legalMode"],
+            ] as Array<[string, string]>) {
+              const value = trimmed72(raws72[envName]);
+              if (value) expected[key] = value;
+            }
+            if (socialRes.value !== undefined) {
+              expected.socialLinks = socialRes.value;
+            }
+            if (subRes.value !== undefined) {
+              expected.subprocessors = subRes.value;
+            }
+            const expectedLegal = expected.legal as Record<string, unknown>;
+            for (const [envName, key] of legalMap72) {
+              const value = trimmed72(raws72[envName]);
+              if (value) expectedLegal[key] = value;
+            }
+            const expectedLegalUrls = expected.legalUrls as Record<
+              string,
+              unknown
+            >;
+            for (const key of legalUrlKeys72) {
+              const value = trimmed72(
+                raws72[`REQUO_${key.toUpperCase()}_URL`],
+              );
+              if (value) expectedLegalUrls[key] = value;
+            }
+            const result = applyIdentityEnvOverrides(base);
+            expect(result).toEqual(expected);
+            expect(result).not.toBe(base);
+            expect(result.legal).not.toBe(base.legal);
+            expect(result.legalUrls).not.toBe(base.legalUrls);
+            expect(JSON.stringify(base)).toBe(before);
+            if (socialRes.value === undefined) {
+              expect(result.socialLinks).toBe(base.socialLinks);
+            }
+          });
+        },
+      ),
+      { numRuns: NUM_RUNS },
+    );
+    // Logo order pin: REQUO_LOGO_MODE wins over the image mode set by
+    // REQUO_LOGO_URL, and `none` help-center hides the link.
+    withEnvs72(
+      {
+        REQUO_LOGO_URL: " https://cdn.example.com/logo.png ",
+        REQUO_LOGO_MODE: "glyph",
+        REQUO_HELP_CENTER_URL: " NoNe ",
+        REQUO_PRODUCT_NAME: "  ",
+      },
+      () => {
+        const result = applyIdentityEnvOverrides(identityBase72());
+        expect(result.logoUrl).toBe("https://cdn.example.com/logo.png");
+        expect(result.logoMode).toBe("glyph");
+        expect(result.helpCenterUrl).toBeNull();
+        expect(result.productName).toBe("BaseProd");
+      },
+    );
+  });
+});
+
+describe("config loader pure-helper gaps (round 72)", () => {
+  function withEnvs72b(
+    vars: Record<string, string | undefined>,
+    fn: () => void,
+  ): void {
+    const saved = Object.entries(vars).map(([name, raw]) => {
+      const had = Object.hasOwn(process.env, name);
+      const prev = process.env[name];
+      if (raw === undefined) delete process.env[name];
+      else process.env[name] = raw;
+      return { name, had, prev };
+    });
+    try {
+      fn();
+    } finally {
+      for (const { name, had, prev } of saved) {
+        if (had && prev !== undefined) process.env[name] = prev;
+        else delete process.env[name];
+      }
+    }
+  }
+
+  function isRecordOracle72(value: unknown): boolean {
+    return typeof value === "object" && value !== null && !Array.isArray(value);
+  }
+
+  function deepMergeOracle72(base: unknown, override: unknown): unknown {
+    if (!isRecordOracle72(override)) return base;
+    const result: Record<string, unknown> = {
+      ...(base as Record<string, unknown>),
+    };
+    for (const [key, value] of Object.entries(
+      override as Record<string, unknown>,
+    )) {
+      result[key] =
+        isRecordOracle72(value) && isRecordOracle72(result[key])
+          ? deepMergeOracle72(result[key], value)
+          : value;
+    }
+    return result;
+  }
+
+  it("deepMerge spreads non-record bases and mirrors prototype-key assignment (round-71 bases were records only)", () => {
+    const leaf72: fc.Arbitrary<unknown> = fc.oneof(
+      fc.string({ maxLength: 8 }),
+      fc.integer({ min: -50, max: 50 }),
+      fc.boolean(),
+      fc.constant(null),
+    );
+    const safeKey72 = fc.oneof(
+      fc.constantFrom("a", "b", "keep", "nested"),
+      fc
+        .string({ maxLength: 5 })
+        .filter(
+          (s) =>
+            s.length > 0 &&
+            s !== "__proto__" &&
+            s !== "constructor" &&
+            s !== "prototype",
+        ),
+    );
+    const wideKey72 = fc.oneof(
+      fc.constantFrom(
+        "__proto__",
+        "constructor",
+        "prototype",
+        "toString",
+        "hasOwnProperty",
+      ),
+      safeKey72,
+    );
+    const recordFromPairs72 = (
+      pairs: Array<[string, unknown]>,
+    ): Record<string, unknown> =>
+      Object.fromEntries(pairs) as Record<string, unknown>;
+    const shallowValue72: fc.Arbitrary<unknown> = fc.oneof(
+      leaf72,
+      fc.array(leaf72, { maxLength: 3 }),
+      fc
+        .array(fc.tuple(safeKey72, leaf72), { maxLength: 3 })
+        .map(recordFromPairs72),
+    );
+    const base72: fc.Arbitrary<unknown> = fc.oneof(
+      leaf72,
+      fc.constant(undefined),
+      fc.array(leaf72, { maxLength: 3 }),
+      fc
+        .array(fc.tuple(safeKey72, shallowValue72), { maxLength: 3 })
+        .map(recordFromPairs72),
+    );
+    const override72: fc.Arbitrary<unknown> = fc.oneof(
+      fc
+        .array(fc.tuple(wideKey72, shallowValue72), { maxLength: 4 })
+        .map(recordFromPairs72),
+      fc.array(leaf72, { maxLength: 3 }),
+      leaf72,
+    );
+    fc.assert(
+      fc.property(
+        fc.record({ base: base72, override: override72 }),
+        ({ base, override }) => {
+          const beforeBase = JSON.stringify(base);
+          const beforeOverride = JSON.stringify(override);
+          const result = deepMerge(base, override);
+          expect(result).toEqual(deepMergeOracle72(base, override));
+          expect(JSON.stringify(base)).toBe(beforeBase);
+          expect(JSON.stringify(override)).toBe(beforeOverride);
+          if (!isRecordOracle72(override)) {
+            expect(result).toBe(base);
+          } else {
+            expect(result).not.toBe(base);
+            expect(Array.isArray(result)).toBe(false);
+          }
+          expect(
+            ({} as { pollutedRound72?: unknown }).pollutedRound72,
+          ).toBeUndefined();
+        },
+      ),
+      { numRuns: NUM_RUNS },
+    );
+    // Characterized: spreading a non-record base yields its enumerable
+    // own entries as a fresh plain object (array/string indices included).
+    expect(deepMerge([1, 2], { b: 3 })).toEqual({ "0": 1, "1": 2, b: 3 });
+    expect(deepMerge("ab", { b: 3 })).toEqual({ "0": "a", "1": "b", b: 3 });
+    expect(deepMerge(null, { b: 3 })).toEqual({ b: 3 });
+    expect(deepMerge(undefined, { b: 3 })).toEqual({ b: 3 });
+    // Characterized prototype-key assignment: a `__proto__` override entry
+    // recurses into Object.prototype's copy and lands as the result's
+    // prototype (never an own key, never Object.prototype pollution);
+    // `constructor` is assigned as a plain own key.
+    try {
+      const payload = JSON.parse(
+        '{"__proto__":{"pollutedRound72":1},"constructor":{"prototype":{"pollutedRound72":2}}}',
+      ) as unknown;
+      const merged = deepMerge<Record<string, unknown>>({}, payload);
+      expect(
+        ({} as { pollutedRound72?: unknown }).pollutedRound72,
+      ).toBeUndefined();
+      expect(Object.hasOwn(merged, "__proto__")).toBe(false);
+      expect(
+        (
+          Object.getPrototypeOf(merged) as { pollutedRound72?: unknown }
+        ).pollutedRound72,
+      ).toBe(1);
+      expect(Object.hasOwn(merged, "constructor")).toBe(true);
+      expect(merged["constructor"]).toEqual({
+        prototype: { pollutedRound72: 2 },
+      });
+    } finally {
+      Reflect.deleteProperty(Object.prototype, "pollutedRound72");
+    }
+  });
+
+  it("readBool interpolates arbitrary env names in its error and trims unicode whitespace", () => {
+    fc.assert(
+      fc.property(
+        fc.record({
+          name: fc
+            .string({ maxLength: 8 })
+            .filter((s) => /^[A-Za-z0-9_.-]+$/.test(s)),
+          raw: fc.oneof(
+            fc.constantFrom(
+              "2",
+              "maybe",
+              " yess ",
+              "TRUE",
+              " Off ",
+              "\u00A0yes\u00A0",
+            ),
+            fc.string({ maxLength: 8 }),
+          ),
+        }),
+        ({ name, raw }) => {
+          withEnvs72b({ [name]: raw }, () => {
+            const trimmed = raw.trim();
+            const lowered = trimmed.toLowerCase();
+            if (!trimmed) {
+              expect(readBool(name)).toBeUndefined();
+            } else if (["1", "true", "yes", "on"].includes(lowered)) {
+              expect(readBool(name)).toBe(true);
+            } else if (["0", "false", "no", "off"].includes(lowered)) {
+              expect(readBool(name)).toBe(false);
+            } else {
+              let thrown: unknown;
+              try {
+                readBool(name);
+              } catch (error) {
+                thrown = error;
+              }
+              expect(thrown).toBeInstanceOf(ConfigError);
+              expect((thrown as Error).message).toBe(
+                `${name} must be one of 1/0/true/false.`,
+              );
+            }
+          });
+        },
+      ),
+      { numRuns: NUM_RUNS },
+    );
+    withEnvs72b({ ROUND72_NBSP: "\u00A0true\u00A0" }, () => {
+      expect(readBool("ROUND72_NBSP")).toBe(true);
+    });
+  });
+
+  it("readList treats non-bracket JSON text as literal CSV", () => {
+    fc.assert(
+      fc.property(
+        fc
+          .array(
+            fc.tuple(
+              fc.oneof(
+                fc.constantFrom("a", "b", "x"),
+                fc.string({ maxLength: 4 }).filter((s) => s !== "__proto__"),
+              ),
+              fc.oneof(
+                fc.integer({ min: -9, max: 99 }),
+                fc.string({ maxLength: 5 }),
+                fc.boolean(),
+                fc.constant(null),
+              ),
+            ),
+            { maxLength: 3 },
+          )
+          .map((pairs) => JSON.stringify(Object.fromEntries(pairs))),
+        (raw) => {
+          withEnvs72b({ ROUND72_READ_LIST: raw }, () => {
+            const trimmed = raw.trim();
+            expect(readList("ROUND72_READ_LIST")).toEqual(
+              trimmed
+                .split(",")
+                .map((item) => item.trim())
+                .filter(Boolean),
+            );
+          });
+        },
+      ),
+      { numRuns: NUM_RUNS },
+    );
+    withEnvs72b({ ROUND72_READ_LIST: '{"a":1,"b":2}' }, () => {
+      expect(readList("ROUND72_READ_LIST")).toEqual(['{"a":1', '"b":2}']);
+    });
+    withEnvs72b({ ROUND72_READ_LIST: '"[1,2]"' }, () => {
+      expect(readList("ROUND72_READ_LIST")).toEqual(['"[1', '2]"']);
+    });
+    withEnvs72b({ ROUND72_READ_LIST: "  [1, 2]  " }, () => {
+      expect(readList("ROUND72_READ_LIST")).toEqual(["1", "2"]);
+    });
+  });
+});
+
+describe("email template dispatch/default gaps (round 72)", () => {
+  it("normalizeEmailTemplateForKind falls through to the quote normalizer for unknown kinds", () => {
+    const block72 = fc.record({
+      type: fc.oneof(
+        fc.constantFrom(...emailBlockTypes),
+        fc.string({ maxLength: 12 }),
+      ),
+      id: fc.oneof(fc.constant(undefined), fc.string({ maxLength: 14 })),
+      content: fc.oneof(fc.constant(undefined), fc.string({ maxLength: 30 })),
+      visible: fc.oneof(fc.constant(undefined), fc.boolean()),
+    });
+    const stored72 = fc.record({
+      version: fc.constant(2),
+      subject: fc.oneof(
+        fc.constant(null),
+        fc.constant(undefined),
+        fc.string({ maxLength: 24 }),
+      ),
+      blocks: fc.array(block72, { maxLength: 5 }),
+    });
+    fc.assert(
+      fc.property(
+        fc.record({
+          kindValue: fc.oneof(
+            fc.constantFrom(...EMAIL_TEMPLATE_KINDS),
+            fc.constantFrom(
+              "quote",
+              "Quote",
+              "INVOICE",
+              "constructor",
+              "__proto__",
+              "",
+              "follow_up",
+            ),
+            fc.string({ maxLength: 14 }),
+          ),
+          stored: fc.oneof(
+            fc.constant(null),
+            fc.constant(undefined),
+            stored72,
+          ),
+        }),
+        ({ kindValue, stored }) => {
+          const expected =
+            kindValue === "invoice"
+              ? normalizeInvoiceEmailTemplate(stored as never)
+              : kindValue === "follow-up"
+                ? normalizeQuoteFollowUpTemplate(stored as never)
+                : normalizeQuoteEmailTemplate(stored as never);
+          expect(
+            normalizeEmailTemplateForKind(kindValue as never, stored),
+          ).toEqual(expected);
+        },
+      ),
+      { numRuns: NUM_RUNS },
+    );
+    expect(
+      normalizeEmailTemplateForKind("bogus" as never, null),
+    ).toEqual(defaultQuoteEmailTemplate());
+    expect(
+      normalizeEmailTemplateForKind("constructor" as never, null),
+    ).toEqual(defaultQuoteEmailTemplate());
+  });
+
+  it("invoice/follow-up normalizers ignore legacy V1 fields and non-object stored values (unlike quote migration)", () => {
+    const nullableText72 = fc.oneof(
+      fc.constant(null),
+      fc.constant(undefined),
+      fc.string({ maxLength: 24 }),
+    );
+    fc.assert(
+      fc.property(
+        fc.record({
+          kind: fc.constantFrom("invoice", "follow-up"),
+          subject: nullableText72,
+          greeting: nullableText72,
+          introText: nullableText72,
+          ctaLabel: nullableText72,
+          closingText: nullableText72,
+        }),
+        (input) => {
+          const stored = {
+            subject: input.subject,
+            greeting: input.greeting,
+            introText: input.introText,
+            ctaLabel: input.ctaLabel,
+            closingText: input.closingText,
+          };
+          const result =
+            input.kind === "invoice"
+              ? normalizeInvoiceEmailTemplate(stored as never)
+              : normalizeQuoteFollowUpTemplate(stored as never);
+          const defaultSubject =
+            input.kind === "invoice"
+              ? DEFAULT_INVOICE_EMAIL_SUBJECT
+              : DEFAULT_FOLLOW_UP_EMAIL_SUBJECT;
+          const trimmedSubject =
+            typeof input.subject === "string" ? input.subject.trim() : "";
+          expect(result).toEqual({
+            version: 2,
+            subject: trimmedSubject || defaultSubject,
+            blocks: defaultEmailBlocks(input.kind),
+          });
+        },
+      ),
+      { numRuns: NUM_RUNS },
+    );
+    fc.assert(
+      fc.property(
+        fc.record({
+          kind: fc.constantFrom("invoice", "follow-up"),
+          stored: fc.oneof(
+            fc.constant(null),
+            fc.constant(undefined),
+            fc.string({ maxLength: 10 }),
+            fc.integer({ min: -10, max: 10 }),
+            fc.boolean(),
+          ),
+        }),
+        ({ kind, stored }) => {
+          const result =
+            kind === "invoice"
+              ? normalizeInvoiceEmailTemplate(stored as never)
+              : normalizeQuoteFollowUpTemplate(stored as never);
+          expect(result).toEqual(
+            kind === "invoice"
+              ? defaultInvoiceEmailTemplate()
+              : defaultQuoteFollowUpTemplate(),
+          );
+        },
+      ),
+      { numRuns: NUM_RUNS },
+    );
+  });
+
+  it("getDefaultContentForBlockType returns empty for non-string runtime types (counterexample fixed)", () => {
+    fc.assert(
+      fc.property(
+        fc.record({
+          typeValue: fc.oneof(
+            fc.constantFrom(...emailBlockTypes),
+            fc.string({ maxLength: 12 }),
+            fc.integer({ min: -100, max: 100 }),
+            fc.boolean(),
+            fc.constant(null),
+            fc.constant(undefined),
+            fc.array(fc.constantFrom(...emailBlockTypes), {
+              maxLength: 2,
+            }),
+            fc.record({ a: fc.constant(1) }),
+          ),
+          kindValue: fc.oneof(
+            fc.constantFrom(EMAIL_TEMPLATE_KINDS[0]),
+            fc.constant("bogus-kind"),
+            fc.constant(undefined),
+          ),
+        }),
+        ({ typeValue, kindValue }) => {
+          const expected =
+            typeof typeValue === "string" &&
+            Object.hasOwn(DEFAULT_BLOCK_CONTENT, typeValue)
+              ? (DEFAULT_BLOCK_CONTENT[typeValue as EmailBlockType] ?? "")
+              : "";
+          const result = getDefaultContentForBlockType(
+            typeValue as never,
+            kindValue as never,
+          );
+          expect(typeof result).toBe("string");
+          expect(result).toBe(expected);
+        },
+      ),
+      { numRuns: NUM_RUNS },
+    );
+    // Previously array keys coerced through hasOwn (`["greeting"]` returned
+    // the greeting content) and null-prototype objects threw a TypeError.
+    expect(
+      getDefaultContentForBlockType(["greeting"] as never, "quote"),
+    ).toBe("");
+    expect(
+      getDefaultContentForBlockType(Object.create(null) as never, "quote"),
+    ).toBe("");
+    expect(getDefaultContentForBlockType(null as never, "quote")).toBe("");
+    expect(getDefaultContentForBlockType(undefined as never, "quote")).toBe(
+      "",
+    );
+    expect(getDefaultContentForBlockType(0 as never, "quote")).toBe("");
+    expect(
+      getDefaultContentForBlockType(["cta", "x"] as never, "quote"),
+    ).toBe("");
   });
 });

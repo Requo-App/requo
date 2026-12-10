@@ -10,50 +10,18 @@
  */
 
 import { useState } from "react";
-import Link from "next/link";
-import {
-  ArrowUpRight,
-  BellRing,
-  CalendarDays,
-  ChartColumn,
-  CircleAlert,
-  CircleMinus,
-  CreditCard,
-  Crown,
-  Mail,
-  QrCode,
-  Sparkles,
-  Tag,
-} from "lucide-react";
 
-import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
-import { Alert } from "@/components/ui/alert";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
-import { StartTrialButton } from "@/features/billing/components/start-trial-button";
-import { UpgradeButton } from "@/features/billing/components/upgrade-button";
-import { PaymentMethodIcon } from "@/features/billing/components/payment-method-icon";
-import { getBusinessAnalyticsPath } from "@/features/businesses/routes";
 import { getPlanPriceLabel } from "@/lib/billing/plans";
-import { getPaymongoIneligibilityMessage, isPaidPlan } from "@/lib/billing/paymongo-eligibility";
+import { isPaidPlan } from "@/lib/billing/paymongo-eligibility";
 import type { PaidPlan } from "@/lib/billing/types";
 import { planMeta } from "@/lib/plans";
 import { getUsageLimit } from "@/lib/plans/usage-limits";
 
-import {
-  DetailRow,
-  StatusBadge,
-  UsageBar,
-} from "./billing-status-card-rows";
+import { CreditsDialog, CreditsSection } from "./billing-status-card-credits";
+import { BillingPortalSections } from "./billing-status-card-portal";
+import { SubscriptionSection } from "./billing-status-card-subscription";
 import {
   formatBillingDate,
-  getPaymentMethodDisplay,
   type BillingStatusCardProps,
 } from "./billing-status-card-utils";
 
@@ -164,463 +132,56 @@ export function BillingStatusCard({
 
   return (
     <div className="flex flex-col gap-8">
-      {/* Subscription */}
-      <section
-        aria-labelledby="billing-subscription-heading"
-        className="flex flex-col gap-2"
-      >
-        <h2
-          id="billing-subscription-heading"
-          className="text-sm font-semibold text-foreground"
-        >
-          Subscription
-        </h2>
-        <p className="text-sm text-muted-foreground">{subscriptionLine}</p>
-        {!canManageBilling ? (
-          <p className="text-xs text-muted-foreground">
-            Only the business owner can change the plan or payment method.
-          </p>
-        ) : null}
-
-        <Card className="border-border/75 bg-card">
-          <CardContent className="flex flex-col gap-5 p-4 sm:p-5">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="flex items-center gap-2">
-                <h3 className="text-sm font-semibold text-foreground">
-                  {planMeta[currentPlan].label} plan
-                </h3>
-                {hasSubscription ? (
-                  <StatusBadge
-                    status={subscription.status}
-                    canceled={!!subscription.canceledAt}
-                  />
-                ) : null}
-              </div>
-              {canManageBilling ? (
-                currentPlan !== "business" ? (
-                  <div className="flex flex-wrap items-center gap-2">
-                    <UpgradeButton
-                      currency={currency}
-                      currentPlan={currentPlan}
-                      isTrialing={isTrialing}
-                      qrPh={billing.qrPh}
-                      userId={userId}
-                      businessId={businessId}
-                      businessSlug={businessSlug}
-                      variant="outline"
-                    >
-                      Compare plans
-                    </UpgradeButton>
-                    {isTrialing ? (
-                      <UpgradeButton
-                        currency={currency}
-                        currentPlan={currentPlan}
-                        isTrialing={isTrialing}
-                        qrPh={billing.qrPh}
-                        userId={userId}
-                        businessId={businessId}
-                        businessSlug={businessSlug}
-                        targetPlan="pro"
-                      >
-                        <ArrowUpRight data-icon="inline-start" />
-                        Choose a plan
-                      </UpgradeButton>
-                    ) : isFreePlan && billing.canStartTrial ? (
-                      <StartTrialButton
-                        businessId={businessId}
-                        businessSlug={businessSlug}
-                      />
-                    ) : (
-                      <UpgradeButton
-                        allowHighestPlan={prepaidRenewalPlan === "business"}
-                        currency={currency}
-                        currentPlan={currentPlan}
-                        qrPh={billing.qrPh}
-                        targetPlan={prepaidRenewalPlan ?? undefined}
-                        userId={userId}
-                        businessId={businessId}
-                        businessSlug={businessSlug}
-                      >
-                        <ArrowUpRight data-icon="inline-start" />
-                        {prepaidRenewalPlan
-                          ? "Renew plan"
-                          : isFreePlan
-                            ? "Subscribe Now"
-                            : "Upgrade plan"}
-                      </UpgradeButton>
-                    )}
-                  </div>
-                ) : prepaidRenewalPlan === "business" ? (
-                  <UpgradeButton
-                    allowHighestPlan
-                    currency={currency}
-                    currentPlan={currentPlan}
-                    qrPh={billing.qrPh}
-                    targetPlan="business"
-                    userId={userId}
-                    businessId={businessId}
-                    businessSlug={businessSlug}
-                  >
-                    <QrCode data-icon="inline-start" />
-                    Renew plan
-                  </UpgradeButton>
-                ) : (
-                  <Button disabled variant="outline" size="sm">
-                    Highest plan active
-                  </Button>
-                )
-              ) : null}
-            </div>
-
-            <div className="grid gap-4 sm:grid-cols-2 sm:gap-6">
-              <div className="flex flex-col gap-3">
-                <DetailRow
-                  icon={Crown}
-                  label="Plan"
-                  value={planMeta[currentPlan].label}
-                />
-                <DetailRow
-                  icon={CalendarDays}
-                  label={
-                    isTrialing
-                      ? "Trial ends"
-                      : isLapsedTrial
-                        ? "Trial ended"
-                        : isPrepaid
-                          ? isPrepaidExpired
-                            ? "Prepaid term ended"
-                            : "Prepaid term ends"
-                          : "Renewal date"
-                  }
-                  value={formatBillingDate(renewalDate)}
-                />
-                <DetailRow
-                  label="Payment method"
-                  value={
-                    isTrialing
-                      ? "No payment method required"
-                      : subscription?.paymentMethod
-                        ? getPaymentMethodDisplay(
-                            subscription.provider,
-                            subscription.paymentMethod,
-                          )
-                        : "No payment method"
-                  }
-                  leading={
-                    <PaymentMethodIcon method={subscription?.paymentMethod} />
-                  }
-                />
-              </div>
-              <div className="flex flex-col gap-3 sm:border-l sm:border-border sm:pl-6">
-                <DetailRow
-                  icon={Tag}
-                  label="Price"
-                  value={priceLabel}
-                  detail={
-                    isFreePlan
-                      ? undefined
-                      : isTrialing
-                        ? "if you subscribe"
-                        : "monthly estimate"
-                  }
-                />
-                <DetailRow
-                  icon={Mail}
-                  label="Emails included"
-                  value={
-                    emailsLimit === null
-                      ? "Unlimited"
-                      : `${emailsLimit.toLocaleString()} /month`
-                  }
-                />
-              </div>
-            </div>
-
-            {subscription?.canceledAt &&
-            (subscription.status === "active" ||
-              subscription.status === "canceled") ? (
-              <Alert
-                variant="default"
-                className="border-warning/30 bg-warning/10 py-3 text-warning-ink [&>svg]:text-warning-ink"
-              >
-                <CircleAlert className="size-4" />
-                <div>
-                  <p className="text-sm font-medium">Subscription canceling</p>
-                  <p className="mt-0.5 text-xs">
-                    You&apos;ll keep full access until the end of the billing
-                    period.
-                  </p>
-                </div>
-              </Alert>
-            ) : null}
-          </CardContent>
-        </Card>
-      </section>
-
-      {/* Credits */}
-      <section
-        aria-labelledby="billing-credits-heading"
-        className="flex flex-col gap-2"
-      >
-        <h2
-          id="billing-credits-heading"
-          className="text-sm font-semibold text-foreground"
-        >
-          Credits
-        </h2>
-        <p className="text-sm text-muted-foreground">
-          Credits are used by AI quote drafts, the assistant, and agent chats.
-        </p>
-
-        <Card className="border-border/75 bg-card">
-          <CardContent className="flex flex-col gap-5 p-4 sm:p-5">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <p className="flex items-center gap-2 text-sm text-foreground">
-                <Sparkles
-                  className="size-4 text-muted-foreground"
-                  aria-hidden="true"
-                />
-                <span>
-                  <span className="font-semibold">
-                    {planUsage.aiCredits.limit.toLocaleString()} credits
-                  </span>{" "}
-                  <span className="text-muted-foreground">/month</span>
-                </span>
-              </p>
-              {canManageBilling ? (
-                canManageInPortal ? (
-                  <Button size="sm" asChild>
-                    <a
-                      href={portalHref}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                    >
-                      Manage
-                    </a>
-                  </Button>
-                ) : currentPlan !== "business" ? (
-                  <UpgradeButton
-                    currency={currency}
-                    currentPlan={currentPlan}
-                    qrPh={billing.qrPh}
-                    userId={userId}
-                    businessId={businessId}
-                    businessSlug={businessSlug}
-                  >
-                    Manage
-                  </UpgradeButton>
-                ) : null
-              ) : null}
-            </div>
-
-            <UsageBar
-              ariaLabel="AI credits remaining this month"
-              used={planUsage.aiCredits.used}
-              limit={planUsage.aiCredits.limit}
-              unit="credits"
-              note="Resets monthly"
-            />
-
-            <div className="flex flex-col gap-3 border-t border-border pt-4">
-              <p className="flex items-center gap-2 text-sm text-foreground">
-                <Mail
-                  className="size-4 text-muted-foreground"
-                  aria-hidden="true"
-                />
-                <span>
-                  <span className="font-semibold">
-                    {emailsLimit === null
-                      ? "Unlimited email sends"
-                      : `${emailsLimit.toLocaleString()} email sends`}
-                  </span>{" "}
-                  {emailsLimit === null ? null : (
-                    <span className="text-muted-foreground">/month</span>
-                  )}
-                </span>
-              </p>
-              <UsageBar
-                ariaLabel="Requo email sends remaining this month"
-                used={planUsage.emailsSent}
-                limit={emailsLimit ?? planUsage.emailsSent}
-                unit="emails"
-                note={`Included in ${planMeta[currentPlan].label}`}
-              />
-            </div>
-
-            <div className="flex flex-col gap-3 border-t border-border pt-4">
-              <p className="flex items-center gap-2 text-sm text-foreground">
-                <BellRing
-                  className="size-4 text-muted-foreground"
-                  aria-hidden="true"
-                />
-                <span>
-                  <span className="font-semibold">
-                    {autoFollowUpEmailsLimit === null
-                      ? "Unlimited auto follow-ups"
-                      : autoFollowUpEmailsLimit === 0
-                        ? "No auto follow-ups"
-                        : `${autoFollowUpEmailsLimit.toLocaleString()} auto follow-ups`}
-                  </span>{" "}
-                  {autoFollowUpEmailsLimit ? (
-                    <span className="text-muted-foreground">/month</span>
-                  ) : null}
-                </span>
-              </p>
-              {autoFollowUpEmailsLimit ? (
-                <UsageBar
-                  ariaLabel="Auto follow-up emails remaining this month"
-                  used={planUsage.autoFollowUpEmailsSent}
-                  limit={autoFollowUpEmailsLimit}
-                  unit="emails"
-                  note={`Included in ${planMeta[currentPlan].label}`}
-                />
-              ) : (
-                <p className="text-xs text-muted-foreground">
-                  Automatic follow-ups are available on Pro and Business.
-                </p>
-              )}
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2">
-              <Button variant="outline" size="sm" asChild>
-                <Link href={getBusinessAnalyticsPath(businessSlug)}>
-                  <ChartColumn data-icon="inline-start" />
-                  View usage
-                </Link>
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                type="button"
-                onClick={() => setCreditsDialogOpen(true)}
-              >
-                How credits work
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
-      </section>
-
-      {/* Prepaid QR Ph billing */}
-      {canManageBilling && isPrepaid ? (
-        <section
-          aria-labelledby="billing-prepaid-heading"
-          className="flex flex-col gap-2"
-        >
-          <h2
-            id="billing-prepaid-heading"
-            className="text-sm font-semibold text-foreground"
-          >
-            Prepaid billing
-          </h2>
-          <p className="text-sm text-muted-foreground">
-            {isPrepaidExpired
-              ? `Your prepaid term ended ${formatBillingDate(renewalDate)}. Renew with QR Ph to restore access.`
-              : `QR Ph payments are one-time and don't renew automatically. Renew any time to extend your access from ${formatBillingDate(renewalDate)}.`}
-          </p>
-          {billing.qrPh.available ? (
-            <div>
-              <UpgradeButton
-                allowHighestPlan
-                currency={currency}
-                currentPlan={currentPlan}
-                qrPh={billing.qrPh}
-                targetPlan={
-                  prepaidRenewalPlan ??
-                  (isPaidPlan(subscription?.plan) ? subscription.plan : undefined)
-                }
-                userId={userId}
-                businessId={businessId}
-                businessSlug={businessSlug}
-                variant="outline"
-              >
-                <QrCode data-icon="inline-start" />
-                Renew with QR Ph
-              </UpgradeButton>
-            </div>
-          ) : billing.qrPh.reason ? (
-            <p className="text-sm text-muted-foreground">
-              {getPaymongoIneligibilityMessage(billing.qrPh.reason)}
-            </p>
-          ) : null}
-        </section>
-      ) : null}
-
-      {/* Manage billing information */}
-      {canManageBilling && canManageInPortal ? (
-        <section
-          aria-labelledby="billing-manage-heading"
-          className="flex flex-col gap-2"
-        >
-          <h2
-            id="billing-manage-heading"
-            className="text-sm font-semibold text-foreground"
-          >
-            Manage billing information
-          </h2>
-          <p className="text-sm text-muted-foreground">
-            Edit payment method, see your invoices and more
-          </p>
-          <div>
-            <Button variant="outline" size="sm" asChild>
-              <a href={portalHref} target="_blank" rel="noopener noreferrer">
-                <CreditCard data-icon="inline-start" />
-                View billing details
-              </a>
-            </Button>
-          </div>
-        </section>
-      ) : null}
-
-      {/* Cancel */}
-      {canManageBilling && canManageInPortal ? (
-        <section
-          aria-labelledby="billing-cancel-heading"
-          className="flex flex-col gap-2"
-        >
-          <h2
-            id="billing-cancel-heading"
-            className="text-sm font-semibold text-foreground"
-          >
-            Cancel your subscription
-          </h2>
-          <p className="text-sm text-muted-foreground">
-            Your business returns to the Free plan at the end of the billing
-            period
-          </p>
-          <div>
-            <Button
-              variant="outline"
-              size="sm"
-              className="text-destructive-ink hover:text-destructive-ink"
-              asChild
-            >
-              <a href={portalHref} target="_blank" rel="noopener noreferrer">
-                <CircleMinus data-icon="inline-start" />
-                Cancel plan
-              </a>
-            </Button>
-          </div>
-        </section>
-      ) : null}
-
-      <Dialog open={creditsDialogOpen} onOpenChange={setCreditsDialogOpen}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>How credits work</DialogTitle>
-            <DialogDescription>
-              One monthly allowance covers every AI feature in your business.
-            </DialogDescription>
-          </DialogHeader>
-          <ul className="flex list-disc flex-col gap-1.5 pl-5 text-sm text-muted-foreground">
-            <li>AI quote draft: 3 credits per draft.</li>
-            <li>Quote improvement: 2 credits per run.</li>
-            <li>Assistant or agent message: 1 credit each.</li>
-            <li>Unused credits reset at the start of each month.</li>
-            <li>Upgrade your plan for a larger monthly allowance.</li>
-          </ul>
-        </DialogContent>
-      </Dialog>
+      <SubscriptionSection
+        subscriptionLine={subscriptionLine}
+        canManageBilling={canManageBilling}
+        subscription={subscription}
+        currentPlan={currentPlan}
+        currency={currency}
+        billing={billing}
+        userId={userId}
+        businessId={businessId}
+        businessSlug={businessSlug}
+        prepaidRenewalPlan={prepaidRenewalPlan}
+        renewalDate={renewalDate}
+        priceLabel={priceLabel}
+        emailsLimit={emailsLimit}
+      />
+      <CreditsSection
+        planUsage={planUsage}
+        canManageBilling={canManageBilling}
+        canManageInPortal={canManageInPortal}
+        portalHref={portalHref}
+        currentPlan={currentPlan}
+        currency={currency}
+        billing={billing}
+        userId={userId}
+        businessId={businessId}
+        businessSlug={businessSlug}
+        emailsLimit={emailsLimit}
+        autoFollowUpEmailsLimit={autoFollowUpEmailsLimit}
+        setCreditsDialogOpen={setCreditsDialogOpen}
+      />
+      <BillingPortalSections
+        canManageBilling={canManageBilling}
+        canManageInPortal={canManageInPortal}
+        isPrepaid={isPrepaid}
+        isPrepaidExpired={isPrepaidExpired}
+        renewalDate={renewalDate}
+        billing={billing}
+        prepaidRenewalPlan={prepaidRenewalPlan}
+        subscription={subscription}
+        currency={currency}
+        currentPlan={currentPlan}
+        userId={userId}
+        businessId={businessId}
+        businessSlug={businessSlug}
+        portalHref={portalHref}
+      />
+      <CreditsDialog
+        creditsDialogOpen={creditsDialogOpen}
+        setCreditsDialogOpen={setCreditsDialogOpen}
+      />
     </div>
   );
 }
