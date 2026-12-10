@@ -185,8 +185,10 @@ import {
   normalizeBusinessInstructions,
 } from "@/lib/ai/business-instructions";
 import {
+  CLOUDFLARE_DAILY_NEURON_POOL,
   getDerivedCostTable,
   getModelCatalog,
+  getNeuronPoolOverride,
   getProviderOverride,
   quotaLimit,
   type ModelEntry,
@@ -367,9 +369,14 @@ import {
 } from "@/lib/admin/redis-health";
 import { planMeta } from "@/lib/plans/plans";
 import {
+  analyticsRangePresets,
   analyticsTabs,
   buildAnalyticsBuckets,
+  formatBucketLabel,
   isAnalyticsTab,
+  presetLabels,
+  type AnalyticsBucketRange,
+  type AnalyticsRangePreset,
 } from "@/features/analytics/lib/window";
 import {
   addCalendarDays,
@@ -545,6 +552,36 @@ import {
   CHAT_ATTACHMENT_ACCEPT_EXTENSIONS,
   CHAT_ATTACHMENT_ACCEPT_MIME_TYPES,
 } from "@/components/shared/chat/attachment-text";
+import {
+  accountingEntryFor,
+  CAPACITY_THRESHOLD,
+  catalogEntryFor,
+  DEAD_MODEL_TTL_SECONDS,
+  EXHAUSTED_SENTINEL,
+  getDeadKey,
+  getHealthKey,
+  getNeuronKey,
+  getProviderCoolKey,
+  getProviderKey,
+  getRpdKey,
+  getRpmKey,
+  getTpdKey,
+  getTpmKey,
+  HEALTH_TTL_SECONDS,
+  PROVIDER_AUTH_COOLDOWN_SECONDS,
+  providerOf,
+  QUOTA_CEILING,
+  RPM_TTL_SECONDS,
+  TPM_TTL_SECONDS,
+} from "@/lib/ai/capacity-selector-keys";
+import {
+  loadRatioFor,
+  numberAt,
+  reserveRank,
+  type CapacityValues,
+} from "@/lib/ai/capacity-selector-selection";
+import { mirrorCapacity } from "@/lib/ai/capacity-selector-usage";
+import { EMBEDDING_MODEL_ID } from "@/lib/ai/embedding-constants";
 
 const NUM_RUNS = 100;
 
@@ -8658,3 +8695,436 @@ describe("email template normalization invariants (round 67)", () => {
   });
 });
 
+
+describe("capacity cache-key invariants (round 68)", () => {
+  it("model-scoped keys are the exact cap:<dimension>:<modelId> compositions", () => {
+    fc.assert(
+      fc.property(fc.string({ maxLength: 40 }), (modelId: string) => {
+        expect(getRpmKey(modelId)).toBe(`cap:rpm:${modelId}`);
+        expect(getRpdKey(modelId)).toBe(`cap:rpd:${modelId}`);
+        expect(getTpmKey(modelId)).toBe(`cap:tpm:${modelId}`);
+        expect(getTpdKey(modelId)).toBe(`cap:tpd:${modelId}`);
+        expect(getDeadKey(modelId)).toBe(`cap:dead:${modelId}`);
+        expect(getHealthKey(modelId)).toBe(`cap:health:${modelId}`);
+      }),
+      { numRuns: NUM_RUNS },
+    );
+    expect(getRpmKey("groq:x")).toBe("cap:rpm:groq:x");
+    expect(getDeadKey("")).toBe("cap:dead:");
+  });
+
+  it("provider-scoped keys compose dimension and provider, with the cloudflare neuron default", () => {
+    fc.assert(
+      fc.property(
+        fc.record({
+          dimension: fc.constantFrom("rpm", "rpd", "tpm", "tpd" as const),
+          provider: fc.string({ maxLength: 24 }),
+          modelId: fc.string({ maxLength: 24 }),
+        }),
+        ({ dimension, provider, modelId }: {
+          dimension: "rpm" | "rpd" | "tpm" | "tpd";
+          provider: string;
+          modelId: string;
+        }) => {
+          expect(getProviderKey(dimension, provider)).toBe(
+            `cap:provider:${dimension}:${provider}`,
+          );
+          expect(getProviderCoolKey(provider)).toBe(
+            `cap:provider:cool:${provider}`,
+          );
+          expect(getNeuronKey(provider)).toBe(`cap:neurons:${provider}`);
+          expect(getNeuronKey()).toBe("cap:neurons:cloudflare");
+          expect(providerOf(modelId)).toBe(modelId.split(":")[0] ?? "");
+        },
+      ),
+      { numRuns: NUM_RUNS },
+    );
+    expect(getProviderKey("rpm", "groq")).toBe("cap:provider:rpm:groq");
+    expect(getProviderCoolKey("google")).toBe("cap:provider:cool:google");
+    expect(getNeuronKey("openai")).toBe("cap:neurons:openai");
+  });
+
+  it("TTL, threshold, ceiling, and sentinel constants pin to their documented values", () => {
+    expect(RPM_TTL_SECONDS).toBe(60);
+    expect(TPM_TTL_SECONDS).toBe(60);
+    expect(CAPACITY_THRESHOLD).toBe(0.8);
+    expect(QUOTA_CEILING).toBe(1);
+    expect(EXHAUSTED_SENTINEL).toBe(99999);
+    expect(DEAD_MODEL_TTL_SECONDS).toBe(6 * 60 * 60);
+    expect(PROVIDER_AUTH_COOLDOWN_SECONDS).toBe(10 * 60);
+    expect(HEALTH_TTL_SECONDS).toBe(60 * 60);
+    expect(QUOTA_CEILING).toBeGreaterThan(CAPACITY_THRESHOLD);
+  });
+});
+
+describe("capacity catalog-lookup invariants (round 68)", () => {
+  it("catalogEntryFor finds live catalog entries and yields undefined off-catalog", () => {
+    const catalog = getModelCatalog();
+    expect(catalog.length).toBeGreaterThan(0);
+    fc.assert(
+      fc.property(
+        fc.record({
+          pick: fc.integer({ min: 0, max: Math.max(0, catalog.length - 1) }),
+          junk: fc.string({ maxLength: 24 }),
+        }),
+        ({ pick, junk }: { pick: number; junk: string }) => {
+          const entry = catalog[pick];
+          if (!entry) return;
+          expect(catalogEntryFor(entry.modelId)).toEqual(entry);
+          expect(catalogEntryFor(`off-catalog:${junk}`)).toBeUndefined();
+          expect(catalogEntryFor("")).toBeUndefined();
+        },
+      ),
+      { numRuns: NUM_RUNS },
+    );
+  });
+
+  it("accountingEntryFor prefers the catalog entry and falls back to the off-catalog embedding entry", () => {
+    const embeddings = getEmbeddingsConfig();
+    const configuredId = `${embeddings.providerId}:${embeddings.model}`;
+    const expected = {
+      dayResets:
+        embeddings.providerId === "google"
+          ? ("pacific-midnight" as const)
+          : ("rolling" as const),
+      sharedWithProvider: [] as never[],
+      limits: { rpm: 100, rpd: 1000, tpm: 0, tpd: 0 },
+    };
+    expect(accountingEntryFor(EMBEDDING_MODEL_ID)).toEqual(expected);
+    expect(accountingEntryFor(configuredId)).toEqual(expected);
+    fc.assert(
+      fc.property(fc.string({ maxLength: 20 }), (suffix: string) => {
+        expect(accountingEntryFor(`emb-offcatalog:${suffix}`)).toBeUndefined();
+      }),
+      { numRuns: NUM_RUNS },
+    );
+    const catalog = getModelCatalog();
+    const first = catalog[0];
+    if (first) {
+      expect(accountingEntryFor(first.modelId)).toEqual(catalogEntryFor(first.modelId));
+    }
+    expect(accountingEntryFor("nope:nope")).toBeUndefined();
+    expect(accountingEntryFor("")).toBeUndefined();
+  });
+});
+
+describe("capacity selection-value invariants (round 68)", () => {
+  const quotaValueArb = fc.oneof(
+    fc.double({ min: -1e6, max: 1e6, noNaN: true }),
+    fc.constant(Number.NaN),
+    fc.constant(Number.POSITIVE_INFINITY),
+    fc.constant(Number.NEGATIVE_INFINITY),
+    fc.constant("7"),
+    fc.constant(null),
+    fc.constant(undefined),
+    fc.constant(true),
+    fc.constant({}),
+    fc.constant([1, 2]),
+  );
+
+  it("numberAt returns finite numbers verbatim and 0 for everything else", () => {
+    fc.assert(
+      fc.property(
+        fc.record({
+          key: fc.string({ maxLength: 20 }),
+          other: fc.string({ maxLength: 20 }),
+          value: quotaValueArb,
+        }),
+        ({ key, other, value }: { key: string; other: string; value: unknown }) => {
+          const values: CapacityValues = new Map<string, unknown>([
+            [other, 3],
+            [key, value],
+          ]);
+          const expected =
+            typeof value === "number" && Number.isFinite(value) ? value : 0;
+          expect(numberAt(values, key)).toBe(expected);
+          expect(numberAt(values, `${key}\u0000missing`)).toBe(0);
+        },
+      ),
+      { numRuns: NUM_RUNS },
+    );
+  });
+
+  it("reserveRank is 1 exactly for reserve entries", () => {
+    fc.assert(
+      fc.property(
+        fc.record({
+          modelId: fc.string({ maxLength: 24 }),
+          reserve: fc.oneof(fc.constant(true), fc.constant(false), fc.constant(undefined)),
+        }),
+        ({ modelId, reserve }: { modelId: string; reserve: boolean | undefined }) => {
+          const cap = { modelId, reserve } as unknown as ModelEntry;
+          expect(reserveRank(cap)).toBe(reserve ? 1 : 0);
+        },
+      ),
+      { numRuns: NUM_RUNS },
+    );
+    expect(reserveRank({ reserve: true } as unknown as ModelEntry)).toBe(1);
+    expect(reserveRank({} as unknown as ModelEntry)).toBe(0);
+  });
+
+  it("loadRatioFor is the exact max of per-dimension, shared, and neuron loads", () => {
+    fc.assert(
+      fc.property(
+        fc.record({
+          modelId: fc.record({
+            provider: fc.stringMatching(/^[a-z]{1,8}$/),
+            rest: fc.string({ maxLength: 12 }),
+          }),
+          limits: fc.record({
+            rpm: fc.integer({ min: 0, max: 1000 }),
+            rpd: fc.integer({ min: 0, max: 1000 }),
+            tpm: fc.integer({ min: 0, max: 100000 }),
+            tpd: fc.integer({ min: 0, max: 100000 }),
+          }),
+          shared: fc.array(
+            fc.constantFrom("rpm", "rpd", "tpm", "tpd" as const),
+            { maxLength: 4 },
+          ),
+          neurons: fc.oneof(
+            fc.constant(undefined),
+            fc.record({
+              input: fc.integer({ min: 0, max: 100 }),
+              output: fc.integer({ min: 0, max: 100 }),
+            }),
+          ),
+          counts: fc.record({
+            rpm: fc.integer({ min: 0, max: 100 }),
+            rpd: fc.integer({ min: 0, max: 100 }),
+            tpm: fc.integer({ min: 0, max: 100000 }),
+            tpd: fc.integer({ min: 0, max: 100000 }),
+            providerRpm: fc.integer({ min: 0, max: 100 }),
+            providerRpd: fc.integer({ min: 0, max: 100 }),
+            providerTpm: fc.integer({ min: 0, max: 100000 }),
+            providerTpd: fc.integer({ min: 0, max: 100000 }),
+            neuronMilli: fc.integer({ min: 0, max: 1000000 }),
+          }),
+          estimatedTokens: fc.integer({ min: 0, max: 10000 }),
+        }),
+        (input: {
+          modelId: { provider: string; rest: string };
+          limits: { rpm: number; rpd: number; tpm: number; tpd: number };
+          shared: Array<"rpm" | "rpd" | "tpm" | "tpd">;
+          neurons: { input: number; output: number } | undefined;
+          counts: {
+            rpm: number;
+            rpd: number;
+            tpm: number;
+            tpd: number;
+            providerRpm: number;
+            providerRpd: number;
+            providerTpm: number;
+            providerTpd: number;
+            neuronMilli: number;
+          };
+          estimatedTokens: number;
+        }) => {
+          const modelId = `${input.modelId.provider}:${input.modelId.rest}`;
+          const provider = input.modelId.provider;
+          const cap = {
+            modelId,
+            limits: {
+              ...input.limits,
+              ...(input.neurons ? { neuronsPerMillion: input.neurons } : {}),
+            },
+            sharedWithProvider: input.shared,
+          } as unknown as ModelEntry;
+          const values: CapacityValues = new Map<string, unknown>([
+            [getRpmKey(modelId), input.counts.rpm],
+            [getRpdKey(modelId), input.counts.rpd],
+            [getTpmKey(modelId), input.counts.tpm],
+            [getTpdKey(modelId), input.counts.tpd],
+            [getProviderKey("rpm", provider), input.counts.providerRpm],
+            [getProviderKey("rpd", provider), input.counts.providerRpd],
+            [getProviderKey("tpm", provider), input.counts.providerTpm],
+            [getProviderKey("tpd", provider), input.counts.providerTpd],
+            [getNeuronKey(provider), input.counts.neuronMilli],
+          ]);
+          const lim = (v: number): number | null =>
+            Number.isFinite(v) && v > 0 ? v : null;
+          const rpmLimit = lim(input.limits.rpm);
+          const rpdLimit = lim(input.limits.rpd);
+          const tpmLimit = lim(input.limits.tpm);
+          const tpdLimit = lim(input.limits.tpd);
+          const est = input.estimatedTokens;
+          const minuteLoad = rpmLimit ? (input.counts.rpm + 1) / rpmLimit : 0;
+          const dayLoad = rpdLimit ? (input.counts.rpd + 1) / rpdLimit : 0;
+          const tokenLoad = tpmLimit
+            ? (input.counts.tpm + est) / tpmLimit
+            : 0;
+          const dailyTokenLoad = tpdLimit
+            ? (input.counts.tpd + est) / tpdLimit
+            : 0;
+          const loads: number[] = [];
+          if (rpmLimit && input.shared.includes("rpm")) {
+            loads.push((input.counts.providerRpm + 1) / rpmLimit);
+          }
+          if (rpdLimit && input.shared.includes("rpd")) {
+            loads.push((input.counts.providerRpd + 1) / rpdLimit);
+          }
+          if (tpmLimit && input.shared.includes("tpm")) {
+            loads.push((input.counts.providerTpm + est) / tpmLimit);
+          }
+          if (
+            tpdLimit &&
+            (input.shared.includes("tpd") || input.shared.includes("tpm"))
+          ) {
+            loads.push((input.counts.providerTpd + est) / tpdLimit);
+          }
+          const sharedLoad = loads.length > 0 ? Math.max(...loads) : 0;
+          let neuronLoad = 0;
+          if (input.neurons) {
+            const pool = getNeuronPoolOverride(CLOUDFLARE_DAILY_NEURON_POOL);
+            const estimatedNeuronMilli =
+              (est * Math.max(input.neurons.input, input.neurons.output)) / 1000;
+            neuronLoad =
+              pool > 0
+                ? (input.counts.neuronMilli + estimatedNeuronMilli) /
+                  (pool * 1000)
+                : 0;
+          }
+          const expected = Math.max(
+            minuteLoad,
+            dayLoad,
+            tokenLoad,
+            dailyTokenLoad,
+            sharedLoad,
+            neuronLoad,
+          );
+          expect(loadRatioFor(cap, values, est)).toBe(expected);
+        },
+      ),
+      { numRuns: NUM_RUNS },
+    );
+  });
+
+  it("mirrorCapacity swallows rejections and resolves on fulfillment", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    try {
+      const rejection = Promise.reject(new Error("mirror boom"));
+      expect(() => mirrorCapacity(rejection)).not.toThrow();
+      await new Promise<void>((resolve) => { setTimeout(resolve, 0); });
+      expect(warn).toHaveBeenCalledWith(
+        "[ai-capacity] Cache mirror write failed:",
+        "mirror boom",
+      );
+      warn.mockClear();
+      expect(() => mirrorCapacity(Promise.resolve(1))).not.toThrow();
+      await new Promise<void>((resolve) => { setTimeout(resolve, 0); });
+      expect(warn).not.toHaveBeenCalled();
+      const stringRejection = Promise.reject("plain failure");
+      expect(() => mirrorCapacity(stringRejection)).not.toThrow();
+      await new Promise<void>((resolve) => { setTimeout(resolve, 0); });
+      expect(warn).toHaveBeenCalledWith(
+        "[ai-capacity] Cache mirror write failed:",
+        "plain failure",
+      );
+    } finally {
+      warn.mockRestore();
+    }
+  });
+});
+
+describe("analytics preset and bucket-label invariants (round 68)", () => {
+  it("analyticsRangePresets and presetLabels pin the exact catalogues", () => {
+    expect(analyticsRangePresets).toEqual(["7d", "30d", "90d", "12m", "all", "custom"]);
+    expect(presetLabels).toEqual({
+      "7d": "Last 7 days",
+      "30d": "Last 30 days",
+      "90d": "Last 90 days",
+      "12m": "Last 12 months",
+      all: "All time",
+    });
+    expect(Object.keys(presetLabels).sort()).toEqual(
+      [...analyticsRangePresets].filter((p: AnalyticsRangePreset) => p !== "custom").sort(),
+    );
+    for (const label of Object.values(presetLabels)) {
+      expect(label.length).toBeGreaterThan(0);
+    }
+  });
+
+  it("formatBucketLabel dispatches day keys to the day formatter and week/month keys to the month formatter", () => {
+    fc.assert(
+      fc.property(
+        fc.record({
+          key: fc.string({ maxLength: 20 }),
+          bucket: fc.constantFrom("day", "week", "month" as const),
+          offset: fc.integer({ min: 0, max: 1000 }),
+        }),
+        ({ key, bucket, offset }: {
+          key: string;
+          bucket: "day" | "week" | "month";
+          offset: number;
+        }) => {
+          const dayFormatter = (value: string): string => `D[${value}]` + offset;
+          const monthFormatter = (value: string): string => `M[${value}]` + offset;
+          const expected =
+            bucket === "day" ? dayFormatter(key) : monthFormatter(key);
+          expect(
+            formatBucketLabel(key, bucket, {
+              day: dayFormatter,
+              month: monthFormatter,
+            }),
+          ).toBe(expected);
+        },
+      ),
+      { numRuns: NUM_RUNS },
+    );
+    expect(
+      formatBucketLabel("2026-01-15", "day", {
+        day: (v) => `day:${v}`,
+        month: (v) => `month:${v}`,
+      }),
+    ).toBe("day:2026-01-15");
+    expect(
+      formatBucketLabel("2026-01-15", "week", {
+        day: (v) => `day:${v}`,
+        month: (v) => `month:${v}`,
+      }),
+    ).toBe("month:2026-01-15");
+    expect(
+      formatBucketLabel("2026-01-15", "month", {
+        day: (v) => `day:${v}`,
+        month: (v) => `month:${v}`,
+      }),
+    ).toBe("month:2026-01-15");
+  });
+
+  it("buildAnalyticsBuckets clips day buckets to a non-midnight window end and stays empty before the window start", () => {
+    fc.assert(
+      fc.property(
+        fc.record({
+          since: fc.date({ noInvalidDate: true, min: new Date("2024-01-01T00:00:00.000Z"), max: new Date("2026-12-31T00:00:00.000Z") }),
+          spanDays: fc.integer({ min: 0, max: 10 }),
+          extraMs: fc.integer({ min: 0, max: 86_399_999 }),
+        }),
+        ({ since, spanDays, extraMs }: { since: Date; spanDays: number; extraMs: number }) => {
+          const until = new Date(since.getTime() + spanDays * 86_400_000 + extraMs);
+          const buckets: AnalyticsBucketRange[] = buildAnalyticsBuckets({
+            since,
+            until,
+            bucket: "day",
+          });
+          const startOfDay = (d: Date): number =>
+            Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate());
+          const expectedCount =
+            until.getTime() <= startOfDay(since) ? 0 : Math.ceil((until.getTime() - startOfDay(since)) / 86_400_000);
+          expect(buckets.length).toBe(expectedCount);
+          for (const bucket of buckets) {
+            expect(bucket.key).toBe(bucket.start.toISOString().slice(0, 10));
+            expect(bucket.start.getTime()).toBeLessThan(bucket.end.getTime());
+          }
+        },
+      ),
+      { numRuns: NUM_RUNS },
+    );
+    const clipped = buildAnalyticsBuckets({
+      since: new Date("2026-06-15T12:00:00.000Z"),
+      until: new Date("2026-06-16T00:00:00.000Z"),
+      bucket: "day",
+    });
+    expect(clipped).toHaveLength(1);
+    expect(clipped[0]?.start.getTime()).toBe(Date.UTC(2026, 5, 15));
+    expect(clipped[0]?.end.getTime()).toBe(Date.UTC(2026, 5, 16));
+  });
+});
