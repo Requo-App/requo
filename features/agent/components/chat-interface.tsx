@@ -25,28 +25,20 @@ import {
   AttachmentPickerButton,
 } from "@/components/shared/chat/chat-attachment-picker";
 import {
-  collapseAttachmentBlocksForDisplay,
   readFilesAsDataAttachments,
 } from "@/components/shared/chat/attachment-text";
 import { ChatJumpToLatest } from "@/components/shared/chat/chat-jump-to-latest";
 import { ChatStatusLine } from "@/components/shared/chat/chat-status-line";
 import { useChatScroll } from "@/components/shared/chat/use-chat-scroll";
 import { MadeWithRequo } from "@/components/shared/made-with-requo";
-import { approveAgentProposalAction } from "@/features/agent/actions-proposal";
 import { createAgentSessionAction } from "@/features/agent/actions-session";
-import { discardAgentProposalAction } from "@/features/agent/actions-discard";
 import {
   ProposedInquiryCard,
-  toEditableValues,
-  type ProposalValues,
 } from "@/features/agent/components/proposed-inquiry-card";
-import type { ProposedInquiry } from "@/features/agent/types";
 
 import {
-  cleanProposalForApproval,
   cleanProposalForSend,
   findActiveTool,
-  findLatestProposal,
   friendlyAgentError,
   isSessionGone,
   sessionKey,
@@ -54,6 +46,9 @@ import {
   toTurns,
 } from "./chat-interface-utils";
 import { ReplyTurn, VisitorTurn } from "./chat-interface-turns";
+
+import { useChatProposalActions } from "./use-chat-proposal";
+import { useRestoreAgentTranscript } from "./use-restore-transcript";
 
 type ChatInterfaceProps = {
   businessSlug: string;
@@ -96,12 +91,7 @@ export function ChatInterface({
   const [files, setFiles] = useState<File[]>([]);
   const [attachError, setAttachError] = useState<string | null>(null);
   const tokenRef = useRef<string | null>(null);
-  const [stagedProposal, setStagedProposal] =
-    useState<ProposedInquiry | null>(null);
-  const [cardValues, setCardValues] = useState<ProposalValues | null>(null);
-  const [approving, setApproving] = useState(false);
-  const [discarding, setDiscarding] = useState(false);
-  const [proposalError, setProposalError] = useState<string | null>(null);
+  const scrollRef = useRef<(() => void) | null>(null);
 
   const transport = useMemo(
     () => new DefaultChatTransport({ api: "/api/ai/agent/chat" }),
@@ -139,6 +129,39 @@ export function ChatInterface({
           ? null
           : "Typing";
 
+  
+  const {
+    approving,
+    cardValues,
+    clearProposal,
+    clearProposalOnExpiry,
+    discarding,
+    handleApprove,
+    handleDiscard,
+    proposalError,
+    restoreProposal,
+    setCardValues,
+    stagedProposal,
+  } = useChatProposalActions({
+    messages,
+    scrollToLatestSmooth: () => scrollRef.current?.(),
+    tokenRef,
+  });
+
+  const transcriptKey = useMemo(() => {
+    const lastText = lastTurn?.text.length ?? 0;
+    return `${turns.length}:${lastText}:${statusLabel ?? ""}:${messages.length}:${stagedProposal?.id ?? ""}`;
+  }, [turns.length, lastTurn, statusLabel, messages.length, stagedProposal?.id]);
+
+  const { containerRef, detached, scrollToLatestSmooth, jumpToLatest } =
+    useChatScroll({
+      contentKey: transcriptKey,
+      streaming: isLoading,
+    });
+  useEffect(() => {
+    scrollRef.current = scrollToLatestSmooth;
+  }, [scrollToLatestSmooth]);
+
   /** Drop a token the server no longer accepts; the next send mints a fresh one. */
   const forgetSession = useCallback(() => {
     tokenRef.current = null;
@@ -160,75 +183,21 @@ export function ChatInterface({
       // Private-mode storage failures are not worth surfacing.
     }
     setMessages([]);
-    setStagedProposal(null);
-    setCardValues(null);
-    setProposalError(null);
+    clearProposal();
     setNotice(null);
     setFiles([]);
     setAttachError(null);
     clearError();
     setInput("");
-  }, [businessSlug, clearError, setMessages, stop]);
+  }, [businessSlug, clearError, clearProposal, setMessages, stop]);
 
-  // Restore this visitor's own transcript when the tab already holds a token.
-  // A reload brings both the transcript and the pending card back — server
-  // state is authoritative.
-  useEffect(() => {
-    let cancelled = false;
-    let stored: string | null = null;
-    try {
-      stored = sessionStorage.getItem(sessionKey(businessSlug));
-    } catch {
-      stored = null;
-    }
-    if (!stored) return;
-    tokenRef.current = stored;
-
-    void (async () => {
-      try {
-        const response = await fetch("/api/ai/agent/session", {
-          headers: { Authorization: `Bearer ${stored}` },
-        });
-        if (!response.ok) {
-          // Expired or unknown — start clean rather than stranding the visitor.
-          if (!cancelled) forgetSession();
-          return;
-        }
-        const data = await response.json();
-        const rows: Array<{ id: string; role: "user" | "assistant"; content: string }> =
-          Array.isArray(data.messages) ? data.messages : [];
-        if (cancelled) return;
-        if (rows.length > 0) {
-          setMessages(
-            rows.map((row) => ({
-              id: row.id,
-              role: row.role,
-              parts: [
-                {
-                  type: "text",
-                  text:
-                    row.role === "user"
-                      ? collapseAttachmentBlocksForDisplay(row.content)
-                      : row.content,
-                },
-              ],
-            })) as UIMessage[],
-          );
-        }
-        const restored = (data.proposedInquiry ?? null) as ProposedInquiry | null;
-        if (restored && !cancelled) {
-          setStagedProposal(restored);
-          setCardValues(toEditableValues(restored));
-        }
-      } catch {
-        // Offline or a transient failure: the fresh empty state is fine.
-      }
-    })();
-
-    return () => {
-      cancelled = true;
-    };
-  }, [businessSlug, forgetSession, setMessages]);
+  useRestoreAgentTranscript({
+    businessSlug,
+    forgetSession,
+    onRestoreProposal: restoreProposal,
+    setMessages,
+    tokenRef,
+  });
 
   // Derived, not stored: the message follows the chat error, and only the
   // token cleanup is a side effect.
@@ -244,38 +213,8 @@ export function ChatInterface({
     forgetSession();
     // Syncing external session expiry into local card state.
     // eslint-disable-next-line react-hooks/set-state-in-effect -- Reset proposal UI when the server session expires.
-    setStagedProposal(null);
-    setCardValues(null);
-  }, [sessionExpired, forgetSession]);
-
-  // Live turns render the proposing tool's output part. A superseding
-  // proposal replaces the old one in place rather than stacking a second
-  // card — latest wins. Server state stays authoritative (reload path above).
-  const liveProposal = useMemo(() => findLatestProposal(messages), [messages]);
-
-  useEffect(() => {
-    if (!liveProposal) return;
-    if (stagedProposal?.id === liveProposal.id) return;
-    // A revision supersedes: adopt the new values. The revision was built
-    // from the staged values the server already merged, so a manual edit
-    // the visitor typed survives here rather than being clobbered.
-    // Syncing the external message stream into local card state.
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- Adopt the server-provided proposal revision.
-    setStagedProposal(liveProposal);
-    setCardValues(toEditableValues(liveProposal));
-    setProposalError(null);
-  }, [liveProposal, stagedProposal?.id]);
-
-  const transcriptKey = useMemo(() => {
-    const lastText = lastTurn?.text.length ?? 0;
-    return `${turns.length}:${lastText}:${statusLabel ?? ""}:${messages.length}:${stagedProposal?.id ?? ""}`;
-  }, [turns.length, lastTurn, statusLabel, messages.length, stagedProposal?.id]);
-
-  const { containerRef, detached, scrollToLatestSmooth, jumpToLatest } =
-    useChatScroll({
-      contentKey: transcriptKey,
-      streaming: isLoading,
-    });
+    clearProposalOnExpiry();
+  }, [sessionExpired, clearProposalOnExpiry, forgetSession]);
 
   /**
    * Send, minting the session first when this is the visitor's opening
@@ -389,57 +328,6 @@ export function ChatInterface({
       ) : null}
     </>
   );
-
-  const handleApprove = useCallback(async () => {
-    const token = tokenRef.current;
-    const proposal = stagedProposal;
-    if (!token || !proposal || proposal.status !== "pending" || !cardValues)
-      return;
-    setApproving(true);
-    setProposalError(null);
-    const cleaned = cleanProposalForApproval(cardValues);
-    const result = await approveAgentProposalAction({
-      sessionToken: token,
-      values: cleaned,
-      proposalId: proposal.id,
-    });
-    setApproving(false);
-    if (!result.success) {
-      setProposalError(result.error);
-      return;
-    }
-    // The card stays as the receipt of what was submitted. The composer stays
-    // live so the visitor can ask a follow-up without opening a new
-    // conversation.
-    setStagedProposal({
-      ...proposal,
-      status: "approved",
-      inquiryId: result.inquiryId,
-      values: cleaned as ProposedInquiry["values"],
-    });
-    scrollToLatestSmooth();
-  }, [stagedProposal, cardValues, scrollToLatestSmooth]);
-
-  const handleDiscard = useCallback(async () => {
-    const token = tokenRef.current;
-    const proposal = stagedProposal;
-    if (!token || !proposal || proposal.status !== "pending") return;
-    setDiscarding(true);
-    setProposalError(null);
-    const result = await discardAgentProposalAction({
-      sessionToken: token,
-      proposalId: proposal.id,
-    });
-    setDiscarding(false);
-    if (!result.success) {
-      setProposalError(result.error);
-      return;
-    }
-    // Discarding leaves the conversation open — no confirmation, no new
-    // session. The persisted assistant line tells the model it was declined.
-    setStagedProposal(null);
-    setCardValues(null);
-  }, [stagedProposal]);
 
   return (
     <div className="flex h-svh flex-col overflow-hidden bg-background">
