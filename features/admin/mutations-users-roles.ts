@@ -1,6 +1,4 @@
-/**
- * Admin user actions: revoke sessions, suspend/unsuspend, delete, promote/demote.
- */
+/** Admin user role/deletion actions: permanent delete, promote, demote. */
 "use server";
 
 import { and, count, eq, or } from "drizzle-orm";
@@ -9,21 +7,14 @@ import { requireAdminUser } from "@/features/admin/access";
 import {
   runAdminMutationWithAudit,
   writeAdminAuditLog,
-  type DbTransaction,
 } from "@/features/admin/audit";
 import {
   adminDeleteUserSchema,
   adminDemoteUserSchema,
   adminPromoteUserSchema,
-  adminRevokeAllSessionsSchema,
-  adminSuspendUserSchema,
-  adminUnsuspendUserSchema,
   type AdminDeleteUserInput,
   type AdminDemoteUserInput,
   type AdminPromoteUserInput,
-  type AdminRevokeAllSessionsInput,
-  type AdminSuspendUserInput,
-  type AdminUnsuspendUserInput,
 } from "@/features/admin/schemas";
 import type { AdminActionResult } from "@/features/admin/types";
 import { db } from "@/lib/db/client";
@@ -35,320 +26,6 @@ import {
 
 import { loadTargetUserSummary, mapZodFieldErrors, guardAgainstSelfTarget, resolveAuditContext, processConfirmToken, revalidateUserManagementTags, revalidateAdminDomainTags, fanOutAccountAuditLog } from "./mutations-shared";
 
-/**
- * Raised when a demotion loses the race with another role change. The
- * transaction rolls back (including the audit row), and the action returns the
- * same stale-target message as the pre-check.
- */
-class DemoteTargetNotAdminError extends Error {
-  constructor() {
-    super("Target is no longer an admin.");
-    this.name = "DemoteTargetNotAdminError";
-  }
-}
-
-/**
- * Revoke every Better Auth session row for the target (Req 4.2). Runs
- * as a direct Drizzle delete inside the audit transaction so any audit
- * failure rolls the delete back. The admin's own session cookie is
- * scoped by user id so their session is never touched.
- */
-export async function revokeAllSessionsAction(
-  input: AdminRevokeAllSessionsInput,
-): Promise<AdminActionResult> {
-  const { session: authSession, user: admin } = await requireAdminUser();
-  const auditContext = resolveAuditContext(admin, authSession);
-
-  const parsed = adminRevokeAllSessionsSchema.safeParse(input);
-  if (!parsed.success) {
-    return {
-      ok: false,
-      error: "We couldn't verify that request. Refresh and try again.",
-      fieldErrors: mapZodFieldErrors(parsed.error.issues),
-    };
-  }
-
-  const { targetUserId, confirmToken } = parsed.data;
-
-  const selfGuard = guardAgainstSelfTarget(admin.id, targetUserId);
-  if (selfGuard) {
-    return selfGuard;
-  }
-
-  const tokenResult = await processConfirmToken(
-    auditContext,
-    confirmToken,
-    "user.revoke_all_sessions",
-    targetUserId,
-  );
-  if (!tokenResult.ok) {
-    return tokenResult;
-  }
-
-  const target = await loadTargetUserSummary(targetUserId);
-  if (!target) {
-    return { ok: false, error: "That user no longer exists." };
-  }
-
-  let revokedCount = 0;
-
-  try {
-    await runAdminMutationWithAudit(
-      auditContext,
-      {
-        action: "user.revoke_all_sessions",
-        targetType: "user",
-        targetId: target.id,
-        metadata: {
-          targetEmail: target.email,
-        },
-      },
-      async (tx: DbTransaction) => {
-        // Include impersonation rows the target started; those are owned
-        // by the impersonated user (`userId`) and only reference the
-        // target in `impersonatedBy`.
-        const deleted = await tx
-          .delete(session)
-          .where(
-            or(
-              eq(session.userId, target.id),
-              eq(session.impersonatedBy, target.id),
-            ),
-          )
-          .returning({ id: session.id });
-        revokedCount = deleted.length;
-      },
-    );
-  } catch (error) {
-    console.error("Failed to revoke user sessions.", error);
-    return {
-      ok: false,
-      error: "We couldn't revoke sessions right now. Try again.",
-    };
-  }
-
-  await fanOutAccountAuditLog(target.id, "account.sessions_revoked", admin, {
-    accountEmail: target.email,
-    revokedSessions: revokedCount,
-  });
-
-  revalidateUserManagementTags();
-
-  return {
-    ok: true,
-    message: `Signed ${target.email} out of ${revokedCount} session${
-      revokedCount === 1 ? "" : "s"
-    }.`,
-  };
-}
-
-/**
- * Suspend a target user (Req 4.3). Sets the Better Auth admin plugin's
- * `banned` column to `true` along with the provided reason, and clears
- * any prior expiry so the suspension is indefinite until unsuspended.
- * The plugin's pre-session hook refuses sign-in while `banned = true`.
- */
-export async function suspendUserAction(
-  input: AdminSuspendUserInput,
-): Promise<AdminActionResult> {
-  const { session: authSession, user: admin } = await requireAdminUser();
-  const auditContext = resolveAuditContext(admin, authSession);
-
-  const parsed = adminSuspendUserSchema.safeParse(input);
-  if (!parsed.success) {
-    return {
-      ok: false,
-      error: "We couldn't verify that request. Refresh and try again.",
-      fieldErrors: mapZodFieldErrors(parsed.error.issues),
-    };
-  }
-
-  const { targetUserId, reason, confirmToken } = parsed.data;
-
-  const selfGuard = guardAgainstSelfTarget(admin.id, targetUserId);
-  if (selfGuard) {
-    return selfGuard;
-  }
-
-  const tokenResult = await processConfirmToken(
-    auditContext,
-    confirmToken,
-    "user.suspend",
-    targetUserId,
-  );
-  if (!tokenResult.ok) {
-    return tokenResult;
-  }
-
-  const target = await loadTargetUserSummary(targetUserId);
-  if (!target) {
-    return { ok: false, error: "That user no longer exists." };
-  }
-
-  try {
-    await runAdminMutationWithAudit(
-      auditContext,
-      {
-        action: "user.suspend",
-        targetType: "user",
-        targetId: target.id,
-        metadata: {
-          targetEmail: target.email,
-          reason: reason ?? null,
-        },
-      },
-      async (tx) => {
-        await tx
-          .update(user)
-          .set({
-            banned: true,
-            banReason: reason ?? null,
-            banExpires: null,
-            updatedAt: new Date(),
-          })
-          .where(eq(user.id, target.id));
-
-        // Drop existing sessions so the suspension cannot refresh a cookie
-        // cache that still carries the pre-ban user. An impersonation row is
-        // owned by the impersonated user (`userId`) and references the admin
-        // in `impersonatedBy`, so both directions must go.
-        await tx
-          .delete(session)
-          .where(
-            or(
-              eq(session.userId, target.id),
-              eq(session.impersonatedBy, target.id),
-            ),
-          );
-      },
-    );
-  } catch (error) {
-    console.error("Failed to suspend user.", error);
-    return {
-      ok: false,
-      error: "We couldn't suspend that account right now. Try again.",
-    };
-  }
-
-  await fanOutAccountAuditLog(target.id, "account.suspended", admin, {
-    accountEmail: target.email,
-    reason: reason ?? null,
-  });
-
-  revalidateUserManagementTags();
-
-  return {
-    ok: true,
-    message: `Suspended ${target.email}.`,
-  };
-}
-
-/**
- * Reverse a prior suspension (Req 4.4). Clears both the reason and the
- * expiry so the target can sign in again. Intentionally does NOT
- * require self-target rejection — the destructive guard only applies
- * to actions that remove access.
- */
-export async function unsuspendUserAction(
-  input: AdminUnsuspendUserInput,
-): Promise<AdminActionResult> {
-  const { session: authSession, user: admin } = await requireAdminUser();
-  const auditContext = resolveAuditContext(admin, authSession);
-
-  const parsed = adminUnsuspendUserSchema.safeParse(input);
-  if (!parsed.success) {
-    return {
-      ok: false,
-      error: "We couldn't verify that request. Refresh and try again.",
-      fieldErrors: mapZodFieldErrors(parsed.error.issues),
-    };
-  }
-
-  const { targetUserId, confirmToken } = parsed.data;
-
-  const tokenResult = await processConfirmToken(
-    auditContext,
-    confirmToken,
-    "user.unsuspend",
-    targetUserId,
-  );
-  if (!tokenResult.ok) {
-    return tokenResult;
-  }
-
-  const target = await loadTargetUserSummary(targetUserId);
-  if (!target) {
-    return { ok: false, error: "That user no longer exists." };
-  }
-
-  try {
-    await runAdminMutationWithAudit(
-      auditContext,
-      {
-        action: "user.unsuspend",
-        targetType: "user",
-        targetId: target.id,
-        metadata: {
-          targetEmail: target.email,
-        },
-      },
-      async (tx) => {
-        await tx
-          .update(user)
-          .set({
-            banned: false,
-            banReason: null,
-            banExpires: null,
-            updatedAt: new Date(),
-          })
-          .where(eq(user.id, target.id));
-      },
-    );
-  } catch (error) {
-    console.error("Failed to unsuspend user.", error);
-    return {
-      ok: false,
-      error: "We couldn't reinstate that account right now. Try again.",
-    };
-  }
-
-  await fanOutAccountAuditLog(target.id, "account.unsuspended", admin, {
-    accountEmail: target.email,
-  });
-
-  revalidateUserManagementTags();
-
-  return {
-    ok: true,
-    message: `Reinstated ${target.email}.`,
-  };
-}
-
-/**
- * Hard-delete a target user (Req 4.5). We cannot call
- * `auth.api.deleteUser` here because it only deletes the session
- * owner's account, and the admin plugin's `removeUser` endpoint
- * requires a role-based admin check that our env-driven admin model
- * does not satisfy. Instead we inline the essential parts of the
- * existing `lib/auth/config.ts#deleteUser.beforeDelete` hook:
- *
- * 1. Run `getAccountDeletionPreflight` so we never delete a user who
- *    still owns a business (the `businesses.owner_user_id` FK uses
- *    `ON DELETE RESTRICT`, so a raw delete would throw anyway, and we
- *    want a friendly error instead of a 500).
- * 2. Fan out `account.deleted` to every business the target is a
- *    member of BEFORE the delete — once the user row is gone, its
- *    `business_members` rows cascade and we would lose the fan-out
- *    target set.
- * 3. Run the delete + admin audit row inside a single Drizzle
- *    transaction so audit write failures roll the delete back.
- * 4. Clean up storage assets (profile avatar) after the transaction
- *    commits — storage is not transactional, so we do this last.
- *
- * On failure we still record a `confirmation.failed`-style row via the
- * post-mutation audit writer (with `failed: true` metadata) so the
- * audit trail reflects the attempt.
- */
 export async function deleteUserAction(
   input: AdminDeleteUserInput,
 ): Promise<AdminActionResult> {
@@ -529,6 +206,7 @@ export async function deleteUserAction(
  * a no-op for already-admin users (the UI hides the action), but the
  * self-target guard keeps the server-side invariant explicit.
  */
+
 export async function promoteToAdminAction(
   input: AdminPromoteUserInput,
 ): Promise<AdminActionResult> {
@@ -606,6 +284,19 @@ export async function promoteToAdminAction(
  * final remaining admin can never be removed via this path, preventing
  * lockout.
  */
+
+/**
+ * Raised when a demotion loses the race with another role change. The
+ * transaction rolls back (including the audit row), and the action returns the
+ * same stale-target message as the pre-check.
+ */
+class DemoteTargetNotAdminError extends Error {
+  constructor() {
+    super("Target is no longer an admin.");
+    this.name = "DemoteTargetNotAdminError";
+  }
+}
+
 export async function demoteFromAdminAction(
   input: AdminDemoteUserInput,
 ): Promise<AdminActionResult> {
@@ -741,3 +432,4 @@ export async function demoteFromAdminAction(
     message: `Removed admin access from ${target.email}.`,
   };
 }
+

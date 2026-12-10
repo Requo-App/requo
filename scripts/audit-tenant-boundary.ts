@@ -64,8 +64,12 @@ export const ACTION_ALLOWLIST: Readonly<Record<string, string>> = {
     "Admin email mutations retry sends and write audit rows directly; the per-module split of the former single mutations.ts entry point.",
   "features/admin/mutations-impersonation.ts":
     "Impersonation start/stop actions write session state directly; route-handler-only callers, formerly part of mutations.ts.",
-  "features/admin/mutations-users.ts":
-    "Admin user mutations run audit-log transactions directly; the per-module split of the former single mutations.ts entry point.",
+  "features/admin/mutations-users-roles.ts":
+    "Admin user role mutations run audit-log transactions directly; per-module split of the former mutations-users.ts entry point.",
+  "features/admin/mutations-users-sessions.ts":
+    "Admin user session revocation runs audit-log transactions directly; per-module split of the former mutations-users.ts entry point.",
+  "features/admin/mutations-users-suspension.ts":
+    "Admin user suspension mutations run audit-log transactions directly; per-module split of the former mutations-users.ts entry point.",
   "features/agent/actions-discard.ts":
     "Public Agent proposal discard reads sessions before a business context exists; per-module split of the former single actions.ts entry point.",
   "features/agent/actions-proposal.ts":

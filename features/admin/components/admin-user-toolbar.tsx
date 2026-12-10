@@ -41,14 +41,16 @@ import {
 } from "@/components/ui/tooltip";
 import { ConfirmPasswordDialog } from "@/features/admin/components/confirm-password-dialog";
 import { forceVerifyEmailAction } from "@/features/admin/mutations-emails";
+import { revokeAllSessionsAction } from "@/features/admin/mutations-users-sessions";
+import {
+  suspendUserAction,
+  unsuspendUserAction,
+} from "@/features/admin/mutations-users-suspension";
 import {
   deleteUserAction,
   demoteFromAdminAction,
   promoteToAdminAction,
-  revokeAllSessionsAction,
-  suspendUserAction,
-  unsuspendUserAction,
-} from "@/features/admin/mutations-users";
+} from "@/features/admin/mutations-users-roles";
 import {
   ADMIN_USERS_PATH,
   getAdminStartImpersonationPath,
