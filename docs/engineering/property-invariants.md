@@ -334,6 +334,13 @@ test.
   baseline (import+setup dominate at ~69% overhead; each
   extra invocation pays startup and loses worker overlap).
   Single `vp test run tests/unit/` invocation stays.
+  Runtime measurement attempt (2026-12-10): `next build`
+  OOM-aborts on this box (Rust allocator, exit
+  -1073740791 at ~38s) and Shrike type-aware exceeds 270s
+  without emitting, so no web-app runtime metric (TTFB,
+  bundle, browser) is obtainable here — evidenced claims
+  remain dev-workflow only; a runtime claim needs a
+  successful build artifact on a roomier machine.
   Full `npm run check` re-measured warm at 46.5s (vs the 53.3s
   two-stage record; delta is cache warmth on repeated runs, not a
   config change). Note the tenant-boundary audit allowlist is keyed
