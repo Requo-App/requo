@@ -1,66 +1,36 @@
 "use client";
 
-import {
-  useCallback,
-  useEffect,
-  useMemo,
-  useState,
-  useSyncExternalStore,
-} from "react";
+import { useCallback, useMemo } from "react";
 import { useChat } from "@ai-sdk/react";
 import { type UIMessage } from "ai";
-import { MessageSquarePlus, RotateCcw } from "lucide-react";
 
-import { Button } from "@/components/ui/button";
-import { MobileHeaderSlot, mobileNavbarIconButtonClassName } from "@/components/shell/mobile-header-slot";
-import { ChatComposer } from "@/components/shared/chat/chat-composer";
 import {
   AttachmentChips,
   AttachmentPickerButton,
 } from "@/components/shared/chat/chat-attachment-picker";
-import {
-  readFilesAsDataAttachments,
-} from "@/components/shared/chat/attachment-text";
-import { ChatJumpToLatest } from "@/components/shared/chat/chat-jump-to-latest";
-import { ChatStatusLine } from "@/components/shared/chat/chat-status-line";
-import { toast } from "@/components/shared/notify";
 import { useChatScroll } from "@/components/shared/chat/use-chat-scroll";
 import { getBusinessAssistantPath } from "@/features/businesses/routes";
 import type { PlanTier } from "@/lib/plans/plans";
-import { AssistantHistoryPanel } from "@/features/assistant/components/assistant-history-panel";
-import {
-  notifyAssistantHistoryChanged,
-} from "@/features/assistant/components/assistant-history-cache";
-import {
-  confirmAssistantToolAction,
-} from "@/features/assistant/actions";
-import { UpgradePrompt } from "@/features/entitlements/components/upgrade-prompt";
-import {
-  historyToUIMessages,
-  type AssistantHistoryRow,
-} from "@/features/assistant/components/message-mapping";
-import {
-  getLiveChatVersion,
-  markConversationAnnounced,
-  markConversationAutoSent,
-  resolveLiveConversation,
-  setConversationDraft,
-  setConversationLimitMessage,
-  startNewConversation,
-  subscribeToLiveChat,
-} from "@/features/assistant/live-chat-store";
+import { startNewConversation } from "@/features/assistant/live-chat-store";
+import type { AssistantHistoryRow } from "@/features/assistant/components/message-mapping";
 
 import {
   findActiveTool,
-  friendlyAssistantError,
   toolLabel,
   toTurnBlocks,
 } from "./assistant-chat-utils";
+import { UserTurn, AssistantTurn } from "./assistant-chat-turns";
+import { AssistantChatHeader } from "./assistant-chat-header";
+import { AssistantChatEmptyState } from "./assistant-chat-empty";
+import { AssistantChatFooter } from "./assistant-chat-footer";
+import { AssistantChatExtras } from "./assistant-chat-extras";
+import { useAssistantActions } from "./use-assistant-actions";
+import { useAssistantConversationState } from "./use-assistant-conversation";
 import {
-  RecentConversations,
-  UserTurn,
-  AssistantTurn,
-} from "./assistant-chat-turns";
+  useAssistantAutoPrompt,
+  useAssistantHistoryAnnounce,
+  useAssistantUrlSync,
+} from "./use-assistant-sync";
 
 type AssistantChatProps = {
   businessSlug: string;
@@ -101,70 +71,23 @@ export function AssistantChat({
   initialMessages,
   autoPrompt,
 }: AssistantChatProps) {
-  const [confirmingId, setConfirmingId] = useState<string | null>(null);
-  // Selected files live in local state (File objects can't survive the
-  // module-level conversation store) and ride the next send only.
-  const [files, setFiles] = useState<File[]>([]);
-  const [attachError, setAttachError] = useState<string | null>(null);
   const assistantPath = getBusinessAssistantPath(businessSlug);
-
-  /**
-   * The conversation itself lives outside React (`live-chat-store`), so a route
-   * refresh, a server action, or a trip to another dashboard page cannot throw
-   * away the transcript or cut off a stream. Coming back through the sidebar
-   * reopens whatever was last open in this business.
-   */
-  const [conversation, setConversation] = useState(() =>
-    resolveLiveConversation({
-      userId,
-      businessSlug,
-      sessionId,
-      // A `?q=` hand-off from the dashboard is a new question, not a resume.
-      preferNew: Boolean(autoPrompt),
-      // Read lazily: the server transcript is only touched when a conversation
-      // has to be built from scratch — a live one always outranks a snapshot.
-      history: () => initialMessages,
-    }),
-  );
-
-  // Store writes (a minted session, composer text, a plan-limit notice) happen
-  // outside React state, so re-render on the store's version instead.
-  useSyncExternalStore(
-    subscribeToLiveChat,
-    getLiveChatVersion,
-    getLiveChatVersion,
-  );
-
-  const conversationKey = conversation.key;
-  const activeSessionId = conversation.sessionId;
-  const input = conversation.draft;
-  const limitMessage = conversation.limitMessage;
-
-  const setInput = useCallback(
-    (value: string) => setConversationDraft(conversationKey, value),
-    [conversationKey],
-  );
-
-  const setLimitMessage = useCallback(
-    (value: string | null) =>
-      setConversationLimitMessage(conversationKey, value),
-    [conversationKey],
-  );
-
-  // The URL can point at a different conversation than the one on screen — the
-  // history panel links to `?session=…`, and a reload arrives cold. Adopt it in
-  // place rather than remounting the surface.
-  useEffect(() => {
-    const next = resolveLiveConversation({
-      userId,
-      businessSlug,
-      sessionId,
-      history: () => initialMessages,
-    });
-    // Syncing the router's URL — an external system — into the mounted surface.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setConversation((current) => (current === next ? current : next));
-  }, [businessSlug, initialMessages, sessionId, userId]);
+  const {
+    activeSessionId,
+    conversation,
+    conversationKey,
+    input,
+    limitMessage,
+    setConversation,
+    setInput,
+    setLimitMessage,
+  } = useAssistantConversationState({
+    autoPrompt,
+    businessSlug,
+    initialMessages,
+    sessionId,
+    userId,
+  });
 
   const { messages, sendMessage, regenerate, status, error, setMessages, stop } =
     useChat<UIMessage>({ chat: conversation.chat });
@@ -203,66 +126,26 @@ export function AssistantChat({
       streaming: isLoading,
     });
 
-  const refreshFromSession = useCallback(async () => {
-    const id = activeSessionId;
-    if (!id) return;
-    const response = await fetch(
-      `/api/ai/assistant/session/${id}?businessSlug=${businessSlug}`,
-    );
-    if (!response.ok) return;
-    const data = await response.json();
-    setMessages(historyToUIMessages(data.messages ?? []));
-  }, [activeSessionId, businessSlug, setMessages]);
-
-  /**
-   * Read at send time rather than captured once, so the session id minted by
-   * the first send is attached to every message after it.
-   */
-  const requestBody = useCallback(
-    () => ({
-      businessSlug,
-      sessionId: activeSessionId ?? undefined,
-    }),
-    [activeSessionId, businessSlug],
-  );
-
-  const handleSend = useCallback(
-    (text: string) => {
-      if (isLoading) return;
-      const attached = files;
-      setInput("");
-      setFiles([]);
-      setAttachError(null);
-      setLimitMessage(null);
-      if (attached.length === 0) {
-        void sendMessage({ text }, { body: requestBody() });
-      } else {
-        // Files travel as data URLs in the JSON body (never as message
-        // parts), so history never re-sends bytes. The server parses them
-        // for this turn only.
-        void (async () => {
-          try {
-            const attachments = await readFilesAsDataAttachments(attached);
-            void sendMessage({ text }, { body: { ...requestBody(), attachments } });
-          } catch {
-            setAttachError("Couldn't read those files. Try again.");
-            setInput(text);
-          }
-        })();
-      }
-      // Deliberate, smooth — acknowledges the reader's own send.
-      scrollToLatestSmooth();
-    },
-    [
-      files,
-      isLoading,
-      requestBody,
-      scrollToLatestSmooth,
-      sendMessage,
-      setInput,
-      setLimitMessage,
-    ],
-  );
+  const {
+    attachError,
+    confirmingId,
+    files,
+    handleCancel,
+    handleConfirm,
+    handleSend,
+    requestBody,
+    setAttachError,
+    setFiles,
+  } = useAssistantActions({
+    activeSessionId,
+    businessSlug,
+    isLoading,
+    scrollToLatestSmooth,
+    sendMessage,
+    setInput,
+    setLimitMessage,
+    setMessages,
+  });
 
   const composerActions = (
     <AttachmentPickerButton
@@ -294,115 +177,38 @@ export function AssistantChat({
   const handleNewChat = useCallback(() => {
     stop();
     setConversation(startNewConversation({ userId, businessSlug }));
-  }, [businessSlug, stop, userId]);
+  }, [businessSlug, setConversation, stop, userId]);
 
-  /**
-   * Keep the URL on the live conversation, as a search param on this same
-   * route. A path change (the old `/assistant/chat/<id>`) leaves the router's
-   * canonical URL disagreeing with the mounted page, and the next refresh
-   * settles that by swapping the page segment out from under an open stream.
-   * Rewriting in place also drops `?q=`, so a reload cannot resend a hand-off.
-   *
-   * No dependency list on purpose: the guard is two string reads, and the URL
-   * changes underneath this surface (sidebar link, history traversal) without
-   * any prop or store value changing.
-   */
-  useEffect(() => {
-    // A render that lands while the router is already on another page must not
-    // drag the URL back to the Assistant.
-    if (window.location.pathname !== assistantPath) return;
-    const target = activeSessionId
-      ? `${assistantPath}?session=${activeSessionId}`
-      : assistantPath;
-    if (`${window.location.pathname}${window.location.search}` === target) {
-      return;
-    }
-    window.history.replaceState(null, "", target);
-  });
+  useAssistantUrlSync({ assistantPath, activeSessionId });
 
-  // Deliver a prompt handed over from the dashboard home box without a second
-  // user action. The flag belongs to the conversation, so a remount mid-send
-  // cannot fire it twice.
-  useEffect(() => {
-    if (!autoPrompt || conversation.autoSent || status !== "ready") return;
-    markConversationAutoSent(conversationKey);
-    if (messages.length > 0) return;
-    void sendMessage({ text: autoPrompt }, { body: requestBody() });
-  }, [
+  useAssistantAutoPrompt({
     autoPrompt,
     conversation,
     conversationKey,
-    messages.length,
+    messages,
     requestBody,
     sendMessage,
     status,
-  ]);
+  });
 
-  // Let the history panel pick up new titles and ordering once a turn lands.
-  useEffect(() => {
-    if (status !== "ready" || messages.length <= conversation.announced) return;
-    markConversationAnnounced(conversationKey, messages.length);
-    notifyAssistantHistoryChanged();
-  }, [conversation, conversationKey, messages.length, status]);
-
-  const handleDecision = useCallback(
-    async (confirmationId: string, decision: "approved" | "rejected") => {
-      const id = activeSessionId;
-      if (!id) return;
-      setConfirmingId(confirmationId);
-      const result = await confirmAssistantToolAction({
-        businessSlug,
-        sessionId: id,
-        confirmationId,
-        decision,
-      });
-      setConfirmingId(null);
-      await refreshFromSession();
-
-      // A refused operation comes back as `ok: false` with the reason. The
-      // transcript shows it, but the owner also needs to see why nothing
-      // happened.
-      if ("ok" in result && result.ok === false) {
-        toast.error(result.error);
-      }
-    },
-    [activeSessionId, businessSlug, refreshFromSession],
-  );
-
-  const handleConfirm = useCallback(
-    (confirmationId: string) => void handleDecision(confirmationId, "approved"),
-    [handleDecision],
-  );
-
-  const handleCancel = useCallback(
-    (confirmationId: string) => void handleDecision(confirmationId, "rejected"),
-    [handleDecision],
-  );
+  useAssistantHistoryAnnounce({
+    conversation,
+    conversationKey,
+    messages,
+    status,
+  });
 
   return (
     <div className="flex min-h-0 flex-1 flex-col" data-assistant-pane="">
       {/* New chat on the left, history on the right. Portals into the
           mobile navbar below `lg`. */}
-      <MobileHeaderSlot desktopClassName="flex items-center justify-between gap-2 px-3 pt-3 md:px-6">
-        <Button
-          aria-label="New chat"
-          title="New chat"
-          disabled={isEmpty}
-          onClick={handleNewChat}
-          size="sm"
-          className={mobileNavbarIconButtonClassName}
-          type="button"
-          variant="ghost"
-        >
-          <MessageSquarePlus data-icon="inline-start" />
-          <span className="hidden lg:inline">New chat</span>
-        </Button>
-        <AssistantHistoryPanel
-          activeSessionId={activeSessionId}
-          businessSlug={businessSlug}
-          userId={userId}
-        />
-      </MobileHeaderSlot>
+      <AssistantChatHeader
+        activeSessionId={activeSessionId}
+        businessSlug={businessSlug}
+        isEmpty={isEmpty}
+        onNewChat={handleNewChat}
+        userId={userId}
+      />
 
       {/* Transcript fills the pane; the composer overlays the bottom so only
           the input box covers messages. */}
@@ -416,27 +222,17 @@ export function AssistantChat({
         >
           <div className="chat-stage-transcript-inner mx-auto flex w-full max-w-3xl flex-1 flex-col gap-7 pt-6 pb-2">
             {isEmpty ? (
-              <div className="motion-card-enter my-auto flex w-full flex-col items-center gap-5 py-6 text-center">
-                <p className="text-xl font-medium tracking-tight text-balance sm:text-2xl">
-                  How can I help with your business?
-                </p>
-                <div className="w-full">
-                  {composerChips}
-                  <ChatComposer
-                    actions={composerActions}
-                    ariaLabel="Message the assistant"
-                    autoFocus
-                    busy={isLoading}
-                    maxLength={2000}
-                    onStop={stop}
-                    onSubmit={handleSend}
-                    onValueChange={setInput}
-                    placeholder="Ask about inquiries, quotes, or customers"
-                    value={input}
-                  />
-                </div>
-                <RecentConversations businessSlug={businessSlug} userId={userId} />
-              </div>
+              <AssistantChatEmptyState
+                businessSlug={businessSlug}
+                composerActions={composerActions}
+                composerChips={composerChips}
+                handleSend={handleSend}
+                input={input}
+                isLoading={isLoading}
+                setInput={setInput}
+                stop={stop}
+                userId={userId}
+              />
             ) : null}
 
             {blocks.map((block) =>
@@ -455,58 +251,31 @@ export function AssistantChat({
               ),
             )}
 
-            {statusLabel ? <ChatStatusLine label={statusLabel} /> : null}
-
-            {limitMessage ? (
-              <UpgradePrompt
-                description={limitMessage}
-                plan={plan}
-                size="md"
-                upgradeAction={{
-                  userId,
-                  businessId,
-                  businessSlug,
-                  currentPlan: plan,
-                }}
-                variant="card"
-              />
-            ) : null}
-
-            {error && !limitMessage ? (
-              <div className="flex items-center gap-2 text-sm text-destructive-ink" role="alert">
-                <p>{friendlyAssistantError(error.message || "")}</p>
-                <Button
-                  aria-label="Retry response"
-                  onClick={() => void regenerate()}
-                  size="icon-xs"
-                  type="button"
-                  variant="ghost"
-                >
-                  <RotateCcw />
-                </Button>
-              </div>
-            ) : null}
+            <AssistantChatExtras
+              businessId={businessId}
+              businessSlug={businessSlug}
+              errorMessage={error && !limitMessage ? error.message : null}
+              limitMessage={limitMessage}
+              onRetry={() => void regenerate()}
+              plan={plan}
+              statusLabel={statusLabel}
+              userId={userId}
+            />
           </div>
         </div>
 
         {!isEmpty ? (
-          <div className="chat-composer-footer z-10 px-3 pt-2 pb-[max(1rem,env(safe-area-inset-bottom))] md:px-6">
-            {detached ? <ChatJumpToLatest onJump={jumpToLatest} /> : null}
-            <div className="mx-auto w-full max-w-3xl">
-              {composerChips}
-              <ChatComposer
-                actions={composerActions}
-                ariaLabel="Message the assistant"
-                busy={isLoading}
-                maxLength={2000}
-                onStop={stop}
-                onSubmit={handleSend}
-                onValueChange={setInput}
-                placeholder="Ask about inquiries, quotes, or customers"
-                value={input}
-              />
-            </div>
-          </div>
+          <AssistantChatFooter
+            composerActions={composerActions}
+            composerChips={composerChips}
+            detached={detached}
+            handleSend={handleSend}
+            input={input}
+            isLoading={isLoading}
+            jumpToLatest={jumpToLatest}
+            setInput={setInput}
+            stop={stop}
+          />
         ) : null}
 
         <div aria-hidden="true" />
@@ -514,4 +283,3 @@ export function AssistantChat({
     </div>
   );
 }
-
