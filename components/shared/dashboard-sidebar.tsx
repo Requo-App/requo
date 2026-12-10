@@ -2,24 +2,14 @@
 
 import {
   useCallback,
-  useEffect,
-  useRef,
   useState,
-  useSyncExternalStore,
   type ReactNode,
 } from "react";
 import {
   ArrowLeft,
-  Search,
-  Settings,
-  X,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { SettingsModal } from "./settings-modal";
-import { CloseButton } from "@/components/shared/close-button";
-import { Button } from "@/components/ui/button";
-import { DashboardTeamMenu } from "./dashboard-team-menu";
-import { DashboardUserMenu } from "./dashboard-user-menu";
 
 /**
  * Collapsible navigation panel with two presentations:
@@ -39,20 +29,18 @@ import { DashboardUserMenu } from "./dashboard-user-menu";
 
 import { GroupedNavRows, NavRows } from "./dashboard-sidebar-nav-rows";
 import {
-  Collapsible,
   NavItem,
-  SidebarTriggerIcon,
 } from "./dashboard-sidebar-nav-item";
 import {
   DASHBOARD_NAV,
-  getServerShortcutHint,
-  getShortcutHint,
-  subscribeToPlatform,
   type DashboardNavGroup,
   type DashboardNavItem,
   type DashboardNavKey,
 } from "./dashboard-sidebar-shared";
 
+import { useSidebarSearch } from "./use-sidebar-search";
+import { DashboardSidebarHeader } from "./dashboard-sidebar-header";
+import { DashboardSidebarFooter } from "./dashboard-sidebar-footer";
 
 export type { DashboardNavGroup, DashboardNavItem } from "./dashboard-sidebar-shared";
 
@@ -115,78 +103,36 @@ export function DashboardSidebar({
    */
   backLink?: { href: string; label: string };
 } = {}) {
-  const [collapsedState, setCollapsed] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [suppressUserHover, setSuppressUserHover] = useState(false);
-  const [searchActive, setSearchActive] = useState(false);
-  const [query, setQuery] = useState("");
-  const shortcutHint = useSyncExternalStore(
-    subscribeToPlatform,
-    getShortcutHint,
-    getServerShortcutHint,
-  );
-  const searchTriggerRef = useRef<HTMLButtonElement>(null);
-  const searchFieldRef = useRef<HTMLDivElement>(null);
-  const searchInputRef = useRef<HTMLInputElement>(null);
-  const collapsed = mobile ? false : collapsedState;
+  const {
+    activateSearch,
+    collapsed,
+    collapsedState,
+    deactivateSearch,
+    matches,
+    normalizedQuery,
+    query,
+    searchActive,
+    searchFieldRef,
+    searchInputRef,
+    searchTriggerRef,
+    secondaryMatch,
+    setCollapsed,
+    setQuery,
+    setSuppressUserHover,
+    shortcutHint,
+    suppressUserHover,
+  } = useSidebarSearch({ mobile, onQuickSearch });
   // The inset presentation belongs to the desktop shell; the mobile drawer
   // keeps the panel's padding and nav inset.
   const railInset = inset && !mobile;
-  const normalizedQuery = query.trim().toLocaleLowerCase();
-  const matches = (label: string) => label.toLocaleLowerCase().includes(normalizedQuery);
-  const secondaryMatch = matches("Settings");
 
-  const activateSearch = useCallback(() => {
-    if (onQuickSearch) {
-      onQuickSearch();
-      return;
-    }
-    if (!mobile) setCollapsed(false);
-    setSearchActive(true);
-  }, [mobile, onQuickSearch]);
-
-  const deactivateSearch = useCallback((restoreFocus: boolean) => {
-    setQuery("");
-    setSearchActive(false);
-    if (restoreFocus) {
-      window.requestAnimationFrame(() => searchTriggerRef.current?.focus());
-    }
-  }, []);
-
-  useEffect(() => {
-    if (!searchActive) return;
-    const frame = window.requestAnimationFrame(() => searchInputRef.current?.focus());
-    return () => window.cancelAnimationFrame(frame);
-  }, [searchActive]);
-
-  useEffect(() => {
-    if (!searchActive) return;
-
-    const onOutsideClick = (event: MouseEvent) => {
-      const target = event.target;
-      if (target instanceof Node && searchFieldRef.current?.contains(target)) return;
-      deactivateSearch(false);
-    };
-
-    document.addEventListener("click", onOutsideClick);
-    return () => document.removeEventListener("click", onOutsideClick);
-  }, [deactivateSearch, searchActive]);
-
-  useEffect(() => {
-    // The main shell mounts the global command menu, which owns ⌘/Ctrl+K.
-    // Settings and admin have no command menu, so their sidebar search takes it.
-    if (onQuickSearch) return;
-
-    const onShortcut = (event: KeyboardEvent) => {
-      if (event.key.toLocaleLowerCase() === "k" && (event.metaKey || event.ctrlKey)) {
-        event.preventDefault();
-        activateSearch();
-      }
-    };
-
-    window.addEventListener("keydown", onShortcut);
-    return () => window.removeEventListener("keydown", onShortcut);
-  }, [activateSearch, onQuickSearch]);
+  const handleToggleCollapse = useCallback(() => {
+    const isExpanding = collapsedState;
+    if (!isExpanding) deactivateSearch(false);
+    setCollapsed(!collapsedState);
+    setSuppressUserHover(isExpanding);
+  }, [collapsedState, deactivateSearch, setCollapsed, setSuppressUserHover]);
 
   return (
     <aside
@@ -226,125 +172,25 @@ export function DashboardSidebar({
         className,
       )}
     >
-      {/* Pinned header: the business profile and search stay put while only
-          the primary nav below scrolls. The rail supplies the 8px outer inset;
-          the top slot owns its own inner 8px padding so its hover fill starts
-          at the rail edge while labels still line up with the nav rows. In the
-          collapsed rail, the compact slot sits above the toggle. */}
-      <div className="flex w-full shrink-0 flex-col gap-1">
-        <div
-          className={cn(
-            "flex w-full items-center gap-2",
-            collapsed ? "flex-col justify-center" : "h-14",
-          )}
-        >
-          <div
-            className={cn(
-              "min-w-0",
-              collapsed ? "flex w-full justify-center" : "flex-1",
-              // The built-in user menu has no inner padding of its own.
-              !collapsed && !topSlot && "px-2",
-            )}
-          >
-            {topSlot ? (
-              <div className="w-full min-w-0">{topSlot}</div>
-            ) : (
-              <DashboardUserMenu
-                collapsed={collapsed}
-                suppressHover={suppressUserHover}
-                onHoverSuppressionEnd={() => setSuppressUserHover(false)}
-                avatarClassName={flat ? "bg-sidebar-accent" : undefined}
-              />
-            )}
-          </div>
-          {mobile ? (
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-xs"
-              aria-label="Close sidebar"
-              onClick={onClose}
-              className="shrink-0 text-muted-foreground hover:text-foreground"
-            >
-              <X className="size-4" aria-hidden />
-            </Button>
-          ) : (
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-xs"
-              aria-label="Toggle sidebar"
-              aria-expanded={!collapsed}
-              title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-              onClick={() => {
-                const isExpanding = collapsedState;
-                if (!isExpanding) deactivateSearch(false);
-                setCollapsed(!collapsedState);
-                setSuppressUserHover(isExpanding);
-              }}
-              className="size-9 shrink-0 text-muted-foreground hover:text-foreground"
-            >
-              <SidebarTriggerIcon collapsed={collapsed} />
-            </Button>
-          )}
-        </div>
-
-        {/* Quick search */}
-        {!flat &&
-          (searchActive && !collapsed ? (
-            <div
-              ref={searchFieldRef}
-              className="flex h-8 w-full items-center gap-2 rounded-lg bg-sidebar-accent px-2 ring-2 ring-inset ring-sidebar-ring/40"
-            >
-              <Search
-                className="size-4 shrink-0 text-muted-foreground"
-                aria-hidden
-              />
-              <input
-                ref={searchInputRef}
-                type="search"
-                aria-label="Filter navigation"
-                value={query}
-                onChange={(event) => setQuery(event.target.value)}
-                onKeyDown={(event) => {
-                  if (event.key === "Escape") {
-                    event.preventDefault();
-                    deactivateSearch(true);
-                  }
-                }}
-                placeholder="Search navigation…"
-                className="min-w-0 flex-1 bg-transparent text-sm text-foreground outline-none placeholder:text-muted-foreground"
-              />
-              <CloseButton
-                size="2xs"
-                aria-label="Clear navigation search"
-                onClick={() => deactivateSearch(true)}
-                className="bg-sidebar-accent"
-              />
-            </div>
-          ) : (
-            <button
-              ref={searchTriggerRef}
-              type="button"
-              aria-label="Search"
-              title={collapsed ? "Search" : undefined}
-              onClick={activateSearch}
-              className={cn(
-                "flex h-8 w-full cursor-pointer items-center rounded-lg bg-sidebar-accent px-2 text-muted-foreground",
-                "transition-[background-color,color] shell-sidebar-motion hover:bg-sidebar-accent/70 hover:text-foreground",
-                collapsed ? "gap-0" : "gap-2",
-              )}
-            >
-              <Search className="size-4 shrink-0" aria-hidden />
-              <Collapsible collapsed={collapsed} className="flex-1">
-                <span className="flex w-full min-w-0 items-center justify-between gap-2">
-                  <span className="truncate text-sm font-medium">Search</span>
-                  <span className="shrink-0 text-xs">{shortcutHint}</span>
-                </span>
-              </Collapsible>
-            </button>
-          ))}
-      </div>
+      <DashboardSidebarHeader
+        collapsed={collapsed}
+        flat={flat}
+        mobile={mobile}
+        onActivateSearch={activateSearch}
+        onClose={onClose}
+        onDeactivateSearch={deactivateSearch}
+        onHoverSuppressionEnd={() => setSuppressUserHover(false)}
+        onQueryChange={setQuery}
+        onToggleCollapse={handleToggleCollapse}
+        query={query}
+        searchActive={searchActive}
+        searchFieldRef={searchFieldRef}
+        searchInputRef={searchInputRef}
+        searchTriggerRef={searchTriggerRef}
+        shortcutHint={shortcutHint}
+        suppressUserHover={suppressUserHover}
+        topSlot={topSlot}
+      />
 
       {/* Primary nav scroller — the only scroll region in the rail. The
           header (switcher + search) above and the footer below stay pinned
@@ -402,67 +248,16 @@ export function DashboardSidebar({
         </nav>
       </div>
 
-      <div
-        className={cn(
-          "mt-auto flex w-full shrink-0 flex-col gap-2",
-          collapsed && "items-start",
-        )}
-      >
-        {/* Settings stays pinned to the bottom of the nav column. */}
-        {hideSecondaryNav ? null : (
-          <nav
-            className={cn(
-              "flex w-full flex-col gap-1",
-              collapsed && "items-start",
-            )}
-          >
-            {matches("Settings") &&
-              (settingsHref ? (
-                <NavItem
-                  icon={Settings}
-                  label="Settings"
-                  collapsed={collapsed}
-                  inset={railInset}
-                  href={settingsHref}
-                />
-              ) : (
-                <NavItem
-                  icon={Settings}
-                  label="Settings"
-                  collapsed={collapsed}
-                  inset={railInset}
-                  onClick={() => setSettingsOpen(true)}
-                />
-              ))}
-          </nav>
-        )}
-
-        {/* Team card → opens the profile menu next to the sidebar. Stays
-            mounted when collapsed: expanded-only rows hide via
-            `group-data-[collapsed=true]/sidebar`, avatar-only collapsed
-            triggers do the reverse. */}
-        {bottomSlot ? (
-          <div
-            className={cn(
-              "w-full min-w-0",
-              collapsed && "flex w-9 justify-center",
-            )}
-          >
-            {bottomSlot}
-          </div>
-        ) : (
-          <div className="flex w-full flex-col gap-2">
-            <div
-              aria-hidden="true"
-              className="w-full border-t border-sidebar-border group-data-[collapsed=true]/sidebar:hidden"
-            />
-            <DashboardTeamMenu
-              collapsed={collapsed}
-              className={flat ? "!bg-sidebar-accent" : undefined}
-            />
-          </div>
-        )}
-      </div>
+      <DashboardSidebarFooter
+        bottomSlot={bottomSlot}
+        collapsed={collapsed}
+        flat={flat}
+        hideSecondaryNav={hideSecondaryNav}
+        matches={matches}
+        onOpenSettings={() => setSettingsOpen(true)}
+        railInset={railInset}
+        settingsHref={settingsHref}
+      />
 
       <SettingsModal
         isOpen={settingsOpen}
