@@ -72,8 +72,12 @@ export const ACTION_ALLOWLIST: Readonly<Record<string, string>> = {
     "Admin user suspension mutations run audit-log transactions directly; per-module split of the former mutations-users.ts entry point.",
   "features/agent/actions-discard.ts":
     "Public Agent proposal discard reads sessions before a business context exists; per-module split of the former single actions.ts entry point.",
-  "features/agent/actions-proposal.ts":
-    "Public Agent proposal approval reads sessions before a business context exists; per-module split of the former single actions.ts entry point.",
+  "features/agent/actions-proposal-complete.ts":
+    "Public Agent proposal approval completes the session and persists the transcript directly; per-module split of the former actions-proposal.ts entry point.",
+  "features/agent/actions-proposal-consume.ts":
+    "Public Agent proposal approval reads sessions before a business context exists; per-module split of the former actions-proposal.ts entry point.",
+  "features/agent/actions-proposal-submit.ts":
+    "Public Agent proposal approval resolves the business and service forms directly; per-module split of the former actions-proposal.ts entry point.",
   "features/agent/actions-session.ts":
     "Public Agent session bootstrap reads agent sessions before a business context exists; per-module split of the former single actions.ts entry point.",
   "features/business-members/actions.ts":

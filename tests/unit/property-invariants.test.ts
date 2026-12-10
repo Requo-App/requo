@@ -237,6 +237,23 @@ import {
   type CacheKeyComponents,
 } from "@/lib/ai/ai-cache";
 import { belongsToNewerWindow } from "@/lib/ai/cache-layer";
+import {
+  deleteFromMemory,
+  getFromMemory,
+  getMemoryEntry,
+  setInMemory,
+  setInMemoryUntil,
+} from "@/lib/ai/cache-layer-memory";
+import { getBusinessRoleSortExpression } from "@/lib/db/business-access-types";
+import {
+  createEmptyBusinessOverviewData,
+  getFutureUtcDateString as getOverviewFutureUtcDateString,
+  overviewQueueItemLimit,
+} from "@/features/businesses/queries-overview";
+import {
+  DEFAULT_BLOCK_CONTENT,
+  makeSingletonBlock,
+} from "@/features/settings/email-templates-defaults";
 import { diffCatalogAgainstLive } from "@/lib/ai/catalog-drift";
 import {
   EMBEDDING_MAX_ATTEMPTS_READ,
@@ -8718,7 +8735,6 @@ describe("email template normalization invariants (round 67)", () => {
   });
 });
 
-
 describe("capacity cache-key invariants (round 68)", () => {
   it("model-scoped keys are the exact cap:<dimension>:<modelId> compositions", () => {
     fc.assert(
@@ -11054,5 +11070,639 @@ describe("ConfigError formatting invariants (round 69)", () => {
     expect(first.issues).not.toBe(second.issues);
     expect(new ConfigError("", []).message).toBe("");
     expect(new ConfigError("", ["a"]).message).toBe("\n  - a");
+  });
+});
+
+describe("business role sort SQL invariants (round 70)", () => {
+  function roleSortSqlText(fragment: unknown): string {
+    const chunks = (fragment as { queryChunks?: unknown[] }).queryChunks ?? [];
+    return chunks
+      .map((chunk) =>
+        typeof chunk === "object" &&
+        chunk !== null &&
+        "value" in chunk &&
+        Array.isArray((chunk as { value: unknown }).value)
+          ? (chunk as { value: string[] }).value.join("")
+          : "?",
+      )
+      .join("");
+  }
+
+  it("encodes owner < manager < everyone else deterministically", () => {
+    fc.assert(
+      fc.property(fc.record({ ignored: fc.string({ maxLength: 10 }) }), () => {
+        const first = roleSortSqlText(getBusinessRoleSortExpression());
+        const second = roleSortSqlText(getBusinessRoleSortExpression());
+        expect(second).toBe(first);
+        expect(first.trimStart().startsWith("case")).toBe(true);
+        const owner = first.indexOf("'owner'");
+        const manager = first.indexOf("'manager'");
+        const elseAt = first.indexOf("else");
+        expect(owner).toBeGreaterThan(-1);
+        expect(manager).toBeGreaterThan(owner);
+        expect(elseAt).toBeGreaterThan(manager);
+        expect(first).toContain("then 0");
+        expect(first).toContain("then 1");
+        expect(first).toContain("else 2");
+        expect(first).toContain("end");
+      }),
+      { numRuns: NUM_RUNS },
+    );
+  });
+});
+
+describe("in-memory cache layer invariants (round 70)", () => {
+  let cacheSeq = 0;
+
+  it("set/get/entry/delete round-trip values verbatim and overwrites replace them", () => {
+    fc.assert(
+      fc.property(
+        fc.record({
+          keySuffix: fc.string({ maxLength: 12 }),
+          value: fc.oneof(
+            fc.string({ maxLength: 20 }),
+            fc.integer({ min: -1_000_000, max: 1_000_000 }),
+            fc.boolean(),
+            fc.constant(null),
+            fc.record({ nested: fc.string({ maxLength: 8 }) }),
+          ),
+          ttlSeconds: fc.integer({ min: 1, max: 3600 }),
+          replacement: fc.string({ maxLength: 10 }),
+        }),
+        (input) => {
+          cacheSeq += 1;
+          const key = `round70:${cacheSeq}:${input.keySuffix}`;
+          try {
+            expect(getFromMemory(key)).toBeNull();
+            expect(getMemoryEntry(key)).toBeNull();
+            const before = Date.now();
+            setInMemory(key, input.value, input.ttlSeconds);
+            const after = Date.now();
+            expect(getFromMemory(key)).toEqual(input.value);
+            const entry = getMemoryEntry(key);
+            expect(entry?.value).toEqual(input.value);
+            expect(entry?.expiresAt).toBeGreaterThanOrEqual(
+              before + input.ttlSeconds * 1000,
+            );
+            expect(entry?.expiresAt).toBeLessThanOrEqual(
+              after + input.ttlSeconds * 1000,
+            );
+            expect(Object.keys(entry ?? {}).sort()).toEqual([
+              "expiresAt",
+              "value",
+            ]);
+            setInMemory(key, input.replacement, input.ttlSeconds);
+            expect(getFromMemory(key)).toBe(input.replacement);
+            deleteFromMemory(key);
+            expect(getFromMemory(key)).toBeNull();
+            expect(getMemoryEntry(key)).toBeNull();
+            deleteFromMemory(key);
+          } finally {
+            deleteFromMemory(key);
+          }
+        },
+      ),
+      { numRuns: NUM_RUNS },
+    );
+    const identityKey = "round70:identity";
+    const identityValue = { deep: ["x"] };
+    try {
+      setInMemory(identityKey, identityValue, 600);
+      expect(getFromMemory(identityKey)).toBe(identityValue);
+      expect(getMemoryEntry(identityKey)?.value).toBe(identityValue);
+    } finally {
+      deleteFromMemory(identityKey);
+    }
+  });
+
+  it("setInMemoryUntil stores the exact expiry; past-due entries read as absent", () => {
+    fc.assert(
+      fc.property(
+        fc.record({
+          value: fc.string({ maxLength: 16 }),
+          offsetMs: fc.integer({ min: 1000, max: 100_000 }),
+          mode: fc.constantFrom("future", "past"),
+        }),
+        (input) => {
+          cacheSeq += 1;
+          const key = `round70-until:${cacheSeq}`;
+          try {
+            const base = Date.now();
+            const expiresAt =
+              input.mode === "future"
+                ? base + input.offsetMs
+                : base - input.offsetMs;
+            setInMemoryUntil(key, input.value, expiresAt);
+            if (input.mode === "future") {
+              expect(getFromMemory(key)).toBe(input.value);
+              expect(getMemoryEntry(key)?.expiresAt).toBe(expiresAt);
+              expect(getMemoryEntry(key)?.value).toBe(input.value);
+            } else {
+              expect(getFromMemory(key)).toBeNull();
+              expect(getMemoryEntry(key)).toBeNull();
+            }
+          } finally {
+            deleteFromMemory(key);
+          }
+        },
+      ),
+      { numRuns: NUM_RUNS },
+    );
+    const negativeKey = "round70:negative-ttl";
+    try {
+      setInMemory(negativeKey, "x", -60);
+      expect(getFromMemory(negativeKey)).toBeNull();
+      expect(getMemoryEntry(negativeKey)).toBeNull();
+    } finally {
+      deleteFromMemory(negativeKey);
+    }
+  });
+
+  it("treats prototype-flavored and empty keys as ordinary Map keys", () => {
+    fc.assert(
+      fc.property(
+        fc.record({
+          key: fc.constantFrom(
+            "__proto__",
+            "constructor",
+            "toString",
+            "hasOwnProperty",
+            "",
+          ),
+          value: fc.string({ maxLength: 12 }),
+        }),
+        (input) => {
+          try {
+            deleteFromMemory(input.key);
+            expect(getFromMemory(input.key)).toBeNull();
+            setInMemory(input.key, input.value, 600);
+            expect(getFromMemory(input.key)).toBe(input.value);
+            expect(getMemoryEntry(input.key)?.value).toBe(input.value);
+          } finally {
+            deleteFromMemory(input.key);
+          }
+          expect(getFromMemory(input.key)).toBeNull();
+        },
+      ),
+      { numRuns: NUM_RUNS },
+    );
+  });
+});
+
+describe("business overview empty-data invariants (round 70)", () => {
+  const queueKeys = [
+    "overdueInquiries",
+    "expiringSoonQuotes",
+    "newInquiries",
+    "recentAcceptedQuotes",
+    "declinedQuotes",
+    "draftQuotes",
+    "awaitingResponseQuotes",
+  ] as const;
+
+  it("createEmptyBusinessOverviewData returns the exact all-empty shape, fresh per call", () => {
+    fc.assert(
+      fc.property(fc.record({ ignored: fc.string({ maxLength: 10 }) }), () => {
+        const data = createEmptyBusinessOverviewData();
+        expect(Object.keys(data)).toEqual([...queueKeys, "counts"]);
+        for (const key of queueKeys) {
+          expect(data[key]).toEqual([]);
+        }
+        expect(Object.keys(data.counts)).toEqual([...queueKeys]);
+        expect(data.counts).toEqual({
+          overdueInquiries: 0,
+          expiringSoonQuotes: 0,
+          newInquiries: 0,
+          recentAcceptedQuotes: 0,
+          declinedQuotes: 0,
+          draftQuotes: 0,
+          awaitingResponseQuotes: 0,
+        });
+        expect(overviewQueueItemLimit).toBe(4);
+        const again = createEmptyBusinessOverviewData();
+        expect(again).toEqual(data);
+        expect(again).not.toBe(data);
+        expect(again.counts).not.toBe(data.counts);
+        for (const key of queueKeys) {
+          expect(again[key]).not.toBe(data[key]);
+        }
+        data.counts.overdueInquiries = 99;
+        (data.newInquiries as unknown[]).push("leak");
+        expect(again.counts.overdueInquiries).toBe(0);
+        expect(again.newInquiries).toEqual([]);
+      }),
+      { numRuns: NUM_RUNS },
+    );
+  });
+
+  it("overview getFutureUtcDateString lands exactly daysAhead UTC days out; non-finite throws (characterized)", () => {
+    fc.assert(
+      fc.property(
+        fc.record({
+          days: fc.oneof(
+            fc.integer({ min: -2000, max: 2000 }),
+            fc.double({ min: -100, max: 100, noNaN: true }),
+          ),
+        }),
+        ({ days }) => {
+          const before = Date.now();
+          const result = getOverviewFutureUtcDateString(days);
+          const after = Date.now();
+          const accepted = new Set(
+            [before, after].map((t) =>
+              new Date(t + days * DAY_MS).toISOString().slice(0, 10),
+            ),
+          );
+          expect(accepted.has(result)).toBe(true);
+          expect(result).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+        },
+      ),
+      { numRuns: NUM_RUNS },
+    );
+    expect(() => getOverviewFutureUtcDateString(Number.NaN)).toThrow(RangeError);
+    expect(() =>
+      getOverviewFutureUtcDateString(Number.POSITIVE_INFINITY),
+    ).toThrow(RangeError);
+  });
+});
+
+describe("email template default-block factory invariants (round 70 gaps)", () => {
+  it("makeSingletonBlock pins id=type, visible, and delegate-exact content (undefined for blank/unknown)", () => {
+    fc.assert(
+      fc.property(
+        fc.record({
+          type: fc.oneof(
+            fc.constantFrom(...emailBlockTypes),
+            fc.constantFrom("constructor", "__proto__", "toString", "bogus", ""),
+          ),
+          kind: fc.constantFrom("quote", "invoice", "follow-up", "bogus-kind"),
+        }),
+        (input) => {
+          const block = makeSingletonBlock(
+            input.type as EmailBlockType,
+            input.kind as EmailTemplateKind,
+          );
+          const expectedContent = getDefaultContentForBlockType(
+            input.type as EmailBlockType,
+            input.kind as EmailTemplateKind,
+          );
+          expect(Object.keys(block)).toEqual([
+            "id",
+            "type",
+            "content",
+            "visible",
+          ]);
+          expect(block.id).toBe(input.type);
+          expect(block.type).toBe(input.type);
+          expect(block.visible).toBe(true);
+          expect(block.content).toBe(expectedContent || undefined);
+        },
+      ),
+      { numRuns: NUM_RUNS },
+    );
+    expect(makeSingletonBlock("cta")).toEqual({
+      id: "cta",
+      type: "cta",
+      content: "Review quote online",
+      visible: true,
+    });
+    expect(makeSingletonBlock("text")).toEqual({
+      id: "text",
+      type: "text",
+      content: undefined,
+      visible: true,
+    });
+  });
+
+  it("DEFAULT_BLOCK_CONTENT is the exact quote-kind content map", () => {
+    fc.assert(
+      fc.property(
+        fc.record({ type: fc.constantFrom(...emailBlockTypes) }),
+        ({ type }) => {
+          expect(DEFAULT_BLOCK_CONTENT[type]).toBe(
+            getDefaultContentForBlockType(type),
+          );
+        },
+      ),
+      { numRuns: NUM_RUNS },
+    );
+    expect(DEFAULT_BLOCK_CONTENT).toEqual({
+      greeting: "Hi {{customerName}},",
+      intro: "{{businessName}} prepared a quote for you.",
+      text: "",
+      cta: "Review quote online",
+      summary: "",
+      "line-items": "",
+      totals: "",
+      notes: "",
+      "payment-terms": "",
+      signature: "",
+      closing: "Reply to this email if you have any questions.",
+      divider: "",
+      spacer: "",
+    });
+    expect(Object.keys(DEFAULT_BLOCK_CONTENT)).toEqual([...emailBlockTypes]);
+  });
+});
+
+describe("provider error predicate invariants (round 70 gaps)", () => {
+  const OVERSIZED_PATTERNS_70 = [
+    "request too large",
+    "too many tokens",
+    "context length",
+    "context_length",
+    "maximum context",
+    "max_tokens_exceeded",
+    "input too long",
+    "prompt too long",
+    "exceeds the maximum",
+    "context window",
+  ];
+  const MODEL_NOT_FOUND_PATTERNS_70 = [
+    "model_not_found",
+    "model does not exist",
+    "no such model",
+    "unknown model",
+    "invalid model",
+    "model_not_available",
+    "not a valid model",
+    "does not exist",
+    "model not found",
+  ];
+  const DAY_SCOPE_PATTERNS_70 = [
+    "daily",
+    "per day",
+    "per-day",
+    "rpd",
+    "tpd",
+    "day quota",
+    "daily quota",
+    "quota per day",
+    "requests per day",
+    "tokens per day",
+    "monthly",
+    "per month",
+    "neurons",
+    "neuron",
+  ];
+
+  it("isModelNotFoundError honors status 404 alone; isOversizedError has no status shortcut", () => {
+    fc.assert(
+      fc.property(
+        fc.record({
+          statusMode: fc.constantFrom("none", "status"),
+          status: fc.integer({ min: 100, max: 599 }),
+          fragment: fc.constantFrom(
+            "zz neutral",
+            "model_not_found zz",
+            "prompt too long zz",
+            "context window zz",
+          ),
+        }),
+        (input) => {
+          const props: Record<string, unknown> = {};
+          let extracted: number | null = null;
+          if (input.statusMode === "status") {
+            props.status = input.status;
+            extracted = input.status;
+          }
+          const error = Object.assign(new Error(input.fragment), props);
+          const haystack = input.fragment.toLowerCase();
+          expect(isModelNotFoundError(error)).toBe(
+            extracted === 404 ||
+              MODEL_NOT_FOUND_PATTERNS_70.some((p) => haystack.includes(p)),
+          );
+          expect(isOversizedError(error)).toBe(
+            OVERSIZED_PATTERNS_70.some((p) => haystack.includes(p)),
+          );
+        },
+      ),
+      { numRuns: NUM_RUNS },
+    );
+    for (const pattern of OVERSIZED_PATTERNS_70) {
+      expect(isOversizedError(new Error(pattern))).toBe(true);
+    }
+    expect(
+      isOversizedError(Object.assign(new Error("zz"), { status: 413 })),
+    ).toBe(false);
+    expect(
+      isOversizedError(Object.assign(new Error("zz"), { status: 404 })),
+    ).toBe(false);
+    expect(
+      isModelNotFoundError(Object.assign(new Error("zz"), { status: 404 })),
+    ).toBe(true);
+    expect(
+      isModelNotFoundError(
+        Object.assign(new Error("zz"), { statusCode: 404 }),
+      ),
+    ).toBe(true);
+    expect(
+      isModelNotFoundError(
+        Object.assign(new Error("zz"), { error: { status: 404 } }),
+      ),
+    ).toBe(true);
+  });
+
+  it("classifyExhaustionScope is day exactly for day-scope patterns", () => {
+    fc.assert(
+      fc.property(
+        fc.record({
+          fragment: fc.oneof(
+            fc.constantFrom(...DAY_SCOPE_PATTERNS_70),
+            fc.constant("zz neutral"),
+            fc.constant("per minute rate limit"),
+          ),
+          placement: fc.constantFrom("message", "body"),
+        }),
+        (input) => {
+          const error =
+            input.placement === "message"
+              ? new Error(input.fragment)
+              : Object.assign(new Error("zz"), { body: input.fragment });
+          const expected = DAY_SCOPE_PATTERNS_70.some((p) =>
+            input.fragment.toLowerCase().includes(p),
+          )
+            ? "day"
+            : "minute";
+          expect(classifyExhaustionScope(error)).toBe(expected);
+        },
+      ),
+      { numRuns: NUM_RUNS },
+    );
+    for (const pattern of DAY_SCOPE_PATTERNS_70) {
+      expect(classifyExhaustionScope(new Error(pattern))).toBe("day");
+    }
+    expect(classifyExhaustionScope(new Error("zz"))).toBe("minute");
+    expect(classifyExhaustionScope(null)).toBe("minute");
+    expect(classifyExhaustionScope(42)).toBe("minute");
+  });
+
+  it("wrapProviderError recomputes fields when wrapping an AiProviderError (characterized divergence)", () => {
+    const NETWORK_PATTERNS_70 = [
+      "econnrefused",
+      "econnreset",
+      "etimedout",
+      "enotfound",
+      "epipe",
+      "fetch failed",
+      "network error",
+      "socket hang up",
+      "aborterror",
+      "the operation was aborted",
+      "signal timed out",
+    ];
+    const RETRYABLE_MESSAGE_PATTERNS_70 = [
+      "rate_limit_exceeded",
+      "rate limit exceeded",
+      "rate limit",
+      "rate-limit",
+      "too many requests",
+      "quota exceeded",
+      "quota_exceeded",
+      "tokens per minute",
+      "tpm",
+      "capacity",
+      "overloaded",
+      "service unavailable",
+      "model_overloaded",
+    ];
+    const RETRYABLE_STATUSES_70 = new Set([
+      408, 409, 413, 429, 500, 502, 503, 504,
+    ]);
+    fc.assert(
+      fc.property(
+        fc.record({
+          provider: fc.string({ maxLength: 10 }),
+          newProvider: fc.string({ maxLength: 10 }),
+          status: fc.oneof(
+            fc.integer({ min: -10, max: 610 }),
+            fc.constant(null),
+          ),
+          retryable: fc.boolean(),
+          retryAfter: fc.oneof(
+            fc.integer({ min: 0, max: 10000 }),
+            fc.constant(null),
+          ),
+          message: fc.string({ maxLength: 40 }),
+        }),
+        (input) => {
+          const original = new AiProviderError(
+            input.provider,
+            input.status,
+            input.retryable,
+            input.retryAfter,
+            input.message,
+          );
+          const wrapped = wrapProviderError(input.newProvider, original);
+          const extracted =
+            typeof input.status === "number" &&
+            input.status >= 100 &&
+            input.status < 600
+              ? input.status
+              : null;
+          const haystack = input.message.toLowerCase();
+          const isNetwork = NETWORK_PATTERNS_70.some((p) =>
+            haystack.includes(p),
+          );
+          const isRetryableMsg = RETRYABLE_MESSAGE_PATTERNS_70.some((p) =>
+            haystack.includes(p),
+          );
+          const expectedRetryable =
+            isNetwork ||
+            isRetryableMsg ||
+            (extracted !== null
+              ? RETRYABLE_STATUSES_70.has(extracted)
+              : true);
+          expect(wrapped).toBeInstanceOf(AiProviderError);
+          expect(wrapped.provider).toBe(input.newProvider);
+          expect(wrapped.statusCode).toBe(extracted);
+          expect(wrapped.retryable).toBe(expectedRetryable);
+          expect(wrapped.retryAfterMs).toBeNull();
+          expect(wrapped.message).toBe(input.message);
+          expect(wrapped.cause).toBe(original);
+          const expectedTransient =
+            isNetwork ||
+            isRetryableMsg ||
+            (extracted !== null && RETRYABLE_STATUSES_70.has(extracted));
+          expect(isTransientProviderError(original)).toBe(expectedTransient);
+          expect(isRetryableError(original)).toBe(input.retryable);
+          expect(getSanitizedErrorInfo(original)).toEqual({
+            message: input.message,
+            statusCode: input.status,
+            retryable: input.retryable,
+          });
+        },
+      ),
+      { numRuns: NUM_RUNS },
+    );
+  });
+
+  it("retry-after edge strings parse, cap, or null exactly through wrapProviderError", () => {
+    fc.assert(
+      fc.property(
+        fc.record({
+          raw: fc.constantFrom(
+            "0",
+            "-1",
+            "abc",
+            "",
+            " 2 ",
+            "0.5",
+            "9999",
+            "1e3",
+            "2",
+          ),
+        }),
+        ({ raw }) => {
+          const error = Object.assign(new Error("zz"), {
+            status: 418,
+            headers: { "retry-after": raw },
+          });
+          const secs = Number(raw);
+          let expected: number | null;
+          if (!raw) {
+            expected = null;
+          } else if (!Number.isNaN(secs) && secs > 0) {
+            expected = Math.min(secs * 1000, 5000);
+          } else {
+            const parsedTime = new Date(raw).getTime();
+            const delayMs = parsedTime - Date.now();
+            expected =
+              !Number.isNaN(parsedTime) && delayMs > 0
+                ? Math.min(delayMs, 5000)
+                : null;
+          }
+          expect(wrapProviderError("groq", error).retryAfterMs).toBe(expected);
+          expect(isTransientProviderError(error)).toBe(expected !== null);
+        },
+      ),
+      { numRuns: NUM_RUNS },
+    );
+  });
+
+  it("classifyProviderFailure message is String(raw) for non-Errors with null status for primitives", () => {
+    fc.assert(
+      fc.property(
+        fc.record({
+          raw: fc.oneof(
+            fc.string({ maxLength: 20 }),
+            fc.integer({ min: -1000, max: 1000 }),
+            fc.boolean(),
+            fc.constant(null),
+            fc.constant(undefined),
+          ),
+        }),
+        ({ raw }) => {
+          const result = classifyProviderFailure(raw);
+          expect(result.message).toBe(String(raw));
+          expect(result.statusCode).toBeNull();
+        },
+      ),
+      { numRuns: NUM_RUNS },
+    );
+    const objectResult = classifyProviderFailure({});
+    expect(objectResult.message).toBe("[object Object]");
+    expect(objectResult.statusCode).toBeNull();
+    expect(objectResult.kind).toBe("unknown");
   });
 });

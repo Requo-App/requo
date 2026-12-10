@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { UIMessage } from "ai";
 
-import { approveAgentProposalAction } from "@/features/agent/actions-proposal";
+import { approveAgentProposalAction } from "@/features/agent/actions-proposal-approve";
 import { discardAgentProposalAction } from "@/features/agent/actions-discard";
 import type { ProposedInquiry } from "@/features/agent/types";
 
