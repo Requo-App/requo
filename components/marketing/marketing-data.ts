@@ -1,5 +1,3 @@
-import type { LucideIcon } from "lucide-react";
-import { Inbox, Search, FileSignature, Send } from "lucide-react";
 
 export const resourceLinks = [
   { label: "About", href: "/about" },
@@ -8,33 +6,6 @@ export const resourceLinks = [
   { label: "Privacy Policy", href: "/privacy" },
   { label: "Terms of Service", href: "/terms" },
   { label: "Refund Policy", href: "/refund-policy" },
-] as const;
-
-export const workflowSteps: readonly {
-  title: string;
-  description: string;
-  icon: LucideIcon;
-}[] = [
-  {
-    title: "Capture",
-    description: "Every inquiry in one place, nothing lost.",
-    icon: Inbox,
-  },
-  {
-    title: "Quote",
-    description: "Draft and send a clear quote while the request is still warm.",
-    icon: FileSignature,
-  },
-  {
-    title: "Follow up",
-    description: "Reminders and automatic follow-ups keep good opportunities moving.",
-    icon: Search,
-  },
-  {
-    title: "Win",
-    description: "See what was accepted, rejected, or expired and keep every outcome organized.",
-    icon: Send,
-  },
 ] as const;
 
 export type LandingFeatureId =

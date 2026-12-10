@@ -116,6 +116,6 @@ export function WhyRequoShowcase() {
   );
 }
 
-export { CaptureGraphic } from "./why-requo-graphics-capture";
-export { QuoteGraphic } from "./why-requo-graphics-quote";
-export { TeamGraphic } from "./why-requo-graphics-team";
+
+
+

@@ -93,7 +93,7 @@ export async function _getBusinessOverviewData(
  */
 export const getBusinessOverviewData = cache(_getBusinessOverviewData);
 
-export async function getCachedBusinessOverviewData(
+async function getCachedBusinessOverviewData(
   businessId: string,
 ): Promise<BusinessOverviewData> {
   "use cache";

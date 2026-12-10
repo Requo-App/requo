@@ -12,7 +12,6 @@ import {
 } from "lucide-react";
 import type { SolutionLink } from "./solutions-data-types";
 
-import type { BusinessType } from "@/features/inquiries/business-types";
 export const solutionLinks: readonly SolutionLink[] = [
   {
     slug: "contractors-home-services",
@@ -58,18 +57,6 @@ export const solutionLinks: readonly SolutionLink[] = [
  * taxonomy (`features/inquiries/business-types.ts`). Secondary types stay
  * supported via the general flow but are not primary marketing ICP.
  */
-
-/** Supported but not actively marketed as a primary solution. */
-export const secondaryBusinessTypes: readonly BusinessType[] = [
-  "cleaning_services",
-  "landscaping_outdoor_services",
-  "moving_relocation",
-  "auto_services",
-  "pet_services",
-];
-
-/** Fallback for project-based services that fit no specialized category. */
-export const fallbackBusinessType: BusinessType = "general_project_services";
 
 export function solutionHref(slug: string) {
   return `/solutions/${slug}`;

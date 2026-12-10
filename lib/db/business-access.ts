@@ -33,7 +33,6 @@ import type {
   BusinessMessagingSettings,
 } from "./business-access-types";
 
-export { getBusinessRoleSortExpression } from "./business-access-types";
 export type {
   BusinessActionBlockedReason,
   BusinessActionContextResult,

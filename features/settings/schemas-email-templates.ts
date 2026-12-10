@@ -191,21 +191,21 @@ function makeEmailTemplateSettingsSchema({
     });
 }
 
-export const businessEmailTemplateSettingsSchema =
+const businessEmailTemplateSettingsSchema =
   makeEmailTemplateSettingsSchema({
     forbiddenTypes: ["payment-terms"],
     requireCta: true,
     allowCta: true,
   });
 
-export const businessInvoiceEmailTemplateSettingsSchema =
+const businessInvoiceEmailTemplateSettingsSchema =
   makeEmailTemplateSettingsSchema({
     forbiddenTypes: [],
     requireCta: false,
     allowCta: true,
   });
 
-export const businessQuoteFollowUpTemplateSettingsSchema =
+const businessQuoteFollowUpTemplateSettingsSchema =
   makeEmailTemplateSettingsSchema({
     forbiddenTypes: ["summary", "line-items", "totals", "notes", "payment-terms"],
     requireCta: true,

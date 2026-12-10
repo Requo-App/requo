@@ -9,9 +9,6 @@ export {
   type BusinessQuoteSettingsInput,
 } from "./schemas-business";
 export {
-  businessEmailTemplateSettingsSchema,
-  businessInvoiceEmailTemplateSettingsSchema,
-  businessQuoteFollowUpTemplateSettingsSchema,
   emailTemplateKindSchema,
   getEmailTemplateSettingsSchemaForKind,
   type BusinessEmailTemplateSettingsInput,
