@@ -417,6 +417,14 @@ test.
   ≈0.10–0.16s/page (arithmetic). Production capture needs
   a caching front proxy/CDN; the streaming toy proxy is
   not shippable as-is.
+  Caching-proxy follow-up (same day): with an in-memory
+  brotli cache (miss = compress once, ~53-61ms/page), warm
+  hits serve in ~2ms on loopback and bytes stay at the
+  brotli level — combined −63.3% vs gzip across the three
+  routes (779,652B → 285,952B). Cold misses cost ≈ gzip
+  baseline (+6-10%). A production version still needs
+  TTL/invalidation, Cache-Control/Auth bypass rules, and
+  bounded cache size; none is implemented in the app.
   Full `npm run check` re-measured warm at 46.5s (vs the 53.3s
   two-stage record; delta is cache warmth on repeated runs, not a
   config change). Note the tenant-boundary audit allowlist is keyed
