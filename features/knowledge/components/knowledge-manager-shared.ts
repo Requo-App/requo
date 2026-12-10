@@ -13,7 +13,7 @@ import type {
   KnowledgeFileActionState,
   KnowledgeFileDeleteActionState,
   KnowledgeEntryActionState,
-} from "@/features/knowledge/actions";
+} from "@/features/knowledge/actions-shared";
 import type {
   KnowledgeCategory,
   KnowledgeFileRow,

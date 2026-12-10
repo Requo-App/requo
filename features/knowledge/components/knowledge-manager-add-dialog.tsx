@@ -31,7 +31,7 @@ import { useActionStateWithSonner } from "@/hooks/use-action-state-with-sonner";
 import { useDeferredRefresh } from "@/hooks/use-deferred-refresh";
 import type {
   KnowledgeEntryActionState,
-} from "@/features/knowledge/actions";
+} from "@/features/knowledge/actions-shared";
 import type {
   KnowledgeCategory,
 } from "@/features/knowledge/types";

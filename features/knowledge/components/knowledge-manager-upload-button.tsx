@@ -13,7 +13,7 @@ import { useActionStateWithSonner } from "@/hooks/use-action-state-with-sonner";
 import { useDeferredRefresh } from "@/hooks/use-deferred-refresh";
 import type {
   KnowledgeFileActionState,
-} from "@/features/knowledge/actions";
+} from "@/features/knowledge/actions-shared";
 import {
   KNOWLEDGE_FILE_ACCEPT,
   KNOWLEDGE_FILE_ACCEPT_EXTENSIONS,

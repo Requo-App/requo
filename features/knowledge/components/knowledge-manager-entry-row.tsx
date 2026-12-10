@@ -24,7 +24,7 @@ import { type MotionState } from "@/hooks/use-animated-list";
 import { useDeferredRefresh } from "@/hooks/use-deferred-refresh";
 import type {
   KnowledgeFileActionState,
-} from "@/features/knowledge/actions";
+} from "@/features/knowledge/actions-shared";
 import {
   knowledgeCategoryLabels,
 } from "@/features/knowledge/types";

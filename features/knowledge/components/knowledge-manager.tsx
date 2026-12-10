@@ -14,7 +14,7 @@ import { DashboardEmptyState } from "@/components/shared/dashboard-layout";
 import { useAnimatedList } from "@/hooks/use-animated-list";
 import type {
   KnowledgeFileActionState,
-} from "@/features/knowledge/actions";
+} from "@/features/knowledge/actions-shared";
 import type {
   KnowledgeRow,
 } from "@/features/knowledge/types";

@@ -9,12 +9,14 @@ import {
 import { getBusinessPublicChatPath } from "@/features/businesses/routes";
 import {
   createKnowledgeEntryAction,
-  deleteKnowledgeFileAction,
   deleteKnowledgeEntryAction,
-  retryKnowledgeFileAction,
   updateKnowledgeEntryAction,
+} from "@/features/knowledge/actions-entries";
+import {
+  deleteKnowledgeFileAction,
+  retryKnowledgeFileAction,
   uploadKnowledgeFileAction,
-} from "@/features/knowledge/actions";
+} from "@/features/knowledge/actions-files";
 import { FeatureGate } from "@/features/entitlements";
 import { KnowledgeManager } from "@/features/knowledge/components/knowledge-manager";
 import { updateBusinessAgentSettingsAction } from "@/features/settings/actions-business";
