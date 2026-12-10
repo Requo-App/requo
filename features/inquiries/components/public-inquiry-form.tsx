@@ -8,10 +8,8 @@ import {
   useState,
 } from "react";
 
-import { FormActions, FormSection } from "@/components/shared/form-layout";
+import { FormSection } from "@/components/shared/form-layout";
 import { toast } from "@/components/shared/notify";
-import { Button } from "@/components/ui/button";
-import { Spinner } from "@/components/ui/spinner";
 import {
   Dialog,
   DialogContent,
@@ -20,20 +18,11 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import {
-  Field,
-  FieldContent,
-  FieldError,
-  FieldGroup,
-  FieldLabel,
-} from "@/components/ui/field";
-import { Input } from "@/components/ui/input";
-import { Combobox } from "@/components/ui/combobox";
+import { Button } from "@/components/ui/button";
+import { FieldGroup } from "@/components/ui/field";
 import {
   getInquiryContactHandleUrlPrefix,
   getInquiryFormFieldInputName,
-  inquiryContactMethods,
-  inquiryContactMethodLabels,
   normalizeInquiryContactHandleEditableValue,
   type InquiryContactMethod,
   type InquiryFormSystemFieldDefinition,
@@ -43,15 +32,13 @@ import type {
   PublicInquiryFormState,
   PublicInquiryBusiness,
 } from "@/features/inquiries/types";
-import { InquiryAttachmentUploader } from "@/features/inquiries/components/inquiry-attachment-uploader";
 import type { PublicInquiryAttachmentToken } from "@/features/inquiries/components/inquiry-attachment-uploader";
 import { useActionStateWithSonner } from "@/hooks/use-action-state-with-sonner";
 
-import { PrefixedContactHandleInput } from "./public-inquiry-form-contact-input";
-import {
-  FieldLabelText,
-  ProjectField,
-} from "./public-inquiry-form-project-fields";
+import { ProjectField } from "./public-inquiry-form-project-fields";
+import { PublicInquiryContactSection } from "./public-inquiry-form-contact-section";
+import { PublicInquiryAttachmentSection } from "./public-inquiry-form-attachment-section";
+import { PublicInquiryFormActions } from "./public-inquiry-form-actions";
 
 type PublicInquiryFormProps = {
   business: PublicInquiryBusiness;
@@ -63,53 +50,6 @@ type PublicInquiryFormProps = {
 };
 
 const initialState: PublicInquiryFormState = {};
-
-const contactMethodOptions = inquiryContactMethods.map((method) => ({
-  label: inquiryContactMethodLabels[method],
-  value: method,
-}));
-
-// Standard contact handle placeholders used across all inquiry forms
-function getContactHandlePlaceholder(method: InquiryContactMethod) {
-  switch (method) {
-    case "email":
-      return "your@email.com";
-    case "phone":
-      return "+1 234 567 8900";
-    case "facebook":
-      return "your.page";
-    case "instagram":
-      return "@yourhandle";
-    case "whatsapp":
-      return "+1 234 567 8900";
-    case "other":
-      return "How should we reach you?";
-  }
-}
-
-function getContactHandleInputType(method: InquiryContactMethod) {
-  switch (method) {
-    case "email":
-      return "email";
-    case "phone":
-    case "whatsapp":
-      return "tel";
-    default:
-      return "text";
-  }
-}
-
-function getContactHandleInputMode(method: InquiryContactMethod) {
-  switch (method) {
-    case "email":
-      return "email" as const;
-    case "phone":
-    case "whatsapp":
-      return "tel" as const;
-    default:
-      return "text" as const;
-  }
-}
 
 export function PublicInquiryForm({
   business,
@@ -214,138 +154,24 @@ export function PublicInquiryForm({
           setIsPreviewDialogOpen(true);
         }}
       >
-        <FormSection title={groupLabels.contact}>
-          <FieldGroup>
-            <div className="grid gap-5 sm:grid-cols-2">
-              <Field data-invalid={Boolean(getFieldMessage("customerName")) || undefined}>
-                <FieldLabel htmlFor="inquiry-customerName">
-                  <FieldLabelText
-                    label={customerNameField.label}
-                    required={customerNameField.required}
-                  />
-                </FieldLabel>
-                <FieldContent>
-                  <Input
-                    autoComplete="name"
-                    disabled={isPending}
-                    id="inquiry-customerName"
-                    maxLength={120}
-                    minLength={2}
-                    name="customerName"
-                    placeholder={customerNameField.placeholder}
-                    required={customerNameField.required}
-                  />
-                  <FieldError errors={getFieldMessage("customerName") ? [{ message: getFieldMessage("customerName")! }] : undefined} />
-                </FieldContent>
-              </Field>
-
-              <Field data-invalid={Boolean(getFieldMessage("customerEmail")) || undefined}>
-                <FieldLabel htmlFor="inquiry-customerEmail">
-                  <FieldLabelText
-                    label={emailField?.label ?? "Email"}
-                    required
-                  />
-                </FieldLabel>
-                <FieldContent>
-                  <Input
-                    autoComplete="email"
-                    disabled={isPending}
-                    id="inquiry-customerEmail"
-                    maxLength={320}
-                    name="customerEmail"
-                    placeholder={emailField?.placeholder ?? "you@example.com"}
-                    required
-                    type="email"
-                  />
-                  <FieldError errors={getFieldMessage("customerEmail") ? [{ message: getFieldMessage("customerEmail")! }] : undefined} />
-                </FieldContent>
-              </Field>
-
-              <Field data-invalid={Boolean(getFieldMessage("customerContactMethod")) || undefined}>
-                <FieldLabel htmlFor="inquiry-contactMethod">
-                  <FieldLabelText
-                    label={preferredContactField.label}
-                    required={preferredContactField.required}
-                  />
-                </FieldLabel>
-                <FieldContent>
-                  <input type="hidden" name="customerContactMethod" value={contactMethod} />
-                  <Combobox
-                    id="inquiry-contactMethod"
-                    disabled={isPending}
-                    options={contactMethodOptions}
-                    placeholder={
-                      preferredContactField.placeholder ?? "Choose how to reach you"
-                    }
-                    value={contactMethod}
-                    onValueChange={(value) => {
-                      const nextMethod = value as InquiryContactMethod;
-                      setContactMethod(nextMethod);
-                      setContactHandle("");
-                    }}
-                    aria-invalid={Boolean(getFieldMessage("customerContactMethod"))}
-                  />
-                  <FieldError errors={getFieldMessage("customerContactMethod") ? [{ message: getFieldMessage("customerContactMethod")! }] : undefined} />
-                </FieldContent>
-              </Field>
-
-              {contactMethod !== "email" ? (
-                <Field
-                  data-invalid={Boolean(getFieldMessage("customerContactHandle")) || undefined}
-                >
-                  <FieldLabel htmlFor="inquiry-contactHandle">
-                    <FieldLabelText label={inquiryContactMethodLabels[contactMethod]} required />
-                  </FieldLabel>
-                  <FieldContent>
-                    {contactHandlePrefix ? (
-                      <PrefixedContactHandleInput
-                        ariaInvalid={Boolean(getFieldMessage("customerContactHandle"))}
-                        disabled={isPending}
-                        id="inquiry-contactHandle"
-                        inputMode={getContactHandleInputMode(contactMethod)}
-                        maxLength={320}
-                        name="customerContactHandle"
-                        onBlur={() =>
-                          setNormalizedContactHandle(contactMethod, contactHandle)
-                        }
-                        onChange={setContactHandle}
-                        onPaste={(value) =>
-                          setNormalizedContactHandle(contactMethod, value)
-                        }
-                        placeholder={getContactHandlePlaceholder(contactMethod)}
-                        prefix={contactHandlePrefix}
-                        required={preferredContactField.required}
-                        value={contactHandle}
-                      />
-                    ) : (
-                      <Input
-                        disabled={isPending}
-                        id="inquiry-contactHandle"
-                        inputMode={getContactHandleInputMode(contactMethod)}
-                        maxLength={320}
-                        name="customerContactHandle"
-                        onBlur={(event) =>
-                          setNormalizedContactHandle(
-                            contactMethod,
-                            event.currentTarget.value,
-                          )
-                        }
-                        onChange={(event) =>
-                          setContactHandle(event.currentTarget.value)
-                        }
-                        placeholder={getContactHandlePlaceholder(contactMethod)}
-                        required={preferredContactField.required}
-                        type={getContactHandleInputType(contactMethod)}
-                        value={contactHandle}
-                      />
-                    )}
-                    <FieldError errors={getFieldMessage("customerContactHandle") ? [{ message: getFieldMessage("customerContactHandle")! }] : undefined} />
-                  </FieldContent>
-                </Field>
-              ) : null}
-            </div>
-          </FieldGroup>
-        </FormSection>
+        <PublicInquiryContactSection
+          contactHandle={contactHandle}
+          contactHandlePrefix={contactHandlePrefix}
+          contactMethod={contactMethod}
+          customerNameField={customerNameField}
+          emailField={emailField}
+          getFieldMessage={getFieldMessage}
+          groupLabel={groupLabels.contact}
+          isPending={isPending}
+          onContactHandleChange={setContactHandle}
+          onContactMethodChange={(value) => {
+            const nextMethod = value as InquiryContactMethod;
+            setContactMethod(nextMethod);
+            setContactHandle("");
+          }}
+          onNormalizedContactHandle={setNormalizedContactHandle}
+          preferredContactField={preferredContactField}
+        />
 
         {projectFields.length ? (
           <FormSection title={groupLabels.project}>
@@ -369,46 +195,21 @@ export function PublicInquiryForm({
         ) : null}
 
         {attachmentField ? (
-          <FormSection title={attachmentField.label}>
-            <FieldGroup>
-              <Field
-                data-invalid={
-                  Boolean(attachmentError) ||
-                  Boolean(getFieldMessage("attachment")) ||
-                  undefined
-                }
-              >
-                <FieldLabel htmlFor="inquiry-attachment">
-                  <FieldLabelText label={attachmentField.label} required={false} />
-                </FieldLabel>
-                <FieldContent>
-                  <InquiryAttachmentUploader
-                    businessSlug={business.slug}
-                    disabled={isPending}
-                    serviceSlug={business.form.slug}
-                    helpText={attachmentHelpText}
-                    id="inquiry-attachment"
-                    onChange={setAttachment}
-                    onError={(message) => {
-                      setAttachmentError(message);
-                      if (message) toast.error(message);
-                    }}
-                    onUploadingChange={setIsAttachmentUploading}
-                    value={attachment}
-                  />
-                  <FieldError
-                    errors={
-                      attachmentError
-                        ? [{ message: attachmentError }]
-                        : getFieldMessage("attachment")
-                          ? [{ message: getFieldMessage("attachment")! }]
-                          : undefined
-                    }
-                  />
-                </FieldContent>
-              </Field>
-            </FieldGroup>
-          </FormSection>
+          <PublicInquiryAttachmentSection
+            attachment={attachment}
+            attachmentError={attachmentError}
+            attachmentField={attachmentField}
+            attachmentHelpText={attachmentHelpText}
+            business={business}
+            getFieldMessage={getFieldMessage}
+            isPending={isPending}
+            onAttachmentChange={setAttachment}
+            onAttachmentError={(message) => {
+              setAttachmentError(message);
+              if (message) toast.error(message);
+            }}
+            onUploadingChange={setIsAttachmentUploading}
+          />
         ) : null}
 
         {/*
@@ -432,38 +233,15 @@ export function PublicInquiryForm({
           />
         </div>
 
-        <div className="toolbar-panel">
-          <FormActions align="between" className="pt-0">
-            <p className="text-sm leading-6 text-muted-foreground">
-              {previewMode
-                ? "Preview only. Inquiry submission is disabled on this page."
-                : `Sent to ${business.name}.`}
-            </p>
-            <Button
-              className="w-full sm:w-auto"
-              disabled={
-                !previewMode &&
-                (isPending || isAttachmentUploading || !canSubmit || Boolean(attachmentError))
-              }
-              onClick={
-                previewMode ? () => setIsPreviewDialogOpen(true) : undefined
-              }
-              type={previewMode ? "button" : "submit"}
-              size="lg"
-            >
-              {previewMode ? (
-                "Preview only"
-              ) : isPending ? (
-                <>
-                  <Spinner data-icon="inline-start" aria-hidden="true" />
-                  Sending inquiry...
-                </>
-              ) : (
-                "Send"
-              )}
-            </Button>
-          </FormActions>
-        </div>
+        <PublicInquiryFormActions
+          attachmentError={attachmentError}
+          businessName={business.name}
+          canSubmit={canSubmit}
+          isAttachmentUploading={isAttachmentUploading}
+          isPending={isPending}
+          onPreview={() => setIsPreviewDialogOpen(true)}
+          previewMode={previewMode}
+        />
       </form>
 
       <Dialog open={isPreviewDialogOpen} onOpenChange={setIsPreviewDialogOpen}>
@@ -485,4 +263,3 @@ export function PublicInquiryForm({
     </>
   );
 }
-
