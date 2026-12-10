@@ -356,6 +356,18 @@ test.
   WSL kali compile-only reached chunk output but failed on
   missing Linux native binaries (lightningcss) — no route
   produces a build artifact here with flags/env alone.
+  Runtime baseline obtained (2026-12-10, WSL archlinux on
+  native ext4, Node v24/nvm): Linux-side `npm install`
+  (539s), cold compile-only build succeeded in 83s wall
+  (72s compile, BUILD_ID present), warm full build 33s
+  (159/159 static pages). `next start` smoke: `/` 200 in
+  0.196s (1.67MB), `/pricing` 200 in 0.813s, `/robots.txt`
+  0.012s, `/login` 200 in 0.557s. Caveats: warm-cache full
+  build (cold extrapolated ~2min); DB-backed routes not
+  exercised (no Postgres reachable in WSL). This is the
+  first obtainable production-build/runtime baseline; it
+  evidences buildability + static-route serving, not a
+  before/after speedup.
   Full `npm run check` re-measured warm at 46.5s (vs the 53.3s
   two-stage record; delta is cache warmth on repeated runs, not a
   config change). Note the tenant-boundary audit allowlist is keyed
