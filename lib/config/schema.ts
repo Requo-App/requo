@@ -179,8 +179,6 @@ export const identitySchema = z
       hostingProvider: z.string().min(1),
       storageProvider: z.string().min(1),
       paymentProvider: z.string().min(1),
-      qrPaymentProvider: z.string().min(1),
-      qrPaymentCountry: z.string().min(1),
     }),
     subprocessors: z.array(
       z.object({

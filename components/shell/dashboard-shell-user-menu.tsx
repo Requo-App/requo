@@ -40,7 +40,6 @@ import {
   useSidebar,
 } from "@/components/ui/sidebar";
 import { UpgradeButton } from "@/features/billing/components/upgrade-button";
-import type { PaymongoEligibility } from "@/lib/billing/paymongo-eligibility";
 import {
   getBusinessSettingsPath,
 } from "@/features/businesses/routes";
@@ -58,7 +57,6 @@ export function DashboardUserMenu({
   businessId,
   currency,
   isTrialing = false,
-  qrPh,
 }: {
   user: {
     id: string;
@@ -73,8 +71,6 @@ export function DashboardUserMenu({
   currency?: string;
   /** The business is inside its Pro trial and still needs a subscription. */
   isTrialing?: boolean;
-  /** QR Ph availability for plan sheets opened from this menu. */
-  qrPh?: PaymongoEligibility;
 }) {
   const [isPending, startTransition] = useTransition();
   const { isMobile, setOpenMobile } = useSidebar();
@@ -185,7 +181,6 @@ export function DashboardUserMenu({
                     currentPlan={plan}
                     isTrialing={isTrialing}
                     onOpen={() => setMenuOpen(false)}
-                    qrPh={qrPh}
                     size="sm"
                     variant="outline"
                     userId={user.id}

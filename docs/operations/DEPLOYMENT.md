@@ -7,7 +7,7 @@ documented in [Database Migrations](../database-migrations.md).
 The same build serves two deployment modes selected by
 `REQUO_DEPLOYMENT_MODE` (`cloud` or `self-hosted`). Requo Cloud keeps
 subscription billing; self-hosted disables the Cloud billing routes, jobs, and
-UI and needs no Polar/PayMongo credentials. See
+UI and needs no Polar credentials. See
 [Requo Self-Hosted](../self-hosting.md).
 
 ## Topology

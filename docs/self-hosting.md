@@ -8,7 +8,7 @@ Requo is one open-source application (AGPL-3.0-only) with two deployment
 modes. The same public repository and the same application support both.
 
 - **Requo Cloud** is the managed service at <https://requo.app>. It includes
-  the hosted subscription plans (Free, Pro, Business), Polar and PayMongo
+  the hosted subscription plans (Free, Pro, Business), Polar
   checkout, billing webhooks, and Cloud plan entitlements.
 - **Requo Self-Hosted** is an independent installation operated by you. It
   includes the Requo product without a Requo Cloud account, subscription,
@@ -42,7 +42,7 @@ Infrastructure is selected separately from the deployment mode. Storage,
 Realtime, billing, and email each have an explicit driver variable, and the
 defaults preserve the historical stack. Billing is a capability rather than a
 hard-coded edition: `REQUO_BILLING_DRIVER=none` grants the full product tier,
-while `polar` or `paymongo` re-enables billing routes and plan entitlements even
+while `polar` re-enables billing routes and plan entitlements even
 on a self-hosted installation.
 
 ## What self-hosted mode changes
@@ -83,7 +83,7 @@ Cloud credentials or infrastructure.
 | Object storage | Required for file uploads | Supabase Storage, any S3-compatible bucket, or local disk. Uploads are served through authenticated application routes. |
 | Realtime | Optional | Supabase Realtime when configured; in-app notifications still work with `REQUO_REALTIME_DRIVER=none`. |
 | Email provider | Required for auth email | Resend, Mailtrap, Brevo, or any SMTP server. Verification and password-reset email cannot be delivered without a provider. |
-| Billing provider | Optional | Polar or PayMongo only when `REQUO_BILLING_DRIVER` selects one. Leave it as `none` for a billing-free install. |
+| Billing provider | Optional | Polar only when `REQUO_BILLING_DRIVER` selects it. Leave it as `none` for a billing-free install. |
 | Inngest | Required for background automation | Runs follow-ups, digests, and event-driven jobs. Core request/response workflows still work if it is down, but queued jobs wait. |
 | Redis (Upstash-compatible) | Optional | Caches, rate-limit mirrors, and cooldown state degrade to in-process or database fallbacks. |
 | AI provider | Optional | AI features show a configuration message when no provider is set; the rest of the product keeps working. |
@@ -157,7 +157,7 @@ visit. OAuth callbacks and emailed links are built from them.
 
 ### Cloud billing variables are not required
 
-Do **not** set Requo Cloud's Polar or PayMongo credentials on a self-hosted
+Do **not** set Requo Cloud's Polar credentials on a self-hosted
 installation. These names are read only by Cloud billing code, and the related
 routes are disabled in self-hosted mode:
 
@@ -170,13 +170,10 @@ POLAR_PRO_PRODUCT_ID=
 POLAR_BUSINESS_PRODUCT_ID=
 POLAR_PRO_YEARLY_PRODUCT_ID=
 POLAR_BUSINESS_YEARLY_PRODUCT_ID=
-
-PAYMONGO_SECRET_KEY=
-PAYMONGO_WEBHOOK_SECRET=
 ```
 
 Reusing Requo's production credentials in your own deployment is unsupported.
-Unless you explicitly set `REQUO_BILLING_DRIVER` to `polar` or `paymongo`,
+Unless you explicitly set `REQUO_BILLING_DRIVER` to `polar`,
 self-hosted mode refuses checkout, portal, and webhook requests instead of
 charging anyone.
 
@@ -200,7 +197,7 @@ npm run db:migrate
 `npm run db:migrate:strict` is the production form used by the Vercel build. It
 requires `DATABASE_MIGRATION_URL` and rejects a pooler port. Never edit SQL
 migrations that are already committed. Self-hosted installations do not need
-`business_subscriptions`, `business_trial_claims`, or PayMongo records, but the
+`business_subscriptions` or `business_trial_claims` records, but the
 tables stay in the schema so the same codebase and migrations serve both modes.
 
 Back up the database before upgrades and test a restore. The operator owns

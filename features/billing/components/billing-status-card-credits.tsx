@@ -30,7 +30,6 @@ export function CreditsSection({
   portalHref,
   currentPlan,
   currency,
-  billing,
   userId,
   businessId,
   businessSlug,
@@ -44,7 +43,6 @@ export function CreditsSection({
   portalHref: string;
   currentPlan: BusinessBillingOverview["currentPlan"];
   currency: BusinessBillingOverview["billingCurrency"];
-  billing: BusinessBillingOverview;
   userId: string;
   businessId: string;
   businessSlug: string;
@@ -97,7 +95,6 @@ export function CreditsSection({
                 <UpgradeButton
                   currency={currency}
                   currentPlan={currentPlan}
-                  qrPh={billing.qrPh}
                   userId={userId}
                   businessId={businessId}
                   businessSlug={businessSlug}

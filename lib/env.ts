@@ -42,9 +42,7 @@ const envSchema = z.object({
   /** Realtime transport. `supabase` also requires SUPABASE_JWT_SECRET. */
   REQUO_REALTIME_DRIVER: emptyToUndefined(z.enum(["supabase", "none"])),
   /** Billing provider. `none` grants the full product tier without billing. */
-  REQUO_BILLING_DRIVER: emptyToUndefined(
-    z.enum(["none", "polar", "paymongo"]),
-  ),
+  REQUO_BILLING_DRIVER: emptyToUndefined(z.enum(["none", "polar"])),
   /** Whether plan limits are enforced without billing. Defaults to billing-derived. */
   REQUO_ENTITLEMENT_POLICY: emptyToUndefined(z.enum(["full", "plans"])),
   BETTER_AUTH_SECRET: z.string().min(32),
@@ -168,15 +166,6 @@ const envSchema = z.object({
   /** Build-time product name used by client-side brand components. */
   NEXT_PUBLIC_REQUO_PRODUCT_NAME: emptyToUndefined(z.string().trim().min(1)),
   NEXT_PUBLIC_REQUO_TRIAL_DAYS: emptyToUndefined(z.coerce.number().int().min(1)),
-
-  /**
-   * PayMongo QR Ph (Philippines only). PayMongo is a payment gateway, not a
-   * merchant of record. Secret keys are `sk_test_...` or `sk_live_...`; the
-   * prefix selects test vs live webhook signatures. The webhook secret comes
-   * from the endpoint registered in Developer Tools → Webhooks.
-   */
-  PAYMONGO_SECRET_KEY: emptyToUndefined(z.string().min(1)),
-  PAYMONGO_WEBHOOK_SECRET: emptyToUndefined(z.string().min(1)),
 
   INNGEST_DEV: emptyToUndefined(z.enum(["0", "1"]).or(z.literal("true"))),
   INNGEST_EVENT_KEY: emptyToUndefined(z.string().min(1)),
@@ -371,32 +360,6 @@ export const isPolarConfigured = Boolean(
       env.POLAR_PRO_YEARLY_PRODUCT_ID ||
       env.POLAR_BUSINESS_YEARLY_PRODUCT_ID),
 );
-
-/**
- * Whether QR Ph checkout and webhook verification are fully configured. A key
- * whose prefix does not resolve to test or live mode is treated as
- * unconfigured so the option never appears for a half-wired provider.
- */
-export const isPaymongoConfigured = Boolean(
-  env.PAYMONGO_SECRET_KEY &&
-    env.PAYMONGO_WEBHOOK_SECRET &&
-    getPaymongoMode(),
-);
-
-/**
- * Test vs live mode is encoded in the secret key prefix. QR Ph checkout and
- * webhook verification must agree on it so a test webhook can never activate a
- * live subscription (or vice versa).
- */
-export function getPaymongoMode(): "test" | "live" | null {
-  const key = env.PAYMONGO_SECRET_KEY;
-
-  if (!key) return null;
-  if (key.startsWith("sk_test_")) return "test";
-  if (key.startsWith("sk_live_")) return "live";
-
-  return null;
-}
 
 export const isInngestDevMode = Boolean(
   env.INNGEST_DEV === "1" || env.INNGEST_DEV === "true",

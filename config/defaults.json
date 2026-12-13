@@ -40,9 +40,7 @@
       "effectiveDate": "October 28, 2026",
       "hostingProvider": "Vercel",
       "storageProvider": "Supabase",
-      "paymentProvider": "Polar",
-      "qrPaymentProvider": "PayMongo",
-      "qrPaymentCountry": "the Philippines"
+      "paymentProvider": "Polar"
     },
     "subprocessors": [
       {
@@ -80,12 +78,6 @@
         "purpose": "Subscription billing",
         "url": "https://polar.sh",
         "location": "United States"
-      },
-      {
-        "name": "PayMongo",
-        "purpose": "QR Ph payments",
-        "url": "https://paymongo.com",
-        "location": "Philippines"
       },
       {
         "name": "Resend",

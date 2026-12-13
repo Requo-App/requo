@@ -9,11 +9,9 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import type { PaymongoEligibility } from "@/lib/billing/paymongo-eligibility";
 import type {
   BillingCurrency,
   BillingInterval,
-  BillingProvider,
   PaidPlan,
 } from "@/lib/billing/types";
 import type { PlanTier } from "@/lib/plans/plans";
@@ -21,7 +19,6 @@ import type { PlanTier } from "@/lib/plans/plans";
 import { PlanCardsGrid } from "./plan-selection-cards";
 import { PlanUpgradeConfirm } from "./plan-selection-confirm";
 import { PlanIntervalToggle } from "./plan-selection-interval";
-import { PlanPaymentMethodPicker } from "./plan-selection-picker";
 
 type PlanSelectionSheetProps = {
   open: boolean;
@@ -30,21 +27,11 @@ type PlanSelectionSheetProps = {
   /** Current business is inside its Pro trial and still needs to subscribe. */
   isTrialing?: boolean;
   targetPlan?: PaidPlan;
-  onSelectPlan: (
-    plan: PaidPlan,
-    interval: BillingInterval,
-    provider: BillingProvider,
-  ) => void;
+  onSelectPlan: (plan: PaidPlan, interval: BillingInterval) => void;
   /** Billing currency for the business; defaults to USD for a new business. */
   currency?: BillingCurrency;
   businessId?: string;
   businessSlug?: string;
-  /**
-   * QR Ph availability. When QR Ph is unavailable the sheet offers Polar
-   * only; when a prepaid term is active the sheet forces QR Ph and locks plan
-   * changes until that term ends.
-   */
-  qrPh?: PaymongoEligibility;
 };
 
 export function PlanSelectionSheet({
@@ -57,37 +44,24 @@ export function PlanSelectionSheet({
   currency = "USD",
   businessId,
   businessSlug,
-  qrPh,
 }: PlanSelectionSheetProps) {
   const [interval, setInterval] = useState<BillingInterval>("monthly");
   const [confirmingPlan, setConfirmingPlan] = useState<PaidPlan | null>(null);
-  const [paymentProvider, setPaymentProvider] =
-    useState<BillingProvider>("polar");
 
-  const prepaidRenewalPlan = qrPh?.available ? qrPh.renewablePlan : null;
-  const activeProvider: BillingProvider = prepaidRenewalPlan
-    ? "paymongo"
-    : paymentProvider;
-  // QR Ph is priced and charged in PHP regardless of any other display
-  // currency. PayMongo never converts.
-  const priceCurrency: BillingCurrency =
-    activeProvider === "paymongo" ? "PHP" : currency;
-
-  const isUpgrade = currentPlan !== "free" && !isTrialing && !prepaidRenewalPlan;
+  const isUpgrade = currentPlan !== "free" && !isTrialing;
 
   function handleSelectPlan(plan: PaidPlan) {
-    if (isUpgrade && activeProvider === "polar") {
-      // Show inline confirmation for paid→paid upgrades. QR Ph renewals are
-      // direct: they extend the prepaid term instead of prorating a cycle.
+    if (isUpgrade) {
+      // Show inline confirmation for paid→paid upgrades.
       setConfirmingPlan(plan);
     } else {
-      onSelectPlan(plan, interval, activeProvider);
+      onSelectPlan(plan, interval);
     }
   }
 
   function handleConfirmUpgrade() {
     if (confirmingPlan) {
-      onSelectPlan(confirmingPlan, interval, "polar");
+      onSelectPlan(confirmingPlan, interval);
       setConfirmingPlan(null);
     }
   }
@@ -108,9 +82,7 @@ export function PlanSelectionSheet({
           <DialogDescription>
             {isTrialing
               ? "Choose a paid plan to keep Pro features, or let the trial end and continue on Free."
-              : qrPh?.available
-                ? "Choose a plan and how you'd like to pay."
-                : "Choose the plan that fits your workflow."}
+              : "Choose the plan that fits your workflow."}
           </DialogDescription>
         </DialogHeader>
 
@@ -128,28 +100,19 @@ export function PlanSelectionSheet({
             />
           ) : (
             <>
-              <PlanPaymentMethodPicker
-                activeProvider={activeProvider}
-                onProviderChange={setPaymentProvider}
-                prepaidRenewalPlan={prepaidRenewalPlan}
-                qrPh={qrPh}
-              />
-
               <PlanIntervalToggle
                 interval={interval}
                 onIntervalChange={setInterval}
-                priceCurrency={priceCurrency}
+                priceCurrency={currency}
               />
 
               <PlanCardsGrid
-                activeProvider={activeProvider}
                 currency={currency}
                 currentPlan={currentPlan}
                 interval={interval}
                 isTrialing={isTrialing}
                 onSelectPlan={handleSelectPlan}
-                prepaidRenewalPlan={prepaidRenewalPlan}
-                priceCurrency={priceCurrency}
+                priceCurrency={currency}
                 targetPlan={targetPlan}
               />
             </>

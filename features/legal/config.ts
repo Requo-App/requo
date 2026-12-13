@@ -24,8 +24,6 @@ export const legalConfig = {
   hostingProvider: envValue("REQUO_HOSTING_PROVIDER", "Vercel"),
   storageProvider: envValue("REQUO_STORAGE_PROVIDER", "Supabase"),
   paymentProvider: envValue("REQUO_PAYMENT_PROVIDER", "Polar"),
-  qrPaymentProvider: envValue("REQUO_QR_PAYMENT_PROVIDER", "PayMongo"),
-  qrPaymentCountry: envValue("REQUO_QR_PAYMENT_COUNTRY", "the Philippines"),
   governingLaw: envValue(
     "REQUO_GOVERNING_LAW",
     "The laws of the Republic of the Philippines",

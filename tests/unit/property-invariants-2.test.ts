@@ -154,7 +154,6 @@ import {
   isInngestDevMode,
   isLocalUrl,
   isMailtrapConfigured,
-  isPaymongoConfigured,
   isPolarConfigured,
   isPushConfigured,
   isResendConfigured,
@@ -4105,22 +4104,6 @@ describe("effective plan resolution invariants", () => {
       expect(plan.resolveEffectivePlanFromSubscription(sub({ status: "trialing", trialEndsAt: null }))).toBe("free");
       // Polar active rows stay entitled past period end (renewal webhooks own the flip).
       expect(plan.resolveEffectivePlanFromSubscription(sub({ currentPeriodEnd: days(-30) }))).toBe("business");
-      // Prepaid PayMongo terms end exactly at period end.
-      expect(
-        plan.resolveEffectivePlanFromSubscription(
-          sub({ billingProvider: "paymongo", currentPeriodEnd: days(1) }),
-        ),
-      ).toBe("business");
-      expect(
-        plan.resolveEffectivePlanFromSubscription(
-          sub({ billingProvider: "paymongo", currentPeriodEnd: days(-1) }),
-        ),
-      ).toBe("free");
-      expect(
-        plan.resolveEffectivePlanFromSubscription(
-          sub({ billingProvider: "paymongo", currentPeriodEnd: null }),
-        ),
-      ).toBe("free");
       // Canceled keeps access until period end.
       expect(plan.resolveEffectivePlanFromSubscription(sub({ status: "canceled", currentPeriodEnd: days(1) }))).toBe("business");
       expect(plan.resolveEffectivePlanFromSubscription(sub({ status: "canceled", currentPeriodEnd: days(-1) }))).toBe("free");
@@ -5659,7 +5642,7 @@ describe("billing display helper invariants", () => {
     };
     for (const [method, expected] of Object.entries(known)) {
       expect(getPaymentMethodDisplay("polar", method)).toBe(expected);
-      expect(getPaymentMethodDisplay("paymongo", method.toUpperCase())).toBe(expected);
+      expect(getPaymentMethodDisplay("polar", method.toUpperCase())).toBe(expected);
     }
     expect(getPaymentMethodDisplay("polar", null)).toBe("Credit or debit card");
     expect(getPaymentMethodDisplay("polar", undefined)).toBe("Credit or debit card");
@@ -5974,8 +5957,6 @@ describe("admin health env helper invariants", () => {
     "POLAR_BUSINESS_PRODUCT_ID",
     "POLAR_PRO_YEARLY_PRODUCT_ID",
     "POLAR_BUSINESS_YEARLY_PRODUCT_ID",
-    "PAYMONGO_SECRET_KEY",
-    "PAYMONGO_WEBHOOK_SECRET",
     "INNGEST_DEV",
     "INNGEST_EVENT_KEY",
     "INNGEST_SIGNING_KEY",
@@ -6131,12 +6112,7 @@ describe("admin health env helper invariants", () => {
         const has = (key: string) => present.includes(key as (typeof ENV_KEYS)[number]);
         const values: Record<string, string> = {};
         for (const key of present) {
-          values[key] =
-            key === "PAYMONGO_SECRET_KEY"
-              ? "sk_live_test"
-              : key === "INNGEST_DEV"
-                ? "1"
-                : "x";
+          values[key] = key === "INNGEST_DEV" ? "1" : "x";
         }
         withEnv(values, () => {
           const sender = SENDER_KEYS.some(has);
@@ -6158,9 +6134,6 @@ describe("admin health env helper invariants", () => {
                 has("POLAR_PRO_YEARLY_PRODUCT_ID") ||
                 has("POLAR_BUSINESS_YEARLY_PRODUCT_ID")),
           );
-          expect(isPaymongoConfigured()).toBe(
-            has("PAYMONGO_SECRET_KEY") && has("PAYMONGO_WEBHOOK_SECRET"),
-          );
           expect(isInngestDevMode()).toBe(has("INNGEST_DEV"));
           expect(isInngestCloudConfigured()).toBe(
             has("INNGEST_EVENT_KEY") && has("INNGEST_SIGNING_KEY"),
@@ -6174,7 +6147,7 @@ describe("admin health env helper invariants", () => {
     );
   });
 
-  it("specific env edge cases: blank values do not configure, INNGEST_DEV vocabulary is exact, PayMongo key prefix is enforced", () => {
+  it("specific env edge cases: blank values do not configure, INNGEST_DEV vocabulary is exact", () => {
     withEnv({ RESEND_API_KEY: "k", EMAIL_DOMAIN: "   " }, () => {
       expect(hasEmailSenderConfigured()).toBe(false);
       expect(isResendConfigured()).toBe(false);
@@ -6183,20 +6156,6 @@ describe("admin health env helper invariants", () => {
     withEnv({ INNGEST_DEV: "true" }, () => expect(isInngestDevMode()).toBe(true));
     withEnv({ INNGEST_DEV: "yes" }, () => expect(isInngestDevMode()).toBe(false));
     withEnv({ INNGEST_DEV: "TRUE" }, () => expect(isInngestDevMode()).toBe(false));
-    for (const [key, expected] of [
-      ["sk_test_abc", true],
-      ["sk_live_abc", true],
-      ["pk_test_abc", false],
-      ["sk_test", false],
-      ["", false],
-    ] as const) {
-      withEnv({ PAYMONGO_SECRET_KEY: key, PAYMONGO_WEBHOOK_SECRET: "w" }, () => {
-        expect(isPaymongoConfigured()).toBe(expected);
-      });
-    }
-    withEnv({ PAYMONGO_SECRET_KEY: "sk_live_abc" }, () => {
-      expect(isPaymongoConfigured()).toBe(false);
-    });
   });
 });
 

@@ -40,11 +40,11 @@ afterEach(() => {
 describe("billing provider selection", () => {
   it.each(["cloud", "self-hosted"])("honors explicit drivers in %s", async (mode) => {
     vi.stubEnv("REQUO_DEPLOYMENT_MODE", mode);
-    for (const driver of ["", "polar", "paymongo", "none"]) {
+    for (const driver of ["", "polar", "none"]) {
       vi.stubEnv("REQUO_BILLING_DRIVER", driver);
       vi.resetModules();
       const { isBillingProviderEnabled } = await import("@/lib/deployment");
-      for (const provider of ["polar", "paymongo"] as const) {
+      for (const provider of ["polar"] as const) {
         expect(isBillingProviderEnabled(provider)).toBe(
           driver ? driver === provider : mode === "cloud",
         );

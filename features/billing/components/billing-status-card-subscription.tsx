@@ -8,7 +8,6 @@ import {
   CircleAlert,
   Crown,
   Mail,
-  QrCode,
   Tag,
 } from "lucide-react";
 
@@ -19,7 +18,6 @@ import { StartTrialButton } from "@/features/billing/components/start-trial-butt
 import { UpgradeButton } from "@/features/billing/components/upgrade-button";
 import { PaymentMethodIcon } from "@/features/billing/components/payment-method-icon";
 import type { BusinessBillingOverview } from "@/features/billing/types";
-import type { PaidPlan } from "@/lib/billing/types";
 import { planMeta } from "@/lib/plans";
 
 import { DetailRow, StatusBadge } from "./billing-status-card-rows";
@@ -35,7 +33,6 @@ export function SubscriptionSection({
   userId,
   businessId,
   businessSlug,
-  prepaidRenewalPlan,
   renewalDate,
   priceLabel,
   emailsLimit,
@@ -49,7 +46,6 @@ export function SubscriptionSection({
   userId: string;
   businessId: string;
   businessSlug: string;
-  prepaidRenewalPlan: PaidPlan | null;
   renewalDate: Date | null;
   priceLabel: string;
   emailsLimit: number | null;
@@ -76,10 +72,6 @@ export function SubscriptionSection({
     hasPendingSubscription ||
     hasPausedSubscription ||
     hasCanceledSubscription;
-  const isPrepaid = subscription?.provider === "paymongo";
-  const isPrepaidExpired =
-    isPrepaid && renewalDate !== null && renewalDate <= new Date();
-
   return (
     <section
       aria-labelledby="billing-subscription-heading"
@@ -119,7 +111,6 @@ export function SubscriptionSection({
                     currency={currency}
                     currentPlan={currentPlan}
                     isTrialing={isTrialing}
-                    qrPh={billing.qrPh}
                     userId={userId}
                     businessId={businessId}
                     businessSlug={businessSlug}
@@ -132,8 +123,7 @@ export function SubscriptionSection({
                       currency={currency}
                       currentPlan={currentPlan}
                       isTrialing={isTrialing}
-                      qrPh={billing.qrPh}
-                      userId={userId}
+                        userId={userId}
                       businessId={businessId}
                       businessSlug={businessSlug}
                       targetPlan="pro"
@@ -148,38 +138,17 @@ export function SubscriptionSection({
                     />
                   ) : (
                     <UpgradeButton
-                      allowHighestPlan={prepaidRenewalPlan === "business"}
                       currency={currency}
                       currentPlan={currentPlan}
-                      qrPh={billing.qrPh}
-                      targetPlan={prepaidRenewalPlan ?? undefined}
                       userId={userId}
                       businessId={businessId}
                       businessSlug={businessSlug}
                     >
                       <ArrowUpRight data-icon="inline-start" />
-                      {prepaidRenewalPlan
-                        ? "Renew plan"
-                        : isFreePlan
-                          ? "Subscribe Now"
-                          : "Upgrade plan"}
+                      {isFreePlan ? "Subscribe Now" : "Upgrade plan"}
                     </UpgradeButton>
                   )}
                 </div>
-              ) : prepaidRenewalPlan === "business" ? (
-                <UpgradeButton
-                  allowHighestPlan
-                  currency={currency}
-                  currentPlan={currentPlan}
-                  qrPh={billing.qrPh}
-                  targetPlan="business"
-                  userId={userId}
-                  businessId={businessId}
-                  businessSlug={businessSlug}
-                >
-                  <QrCode data-icon="inline-start" />
-                  Renew plan
-                </UpgradeButton>
               ) : (
                 <Button disabled variant="outline" size="sm">
                   Highest plan active
@@ -202,11 +171,7 @@ export function SubscriptionSection({
                     ? "Trial ends"
                     : isLapsedTrial
                       ? "Trial ended"
-                      : isPrepaid
-                        ? isPrepaidExpired
-                          ? "Prepaid term ended"
-                          : "Prepaid term ends"
-                        : "Renewal date"
+                      : "Renewal date"
                 }
                 value={formatBillingDate(renewalDate)}
               />

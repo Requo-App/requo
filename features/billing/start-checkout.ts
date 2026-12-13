@@ -1,15 +1,10 @@
 "use client";
 
-import type {
-  BillingInterval,
-  BillingProvider,
-  PaidPlan,
-} from "@/lib/billing/types";
+import type { BillingInterval, PaidPlan } from "@/lib/billing/types";
 
 /**
- * Posts to `/api/billing/checkout` to create a hosted checkout session
- * (Polar by default, PayMongo QR Ph when requested), then opens the
- * hosted checkout URL in a new browser tab.
+ * Posts to `/api/billing/checkout` to create a hosted Polar checkout
+ * session, then opens the hosted checkout URL in a new browser tab.
  *
  * A fresh checkout session is created on every call — we never reuse
  * a prior link. Hosted checkout sessions are ephemeral by design and
@@ -30,11 +25,6 @@ export type StartCheckoutParams = {
   businessId: string;
   plan: PaidPlan;
   interval: BillingInterval;
-  /**
-   * `polar` uses the recurring card/wallet subscription. `paymongo` is the
-   * one-time QR Ph option and is only offered to Philippine visitors.
-   */
-  provider?: Extract<BillingProvider, "polar" | "paymongo">;
   /**
    * Same-origin path the user should land on after returning from
    * the hosted checkout. Default behavior (no value sent) routes
@@ -120,7 +110,6 @@ export async function startCheckout(
         businessId: params.businessId,
         plan: params.plan,
         interval: params.interval,
-        provider: params.provider ?? "polar",
         ...(params.returnTo ? { returnTo: params.returnTo } : {}),
       }),
     });
