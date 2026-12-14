@@ -36,10 +36,10 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: d59af9ee4531d90b672886093683fd58
           REQUO_PROD_ENV: ${{ secrets.REQUO_PROD_ENV }}
         run: |
-          if [ -z " $CLOUDFLARE_API_TOKEN\ ]; then echo 'deploy skipped: no token secret'; exit 0; fi
- printf '%s' \$REQUO_PROD_ENV\ > prod.env
- npx wrangler secret bulk prod.env
- npx opennextjs-cloudflare deploy
+          if [ -z "$CLOUDFLARE_API_TOKEN" ]; then echo skip-no-token; exit 0; fi
+          printf '%s' "$REQUO_PROD_ENV" > prod.env
+          npx wrangler secret bulk prod.env
+          npx opennextjs-cloudflare deploy
       - run: tar -czf opennext-bundle.tar.gz .open-next
       - uses: actions/upload-artifact@v4
         with:
