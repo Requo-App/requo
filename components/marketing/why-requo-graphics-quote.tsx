@@ -158,11 +158,11 @@ export function QuoteGraphic() {
   return (
     <div
       aria-hidden="true"
-      className="relative -mr-3 -mb-5 h-[23.25rem] overflow-hidden sm:-mr-4 sm:-mb-6 sm:h-[23.5rem]"
+      className="relative -mb-5 h-[23.25rem] overflow-hidden sm:-mb-6 sm:h-[23.5rem]"
       ref={rootRef}
     >
       <div className="why-graphic-fade-right absolute inset-0 pl-8">
-        <div className="h-[calc(100%+2rem)] w-[26rem]">
+        <div className="h-[calc(100%+2rem)] w-full">
           <div
             className={cn(
               "relative flex h-full flex-col overflow-hidden rounded-2xl p-1 shadow-xl ring-1 ring-border/60",

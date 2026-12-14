@@ -101,6 +101,9 @@ function AddTask({ className }: { className?: string }) {
   );
 }
 
+const laneClassName =
+  "flex flex-col rounded-xl why-surface-soft p-1 pb-4 ring-1 ring-border/60";
+
 export function TeamGraphic({ hovered = false }: { hovered?: boolean }) {
   const rootRef = useRef<HTMLDivElement>(null);
   const active = useIsActive(rootRef);
@@ -123,8 +126,8 @@ export function TeamGraphic({ hovered = false }: { hovered?: boolean }) {
       />
 
       <div className="why-graphic-fade-bottom h-full p-px">
-        <div className="grid h-full grid-cols-2 gap-2 *:rounded-xl *:why-surface-soft *:p-1 *:pb-4 *:ring-1 *:ring-border/60">
-          <div className="flex flex-col">
+        <div className="grid h-full grid-cols-2 gap-2">
+          <div className={laneClassName}>
             <LaneLabel
               count={hovered ? 1 : 2}
               icon={Clock3}
@@ -132,8 +135,8 @@ export function TeamGraphic({ hovered = false }: { hovered?: boolean }) {
               label="In Progress"
             />
             <div className="flex flex-1 flex-col gap-3">
-              <div className="relative h-28 rounded-xl why-surface-glass ring-1 ring-border-illustration">
-                <div aria-hidden="true" className="absolute inset-2 z-0 opacity-15" style={dotGrid()} />
+              <div className="relative h-28 rounded-xl why-surface-glass ring-1 ring-border/60">
+                <div aria-hidden="true" className="absolute inset-2 z-0 opacity-25" style={dotGrid()} />
                 <div
                   className={cn(
                     "why-task-entrance absolute inset-0 z-10",
@@ -142,7 +145,7 @@ export function TeamGraphic({ hovered = false }: { hovered?: boolean }) {
                 >
                   <div
                     className={cn(
-                      "relative flex h-28 flex-col justify-between rounded-xl bg-illustration p-3.5 ring-1 ring-border-illustration",
+                      "relative flex h-28 flex-col justify-between rounded-xl why-surface-panel p-3.5 ring-1 ring-border/60",
                       hovered
                         ? "translate-x-[calc(100%+18px)] translate-y-0 rotate-0 shadow-md"
                         : "translate-3 rotate-4 shadow-2xl ",
@@ -169,7 +172,7 @@ export function TeamGraphic({ hovered = false }: { hovered?: boolean }) {
                   </div>
                 </div>
               </div>
-              <div className="flex h-28 flex-col justify-between rounded-xl bg-card p-3.5 ring-1 ring-border-illustration">
+              <div className="flex h-28 flex-col justify-between rounded-xl why-surface-panel p-3.5 ring-1 ring-border/60">
                 <div className="font-semibold text-sm">Reply to kitchen remodel inquiry</div>
                 <div className="flex items-center gap-1.5">
                   <span className="flex size-4 items-center justify-center rounded-full why-surface-panel ring-1 ring-foreground/10">
@@ -181,7 +184,7 @@ export function TeamGraphic({ hovered = false }: { hovered?: boolean }) {
               <AddTask className="mt-auto" />
             </div>
           </div>
-          <div className="flex flex-col">
+          <div className={laneClassName}>
             <LaneLabel
               count={hovered ? 8 : 7}
               icon={CircleCheck}
@@ -189,7 +192,7 @@ export function TeamGraphic({ hovered = false }: { hovered?: boolean }) {
               label="Done"
             />
             <div className="flex flex-1 flex-col">
-              <div className="relative flex min-h-28 flex-1 items-center justify-center rounded-xl why-surface-glass ring-1 ring-border-illustration">
+              <div className="relative flex min-h-28 flex-1 items-center justify-center rounded-xl why-surface-glass ring-1 ring-border/60">
                 <div
                   className={cn(
                     "font-semibold text-muted-foreground text-sm transition-opacity duration-300",
@@ -198,7 +201,7 @@ export function TeamGraphic({ hovered = false }: { hovered?: boolean }) {
                 >
                   Complete
                 </div>
-                <div aria-hidden="true" className="absolute inset-2 z-0 opacity-15" style={dotGrid()} />
+                <div aria-hidden="true" className="absolute inset-2 z-0 opacity-25" style={dotGrid()} />
               </div>
             </div>
             <AddTask className="mt-3" />
@@ -208,4 +211,3 @@ export function TeamGraphic({ hovered = false }: { hovered?: boolean }) {
     </div>
   );
 }
-

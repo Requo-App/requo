@@ -2931,23 +2931,21 @@
   }
 
   .why-graphic-fade-top {
-    mask-image: linear-gradient(to bottom, transparent, #000 45%);
+    mask-image: linear-gradient(to bottom, transparent, #000 22%);
   }
 
   .why-graphic-fade-front {
-    mask-image: linear-gradient(to right, #000 93%, transparent),
-      linear-gradient(to bottom, #000 75%, transparent);
-    mask-composite: intersect;
+    mask-image: linear-gradient(to bottom, #000 86%, transparent);
   }
 
   .why-graphic-fade-right {
-    mask-image: linear-gradient(to right, #000 80%, transparent),
-      linear-gradient(to bottom, #000 70%, transparent);
+    mask-image: linear-gradient(to right, #000 94%, transparent),
+      linear-gradient(to bottom, #000 84%, transparent);
     mask-composite: intersect;
   }
 
   .why-graphic-fade-bottom {
-    mask-image: linear-gradient(to bottom, #000 85%, transparent);
+    mask-image: linear-gradient(to bottom, #000 88%, transparent);
   }
 
   .why-graphic-shimmer {
