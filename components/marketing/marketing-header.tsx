@@ -11,7 +11,7 @@ import { homePath } from "@/features/businesses/routes";
 import { authClient } from "@/lib/auth/client";
 
 const demoButtonClass =
-  "marketing-pw-outline-button marketing-pw-nav-demo h-7 border border-transparent bg-background px-3 text-xs transition-none hover:bg-muted/50";
+  "marketing-pw-outline-button marketing-pw-nav-demo h-7 px-3 text-xs transition-none";
 const trialButtonClass =
   "h-7 gap-2 border-[0.5px] border-primary-foreground/25 bg-primary px-3 text-xs text-primary-foreground ring-1 ring-primary/40 hover:bg-primary/90";
 
@@ -97,7 +97,7 @@ function MobileActions() {
       <SheetClose asChild>
         <div>
           <BookDemoDialog
-            className="h-11 w-full text-sm font-medium"
+            className="marketing-pw-outline-button h-11 w-full text-sm font-medium"
             size="lg"
             variant="outline"
           >
@@ -126,7 +126,7 @@ function MobileActionsFallback() {
   return (
     <>
       <Button
-        className="h-11 w-full text-sm font-medium"
+        className="marketing-pw-outline-button h-11 w-full text-sm font-medium"
         size="lg"
         variant="outline"
         disabled
