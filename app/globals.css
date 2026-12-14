@@ -2776,9 +2776,10 @@
     }
   }
 
-  /* Flat themed fill in place of the reference's pixel-art background wash. */
+  /* Flat themed fill in place of the reference's pixel-art background wash:
+     the landing muted surface, one step off the page in both themes. */
   .marketing-preview-band {
-    background: color-mix(in srgb, var(--primary) 10%, var(--background));
+    background: var(--marketing-surface-muted);
   }
 
   /* The project collapses every radius token to 8px; the reference window
@@ -3203,7 +3204,7 @@
   }
 
   /*
-   * The hero keeps one soft accent radial behind the product window. It lives
+   * The hero keeps one soft neutral radial behind the product window. It lives
    * inside the visual container and reaches transparent before its edges, so
    * the page itself stays flat. The wrapper also clips the window's lower
    * shadow, letting the bottom fade end on the page with no card seam.
@@ -3232,7 +3233,7 @@
       44% 46% at 50% 48%,
       color-mix(
         in srgb,
-        var(--primary) calc(var(--marketing-glow-opacity) * 100%),
+        var(--foreground) calc(var(--marketing-glow-opacity) * 100%),
         transparent
       ),
       transparent 100%
