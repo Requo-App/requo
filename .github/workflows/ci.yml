@@ -89,7 +89,7 @@ jobs:
 
   e2e:
     name: e2e (Playwright smoke)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     services:
       postgres:
