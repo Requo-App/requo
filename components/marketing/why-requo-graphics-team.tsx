@@ -84,8 +84,8 @@ function LaneLabel({
   return (
     <div className="flex items-center gap-1.5 px-2 pt-1 pb-2">
       <Icon aria-hidden="true" className={cn("size-4 shrink-0", iconClassName)} />
-      <span className="font-medium text-foreground text-xs">{label}</span>
-      <span className="rounded-full border bg-background px-1.5 font-mono text-[10px] text-foreground tabular-nums leading-4">
+      <span className="font-medium why-ink-strong text-xs">{label}</span>
+      <span className="rounded-full border border-border/60 why-surface-panel px-1.5 font-mono text-[10px] why-ink-strong tabular-nums leading-4">
         {count}
       </span>
     </div>
@@ -94,9 +94,9 @@ function LaneLabel({
 
 function AddTask({ className }: { className?: string }) {
   return (
-    <div className={cn("flex gap-2 rounded-xl bg-foreground/5 p-2", className)}>
-      <Check aria-hidden="true" className="size-4 opacity-50" />
-      <span className="font-medium text-xs">Add new task</span>
+    <div className={cn("flex gap-2 rounded-xl why-surface-glass p-2", className)}>
+      <Check aria-hidden="true" className="size-4 opacity-50 why-ink-muted" />
+      <span className="font-medium text-xs why-ink-strong">Add new task</span>
     </div>
   );
 }
@@ -160,25 +160,25 @@ export function TeamGraphic({ hovered = false }: { hovered?: boolean }) {
                       drift={false}
                       name="Diana"
                     />
-                    <div className="font-semibold text-sm">Send quote to Sarah Jenkins</div>
+                    <div className="font-semibold text-sm why-ink-strong">Send quote to Sarah Jenkins</div>
                     <div className="flex items-center gap-1.5">
                       <span className="relative size-4 overflow-hidden rounded-full before:absolute before:inset-0 before:rounded-full before:border before:border-foreground/20">
-                        <span className="flex size-full items-center justify-center bg-accent text-[8px] font-semibold">
+                        <span className="flex size-full items-center justify-center bg-accent text-[8px] font-semibold why-ink-strong">
                           D
                         </span>
                       </span>
-                      <span className="font-medium text-xs">Diana</span>
+                      <span className="font-medium text-xs why-ink-strong">Diana</span>
                     </div>
                   </div>
                 </div>
               </div>
               <div className="flex h-28 flex-col justify-between rounded-xl why-surface-panel p-3.5 ring-1 ring-border/60">
-                <div className="font-semibold text-sm">Reply to kitchen remodel inquiry</div>
+                <div className="font-semibold text-sm why-ink-strong">Reply to kitchen remodel inquiry</div>
                 <div className="flex items-center gap-1.5">
                   <span className="flex size-4 items-center justify-center rounded-full why-surface-panel ring-1 ring-foreground/10">
                     <Sparkles aria-hidden="true" className="size-2.5" />
                   </span>
-                  <span className="font-medium text-xs">Requo AI</span>
+                  <span className="font-medium text-xs why-ink-strong">Requo AI</span>
                 </div>
               </div>
               <AddTask className="mt-auto" />
@@ -195,7 +195,7 @@ export function TeamGraphic({ hovered = false }: { hovered?: boolean }) {
               <div className="relative flex min-h-28 flex-1 items-center justify-center rounded-xl why-surface-glass ring-1 ring-border/60">
                 <div
                   className={cn(
-                    "font-semibold text-muted-foreground text-sm transition-opacity duration-300",
+                    "font-semibold why-ink-muted text-sm transition-opacity duration-300",
                     hovered && "opacity-0",
                   )}
                 >
