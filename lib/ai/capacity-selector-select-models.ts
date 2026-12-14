@@ -5,7 +5,6 @@
  */
 import "server-only";
 
-import { isAiProviderConfigured } from "@/lib/config/ai";
 import {
   getModelCatalog,
   type ModelEntry,
@@ -51,9 +50,6 @@ export async function selectModels(
     ? Math.max(0, Math.ceil(criteria.estimatedTokens ?? 0))
     : 0;
 
-  const configuredProvider = (prov: string): boolean =>
-    isAiProviderConfigured(prov);
-
   const catalog = getModelCatalog();
   const byId = new Map(catalog.map((e) => [e.modelId, e]));
 
@@ -68,7 +64,6 @@ export async function selectModels(
         if (e.quality < def.minQuality) return false;
         const prov = providerOf(e.modelId);
         if (def.excludedProviders.includes(prov)) return false;
-        if (!configuredProvider(prov)) return false;
         return true;
       });
   } else {
@@ -78,7 +73,6 @@ export async function selectModels(
     let eligible = catalog.filter((cap) => {
       if (needsTools && !cap.toolCapable) return false;
       if (cap.quality < minQuality) return false;
-      if (!configuredProvider(providerOf(cap.modelId))) return false;
       return true;
     });
     if (preferProviders?.length) {
