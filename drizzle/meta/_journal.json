@@ -351,6 +351,20 @@
       "when": 1794653111378,
       "tag": "0049_ai_routing_events",
       "breakpoints": true
+    },
+    {
+      "idx": 50,
+      "version": "7",
+      "when": 1795000000000,
+      "tag": "0050_embedding_metadata",
+      "breakpoints": true
+    },
+    {
+      "idx": 51,
+      "version": "7",
+      "when": 1796930830773,
+      "tag": "0051_left_microbe",
+      "breakpoints": true
     }
   ]
 }
