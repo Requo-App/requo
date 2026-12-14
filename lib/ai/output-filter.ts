@@ -99,7 +99,7 @@ function normalizeWhitespace(str: string): string {
  * 3. Check for common leakage patterns indicating the AI is revealing internals
  * 4. Redact matches while preserving non-leaked content
  *
- * On error, returns original output unchanged (fail-open for UX).
+ * On error, fail-closed: returns a redaction placeholder (see catch below).
  */
 export function filterAiOutput(
   output: string,

@@ -1,4 +1,4 @@
-import { afterAll, describe, expect, it, vi } from "vitest";
+import { afterAll, describe, expect, it, vi } from "vite-plus/test";
 import { and, eq, like } from "drizzle-orm";
 
 /**
@@ -111,12 +111,7 @@ async function sqlGrantsPaidAccess(businessId: string) {
   const [row] = await testDb
     .select({ id: businessSubscriptions.id })
     .from(businessSubscriptions)
-    .where(
-      and(
-        eq(businessSubscriptions.businessId, businessId),
-        hasPaidBusinessSubscriptionSql(),
-      ),
-    )
+    .where(and(eq(businessSubscriptions.businessId, businessId), hasPaidBusinessSubscriptionSql()))
     .limit(1);
 
   return Boolean(row);
@@ -133,9 +128,7 @@ function paid(amount: number, suffix: string) {
 
 describe("PayMongo checkout activation", () => {
   afterAll(async () => {
-    await testDb
-      .delete(paymentAttempts)
-      .where(like(paymentAttempts.businessId, `${PREFIX}%`));
+    await testDb.delete(paymentAttempts).where(like(paymentAttempts.businessId, `${PREFIX}%`));
     await testDb
       .delete(paymongoCheckoutIntents)
       .where(like(paymongoCheckoutIntents.businessId, `${PREFIX}%`));
@@ -169,9 +162,7 @@ describe("PayMongo checkout activation", () => {
     expect(sub?.plan).toBe("pro");
     expect(plan).toBe("pro");
     expect(sub?.currentPeriodStart).not.toBeNull();
-    expect(sub?.currentPeriodEnd).toEqual(
-      addBillingInterval(sub!.currentPeriodStart!, "monthly"),
-    );
+    expect(sub?.currentPeriodEnd).toEqual(addBillingInterval(sub!.currentPeriodStart!, "monthly"));
     expect(sub?.providerCustomerId).toBeNull();
     expect(sub?.providerSubscriptionId).toBeNull();
 
@@ -208,9 +199,7 @@ describe("PayMongo checkout activation", () => {
     });
 
     expect(second.status).toBe("already_active");
-    expect((await readState(businessId)).sub?.currentPeriodEnd?.toISOString()).toBe(
-      firstEnd,
-    );
+    expect((await readState(businessId)).sub?.currentPeriodEnd?.toISOString()).toBe(firstEnd);
     expect((await readIntent(intent.id))?.providerPaymentId).toBe(
       `${PREFIX}_payment_idempotent_first`,
     );
@@ -321,9 +310,7 @@ describe("PayMongo checkout activation", () => {
 
     const renewed = await readState(businessId);
     expect(renewed.sub?.currentPeriodStart).toEqual(firstEnd);
-    expect(renewed.sub?.currentPeriodEnd).toEqual(
-      addBillingInterval(firstEnd, "monthly"),
-    );
+    expect(renewed.sub?.currentPeriodEnd).toEqual(addBillingInterval(firstEnd, "monthly"));
     expect(await countAttempts(businessId)).toBe(2);
   });
 
@@ -367,9 +354,7 @@ describe("PayMongo checkout activation", () => {
     expect(result.status).toBe("activated");
 
     const renewed = await readState(businessId);
-    expect(renewed.sub?.currentPeriodStart?.getTime()).toBeGreaterThanOrEqual(
-      startedAt,
-    );
+    expect(renewed.sub?.currentPeriodStart?.getTime()).toBeGreaterThanOrEqual(startedAt);
     expect(renewed.sub?.currentPeriodEnd).toEqual(
       addBillingInterval(renewed.sub!.currentPeriodStart!, "monthly"),
     );

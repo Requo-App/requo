@@ -207,7 +207,14 @@ export const auth = betterAuth({
   },
   account: {
     accountLinking: {
-      trustedProviders: ["google"],
+      // Edge-safe: derived from the environment so the proxy can import this
+      // module without pulling in the server-only config loader.
+      trustedProviders: ((
+        process.env.AUTH_SOCIAL_PROVIDERS ?? "google"
+      )
+        .split(",")
+        .map((value) => value.trim())
+        .filter(Boolean) as Array<"google">),
     },
     // OAuth + `verification.storeIdentifier: "hashed"` can break DB+signed-cookie state checks (surfacing as `state_mismatch`).
     storeStateStrategy: "cookie",

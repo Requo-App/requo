@@ -30,13 +30,6 @@ export const analyticsRangePresets = [
 export type AnalyticsRangePreset = (typeof analyticsRangePresets)[number];
 export type AnalyticsBucket = "day" | "week" | "month";
 
-/** Maximum browsable history per plan; `null` means all-time. */
-const historyMonthsByPlan: Record<PlanTier, number | null> = {
-  free: 1,
-  pro: 24,
-  business: null,
-};
-
 export type AnalyticsWindow = {
   preset: AnalyticsRangePreset;
   /** Inclusive UTC start. */
@@ -62,14 +55,6 @@ export const presetLabels: Record<Exclude<AnalyticsRangePreset, "custom">, strin
   all: "All time",
 };
 
-export const presetShortLabels: Record<Exclude<AnalyticsRangePreset, "custom">, string> = {
-  "7d": "7 days",
-  "30d": "30 days",
-  "90d": "90 days",
-  "12m": "12 months",
-  all: "All time",
-};
-
 function startOfUtcDay(date: Date): Date {
   return new Date(
     Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()),
@@ -84,7 +69,16 @@ function addUtcDays(date: Date, days: number): Date {
 
 function addUtcMonths(date: Date, months: number): Date {
   const next = new Date(date);
+  // Clamp the day to the target month's length. Naive setUTCMonth rolls
+  // over (Jan 31 − 11 months → Mar 3), which shifts month-start windows
+  // (the 12-month preset, the pro history floor) by a whole month.
+  const day = next.getUTCDate();
+  next.setUTCDate(1);
   next.setUTCMonth(next.getUTCMonth() + months);
+  const lastDay = new Date(
+    Date.UTC(next.getUTCFullYear(), next.getUTCMonth() + 1, 0),
+  ).getUTCDate();
+  next.setUTCDate(Math.min(day, lastDay));
   return next;
 }
 
@@ -95,7 +89,11 @@ function startOfUtcMonth(date: Date): Date {
 function parseIsoDate(value: string | null | undefined): Date | null {
   if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
   const date = new Date(`${value}T00:00:00.000Z`);
-  return Number.isNaN(date.getTime()) ? null : date;
+  // `new Date("2026-02-31…")` rolls over to March 3. Reject impossible
+  // calendar dates instead of silently querying a shifted window.
+  if (Number.isNaN(date.getTime())) return null;
+  if (date.toISOString().slice(0, 10) !== value) return null;
+  return date;
 }
 
 function spanInDays(since: Date, until: Date): number {
@@ -116,12 +114,16 @@ export function isAnalyticsTab(value: string | null | undefined): value is Analy
  * Resolves the requested range into a window the current plan may see.
  *
  * - Free always reads one fixed 30-day window with no comparison.
- * - Pro can browse 24 months; Business can browse all time.
+ * - `planHistoryMonths` is the plan's browsable-history cap from config
+ *   (`getAnalyticsHistoryMonths`); `null` means all-time. It is a parameter
+ *   (not read here) because this module also ships in client bundles that
+ *   must not import server-only config.
  * - `compare` defaults to on for paid plans and can be turned off with
  *   `compare=0`.
  */
 export function resolveAnalyticsWindow({
   plan,
+  planHistoryMonths,
   range,
   from,
   to,
@@ -130,6 +132,8 @@ export function resolveAnalyticsWindow({
   earliest,
 }: {
   plan: PlanTier;
+  /** Browsable-history cap in months for the plan; `null` = all-time. */
+  planHistoryMonths: number | null;
   range?: string | null;
   from?: string | null;
   to?: string | null;
@@ -140,8 +144,10 @@ export function resolveAnalyticsWindow({
 }): AnalyticsWindow {
   const today = startOfUtcDay(now);
   const until = addUtcDays(today, 1);
-  const capMonths = historyMonthsByPlan[plan];
-  const floor = capMonths === null ? null : startOfUtcMonth(addUtcMonths(today, -capMonths));
+  const floor =
+    planHistoryMonths === null
+      ? null
+      : startOfUtcMonth(addUtcMonths(today, -planHistoryMonths));
 
   if (plan === "free") {
     const since = addUtcDays(today, -29);
@@ -173,7 +179,10 @@ export function resolveAnalyticsWindow({
     const parsedFrom = parseIsoDate(from);
     const parsedTo = parseIsoDate(to);
 
-    if (!parsedFrom || !parsedTo || parsedFrom > parsedTo) {
+    // A range starting in the future is invalid like an inverted one:
+    // honouring it would fabricate a window beyond "today" (the
+    // non-empty guard in finishWindow would push `until` past today).
+    if (!parsedFrom || !parsedTo || parsedFrom > parsedTo || parsedFrom > today) {
       preset = "30d";
       since = addUtcDays(today, -29);
     } else {
@@ -188,7 +197,9 @@ export function resolveAnalyticsWindow({
     }
   } else if (preset === "all") {
     const allTimeStart = earliest ? startOfUtcDay(earliest) : new Date(Date.UTC(2000, 0, 1));
-    since = allTimeStart;
+    // A future "earliest" (clock skew/bad data) must not fabricate a
+    // future window via the non-empty guard in finishWindow.
+    since = allTimeStart > today ? today : allTimeStart;
     if (floor && since < floor) {
       since = floor;
       clamped = true;
@@ -333,15 +344,6 @@ export function buildAnalyticsBuckets(
 }
 
 /** Returns the bucket key that contains an ISO date string. */
-export function getBucketKey(
-  isoDate: string,
-  bucket: AnalyticsBucket,
-): string {
-  const date = new Date(`${isoDate}T00:00:00.000Z`);
-  if (bucket === "day") return isoDate;
-  if (bucket === "week") return toIsoDate(startOfUtcWeek(date));
-  return toIsoDate(startOfUtcMonth(date));
-}
 
 /** Label for the bucket on chart axes. */
 export function formatBucketLabel(

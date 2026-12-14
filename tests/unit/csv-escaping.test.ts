@@ -1,25 +1,21 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import { buildCsv, neutralizeCsvFormula } from "@/lib/csv";
 
 describe("CSV export escaping", () => {
   it("neutralizes spreadsheet formula injection", () => {
     expect(neutralizeCsvFormula("=1+1")).toBe("'=1+1");
-    expect(neutralizeCsvFormula("+cmd|'/C calc'!A0")).toBe(
-      "'+cmd|'/C calc'!A0",
-    );
+    expect(neutralizeCsvFormula("+cmd|'/C calc'!A0")).toBe("'+cmd|'/C calc'!A0");
     expect(neutralizeCsvFormula("@SUM(A1:A2)")).toBe("'@SUM(A1:A2)");
     expect(neutralizeCsvFormula("-2+3+cmd")).toBe("'-2+3+cmd");
-    expect(neutralizeCsvFormula("=HYPERLINK(\"https://evil.example\")")).toBe(
-      "'=HYPERLINK(\"https://evil.example\")",
+    expect(neutralizeCsvFormula('=HYPERLINK("https://evil.example")')).toBe(
+      '\'=HYPERLINK("https://evil.example")',
     );
   });
 
   it("keeps values that are not formulas untouched", () => {
     expect(neutralizeCsvFormula("Roof repair quote")).toBe("Roof repair quote");
-    expect(neutralizeCsvFormula("taylor@example.com")).toBe(
-      "taylor@example.com",
-    );
+    expect(neutralizeCsvFormula("taylor@example.com")).toBe("taylor@example.com");
     expect(neutralizeCsvFormula("")).toBe("");
   });
 

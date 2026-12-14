@@ -16,4 +16,3 @@ export const agentTools = {
   propose_inquiry: proposeInquiryTool,
 };
 
-export type AgentTools = typeof agentTools;

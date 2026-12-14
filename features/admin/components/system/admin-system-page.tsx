@@ -7,6 +7,7 @@ import {
 } from "@/components/shared/dashboard-layout";
 import { Button } from "@/components/ui/button";
 import { AdminConfigMatrix } from "@/features/admin/components/system/admin-config-matrix";
+import { ResolvedConfigPanel } from "@/features/admin/components/system/resolved-config-panel";
 import { AdminHealthCheckGrid } from "@/features/admin/components/system/admin-health-check-grid";
 import { AdminHealthRefresh } from "@/features/admin/components/system/admin-health-refresh";
 import { AdminSystemStatusBanner } from "@/features/admin/components/system/admin-system-status-banner";
@@ -85,6 +86,8 @@ export async function AdminSystemPage() {
       >
         <AdminConfigMatrix rows={configRows} />
       </DashboardSection>
+
+      <ResolvedConfigPanel />
 
       <div className="grid items-start gap-6 xl:grid-cols-3">
         <DashboardSection

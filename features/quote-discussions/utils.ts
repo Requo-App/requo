@@ -4,23 +4,15 @@ import type {
   QuoteDiscussionMessageView,
   QuoteDiscussionState,
 } from "@/features/quote-discussions/types";
-import type { QuoteStatus } from "@/features/quotes/types";
+import { getCachedDateTimeFormat } from "@/lib/intl-format";
 
 export const quoteDiscussionMessageMaxLength = 4000;
 export const quoteDiscussionSenderNameMaxLength = 120;
 export const quoteDiscussionSenderNameMinLength = 2;
 
-/** Quote statuses that end the customer-response window. */
-const terminalQuoteStatuses: readonly QuoteStatus[] = [
-  "accepted",
-  "rejected",
-  "expired",
-  "voided",
-];
+import { isTerminalQuoteStatus } from "@/lib/quote-status";
 
-export function isTerminalQuoteStatus(status: string): boolean {
-  return terminalQuoteStatuses.includes(status as QuoteStatus);
-}
+export { isTerminalQuoteStatus };
 
 /**
  * A discussion is open while its quote is still waiting on the customer.
@@ -132,7 +124,13 @@ export function getQuoteDiscussionPreview(body: string, maxLength = 160) {
     return normalized;
   }
 
-  return `${normalized.slice(0, Math.max(0, maxLength - 1)).trimEnd()}…`;
+  // maxLength 0 reached here only when normalized is non-empty; an
+  // ellipsis alone would exceed the requested length.
+  if (maxLength <= 0) {
+    return "";
+  }
+
+  return `${normalized.slice(0, maxLength - 1).trimEnd()}…`;
 }
 
 export function formatQuoteDiscussionTimestamp(value: string) {
@@ -142,7 +140,7 @@ export function formatQuoteDiscussionTimestamp(value: string) {
     return "Unknown time";
   }
 
-  return new Intl.DateTimeFormat("en-US", {
+  return getCachedDateTimeFormat("en-US", {
     month: "short",
     day: "numeric",
     year: "numeric",

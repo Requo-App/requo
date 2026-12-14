@@ -1,4 +1,4 @@
-#!/usr/bin/env tsx
+#!/usr/bin/env vpx
 /**
  * Audit: one `<Image priority>` per route segment
  *
@@ -17,15 +17,7 @@
 
 import path from "node:path";
 
-import {
-  exitIfOffenders,
-  lineOf,
-  readText,
-  relPath,
-  ROOT,
-  walk,
-  type Offender,
-} from "./audit-lib";
+import { exitIfOffenders, lineOf, readText, relPath, ROOT, walk, type Offender } from "./audit-lib";
 
 const APP_DIR = path.join(ROOT, "app");
 

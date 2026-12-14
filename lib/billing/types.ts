@@ -25,18 +25,3 @@ export type PaidPlan = Exclude<PlanTier, "free">;
  */
 export type PlanPricing = Record<BillingCurrency, number>;
 
-export type CheckoutResult =
-  | {
-      type: "redirect";
-      url: string;
-    }
-  | {
-      type: "error";
-      message: string;
-    };
-
-export type WebhookProcessResult = {
-  success: boolean;
-  message: string;
-  businessId?: string;
-};

@@ -1,4 +1,4 @@
-import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { eq, like } from "drizzle-orm";
 
 vi.mock("@/lib/db/client", async () => {
@@ -33,7 +33,7 @@ vi.mock("@/lib/email", () => ({
 
 import { requireAdminUser, type AdminContext } from "@/features/admin/access";
 import { consumePasswordConfirmToken } from "@/features/admin/confirm";
-import { retryEmailAction } from "@/features/admin/mutations";
+import { retryEmailAction } from "@/features/admin/mutations-emails";
 import { sendEmailWithFallback } from "@/lib/email";
 import { EmailSendError } from "@/lib/email/errors";
 import { adminAuditLogs, emailOutbox, user } from "@/lib/db/schema";
@@ -59,9 +59,7 @@ const adminContext = {
 } as unknown as AdminContext;
 
 async function cleanup() {
-  await testDb
-    .delete(adminAuditLogs)
-    .where(like(adminAuditLogs.targetId, `${prefix}%`));
+  await testDb.delete(adminAuditLogs).where(like(adminAuditLogs.targetId, `${prefix}%`));
   await testDb.delete(emailOutbox).where(like(emailOutbox.id, `${prefix}%`));
   await testDb.delete(user).where(eq(user.id, adminUserId));
 }
@@ -111,9 +109,7 @@ afterAll(async () => {
 
 describe("retryEmailAction", () => {
   it("refuses a non-admin before touching the email", async () => {
-    vi.mocked(requireAdminUser).mockRejectedValueOnce(
-      new Error("Admin access required."),
-    );
+    vi.mocked(requireAdminUser).mockRejectedValueOnce(new Error("Admin access required."));
 
     await expect(
       retryEmailAction({ emailId: `${prefix}_none`, confirmToken: validToken }),

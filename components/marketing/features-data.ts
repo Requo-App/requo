@@ -40,15 +40,6 @@ export function featureHref(slug: string) {
   return `/features/${slug}`;
 }
 
-export const featureLinks: readonly { slug: string; label: string }[] = [
-  { slug: "inquiries", label: "Inquiry" },
-  { slug: "quotes", label: "Quote" },
-  { slug: "follow-ups", label: "Follow-up" },
-  { slug: "ai", label: "AI" },
-  { slug: "invoices", label: "Invoice" },
-  { slug: "analytics", label: "Analytics" },
-];
-
 export const featureDetails: Record<string, FeatureDetail> = {
   inquiries: {
     slug: "inquiries",

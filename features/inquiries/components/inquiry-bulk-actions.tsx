@@ -15,7 +15,7 @@ import {
   bulkArchiveInquiriesAction,
   bulkChangeInquiryStatusAction,
   bulkDeleteInquiriesAction,
-} from "@/features/inquiries/actions";
+} from "@/features/inquiries/actions-bulk";
 import { InquiryBulkStatusDialog } from "@/features/inquiries/components/inquiry-bulk-status-dialog";
 import { useOptimisticMutation } from "@/hooks/use-optimistic-mutation";
 import type { OptimisticActionResult } from "@/hooks/use-optimistic-mutation";

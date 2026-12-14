@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import {
   normalizeLegacyPublicAnalyticsEventPayload,
@@ -39,9 +39,7 @@ describe("public analytics event compatibility", () => {
 
     expect(parsed.success).toBe(true);
     if (parsed.success) {
-      expect(parsed.data).toEqual(
-        expect.objectContaining({ serviceId: "service-current" }),
-      );
+      expect(parsed.data).toEqual(expect.objectContaining({ serviceId: "service-current" }));
     }
   });
 

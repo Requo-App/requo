@@ -2145,6 +2145,182 @@
   }
 
   /*
+   * Landing shell that mirrors the reference marketing header/hero: an 82rem
+   * centered column with a 32px desktop gutter, so the wordmark, nav, hero
+   * copy, and product preview all share the same edges (96px at 1440px).
+   */
+  .marketing-pw-container {
+    @apply mx-auto w-full max-w-[82rem];
+  }
+
+  /* The reference buttons use a transparent border plus a 1px shadow ring;
+     shadcn's outline surface paints a real border and an inset highlight. */
+  .marketing-pw-nav-demo {
+    border-radius: 0.375rem;
+  }
+
+  .marketing-pw-outline-button,
+  .control-surface.marketing-pw-outline-button {
+    border-color: transparent;
+    box-shadow:
+      0 0 0 1px color-mix(in srgb, var(--foreground) 10%, transparent),
+      0 1px 3px 0 color-mix(in srgb, var(--foreground) 10%, transparent),
+      0 1px 2px -1px color-mix(in srgb, var(--foreground) 10%, transparent);
+  }
+
+  /* Announcement strip sits above the translucent nav sheet. */
+  .marketing-announcement {
+    @apply relative z-10 flex h-8 w-full items-center justify-center bg-primary px-4 text-primary-foreground;
+  }
+
+  .marketing-announcement-link {
+    @apply inline-flex items-center text-center font-medium text-[13px] lg:text-xs xl:text-[13px];
+  }
+
+  .marketing-header-root {
+    position: sticky;
+    top: 0;
+    z-index: 50;
+  }
+
+  /* The floating sheet: translucent, blurred, and edgeless at rest. */
+  .marketing-header-bar {
+    @apply relative flex w-full items-center bg-background/75 backdrop-blur;
+    border-radius: 0.25rem;
+  }
+
+  /* Nav items: 14px muted labels, a rounded open pill, no underline/strike. */
+  .marketing-pw-nav-link {
+    @apply relative inline-flex h-8 w-max items-center justify-center px-4 py-1 font-medium text-sm text-muted-foreground outline-none transition-[color,box-shadow] hover:text-foreground focus-visible:outline-1 focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50;
+    border-radius: 0.375rem;
+  }
+
+  .marketing-pw-nav-link[data-state="open"] {
+    @apply text-foreground;
+  }
+
+  .marketing-pw-nav-link > .nav-underline {
+    display: none;
+  }
+
+  .marketing-nav-card {
+    @apply border bg-card p-1 pt-3;
+    /* The reference card steps one radius above the app's single 8px control
+       radius: 12px inside a 16px panel. */
+    border-radius: 0.75rem;
+  }
+
+  /* Inline label in the reference: a 12px/16 span inside the card's 24px line
+     box, offset 8px from the card's inner edge. */
+  .marketing-nav-label {
+    @apply ml-2 block text-xs leading-6 font-normal text-muted-foreground;
+  }
+
+  .marketing-nav-footer {
+    @apply mt-1 flex flex-row items-center gap-1.5 rounded-lg px-3 py-2 text-sm text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:outline-1 focus-visible:ring-[3px] focus-visible:ring-ring/50;
+  }
+
+  .marketing-nav-badge {
+    @apply inline-flex h-4.5 min-w-4.5 items-center justify-center gap-1 rounded bg-primary px-1 py-px text-[10px] font-medium leading-none whitespace-nowrap text-primary-foreground;
+  }
+
+  .marketing-nav-promo {
+    @apply relative grid min-h-28 flex-1 overflow-hidden border border-border bg-stone-950 p-0 text-white outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50;
+    border-radius: 0.75rem;
+  }
+
+  .marketing-nav-promo-art {
+    @apply absolute inset-0 overflow-hidden;
+    background:
+      radial-gradient(
+        120% 90% at 15% 0%,
+        color-mix(in srgb, var(--primary) 78%, white) 0%,
+        transparent 60%
+      ),
+      linear-gradient(
+        140deg,
+        color-mix(in srgb, var(--primary) 88%, black) 0%,
+        color-mix(in srgb, var(--primary) 42%, black) 100%
+      );
+    transition: transform 500ms var(--marketing-ease);
+  }
+
+  .marketing-nav-promo-glow {
+    @apply absolute inset-0 opacity-40;
+    background-image:
+      radial-gradient(
+        circle at 25% 30%,
+        rgb(255 255 255 / 0.22) 0 2px,
+        transparent 2px
+      ),
+      radial-gradient(
+        circle at 70% 65%,
+        rgb(255 255 255 / 0.18) 0 1.5px,
+        transparent 1.5px
+      );
+    background-size:
+      34px 34px,
+      26px 26px;
+  }
+
+  .marketing-nav-promo-shade {
+    @apply pointer-events-none absolute inset-0;
+    background: linear-gradient(
+      to bottom,
+      rgb(0 0 0 / 0.15) 0%,
+      rgb(0 0 0 / 0.35) 50%,
+      rgb(0 0 0 / 0.8) 100%
+    );
+  }
+
+  .marketing-nav-promo-brand {
+    @apply absolute inset-0 z-10 flex items-center justify-center gap-3 text-white;
+    /* The reference promos center a ~40px-tall case-study logo; the Requo
+       placeholder wordmark matches that visual weight. */
+    font-size: 2rem;
+    font-weight: 600;
+    letter-spacing: -0.03em;
+  }
+
+  .marketing-nav-promo-tag {
+    @apply absolute top-3 right-3 z-10 rounded-full bg-white/15 px-2 py-1 text-[10px] font-medium text-white ring-1 ring-white/25 backdrop-blur;
+  }
+
+  .marketing-nav-promo:hover .marketing-nav-promo-art,
+  .marketing-nav-promo:focus-visible .marketing-nav-promo-art {
+    transform: scale(1.15);
+  }
+
+  /* The reference dims and blurs the page while a nav card is open. */
+  .marketing-nav-backdrop {
+    position: fixed;
+    inset: 6.5rem 0 0;
+    z-index: 40;
+    pointer-events: none;
+    opacity: 0;
+    visibility: hidden;
+    background: color-mix(in srgb, var(--background) 55%, transparent);
+    -webkit-backdrop-filter: blur(6px);
+    backdrop-filter: blur(6px);
+    transition:
+      opacity var(--motion-duration-fast) var(--motion-ease-standard),
+      visibility 0s linear var(--motion-duration-fast);
+  }
+
+  .marketing-nav-backdrop[data-state="open"] {
+    opacity: 1;
+    visibility: visible;
+    transition:
+      opacity var(--motion-duration-fast) var(--motion-ease-standard),
+      visibility 0s;
+  }
+
+  /* Inline hero icon badge: a slightly rotated white tile with a soft ring. */
+  .marketing-hero-icon {
+    @apply relative mx-0.5 inline-flex size-9 rotate-6 items-center justify-center rounded-lg bg-background shadow-sm ring-1 ring-foreground/10 sm:mx-2 sm:size-12;
+  }
+
+  /*
    * The public-page wrapper pads every routed page. The landing hero supplies
    * its own shell instead, so it opts out of that padding rather than applying
    * a second, narrower gutter inside the same width.
@@ -2303,6 +2479,8 @@
    * body and footer links.
    */
   .marketing-header {
+    position: relative;
+    z-index: 50;
     background: color-mix(in srgb, var(--background) 82%, transparent);
     -webkit-backdrop-filter: blur(14px) saturate(1.04);
     backdrop-filter: blur(14px) saturate(1.04);
@@ -2338,25 +2516,34 @@
 
   /* The open trigger shares the row highlight's mint tint so the panel reads as
      an extension of the trigger. Hover and focus stay colour-only. */
-  .marketing-nav-link[data-state="open"] {
-    background: var(--marketing-nav-highlight);
+  .marketing-nav-link[data-state="open"],
+  .marketing-pw-nav-link[data-state="open"] {
+    background: color-mix(in srgb, var(--foreground) 5%, transparent);
   }
 
   /*
-   * Desktop nav overlay. The panel reuses the landing card shell one radius
-   * step above its rows: 12px panel, 8px items, hairline border and the
-   * light-only mock shadow. Dark steps the surface one level above the page
-   * and keeps the stronger hairline so the edge survives without a shadow.
+   * Desktop nav overlay, matched to the reference card: a 16px white surface
+   * whose edge is a 1px shadow ring over a transparent border (no double
+   * hairline), plus the same two-step soft shadow. Dark keeps a real border
+   * instead of a light-only shadow.
    */
   .marketing-header .marketing-nav-panel {
     transform-origin: top center;
-    border: 1px solid var(--marketing-nav-border);
-    border-radius: var(--marketing-mock-radius);
+    border: 1px solid transparent;
+    border-radius: 1rem;
     background: var(--marketing-surface-raised);
-    box-shadow: var(--marketing-mock-shadow);
+    box-shadow:
+      0 0 0 1px color-mix(in srgb, var(--foreground) 10%, transparent),
+      0 10px 15px -3px color-mix(in srgb, var(--foreground) 10%, transparent),
+      0 4px 6px -4px color-mix(in srgb, var(--foreground) 10%, transparent);
     transition:
       width var(--motion-duration-fast) var(--marketing-ease),
       height var(--motion-duration-fast) var(--marketing-ease);
+  }
+
+  .dark .marketing-header .marketing-nav-panel {
+    border-color: var(--marketing-nav-border);
+    box-shadow: none;
   }
 
   .marketing-header .marketing-nav-panel[data-state="open"] {
@@ -2416,6 +2603,7 @@
 
   .marketing-nav-item {
     outline: none;
+    border-radius: 0.5rem;
     transition: background-color var(--motion-duration-fast)
       var(--motion-ease-standard);
   }
@@ -2427,58 +2615,28 @@
 
   .marketing-nav-row-highlight {
     background: var(--marketing-nav-highlight);
+    border-radius: 0.5rem;
   }
 
   .marketing-nav-tile {
-    color: var(--primary-foreground);
-    background: var(--primary);
-    transition:
-      background-color var(--motion-duration-fast) var(--motion-ease-standard),
-      transform var(--motion-duration-fast) var(--motion-ease-standard);
+    color: var(--primary);
+    background: var(--background);
+    border-radius: 0.25rem;
+    border: 1px solid transparent;
+    box-shadow:
+      0 0 0 1px color-mix(in srgb, var(--foreground) 10%, transparent),
+      0 1px 3px 0 color-mix(in srgb, var(--foreground) 10%, transparent),
+      0 1px 2px -1px color-mix(in srgb, var(--foreground) 10%, transparent);
   }
 
   .marketing-nav-description {
     color: var(--muted-foreground);
-    transition: color var(--motion-duration-fast) var(--motion-ease-standard);
   }
 
+  /* The reference keeps this arrow permanently visible on outbound rows; it is
+     muted, not the primary accent, and does not animate on hover. */
   .marketing-nav-arrow {
-    color: var(--marketing-accent);
-    opacity: 0;
-    transform: translateX(-3px);
-    transition:
-      opacity var(--motion-duration-fast) var(--motion-ease-standard),
-      transform var(--motion-duration-fast) var(--motion-ease-standard);
-  }
-
-  @media (hover: hover) {
-    .marketing-nav-item:hover .marketing-nav-tile {
-      background: var(--marketing-nav-tile-hover);
-      transform: scale(1.05);
-    }
-
-    .marketing-nav-item:hover .marketing-nav-description {
-      color: color-mix(in srgb, var(--muted-foreground) 55%, var(--foreground));
-    }
-
-    .marketing-nav-item:hover .marketing-nav-arrow {
-      opacity: 1;
-      transform: translateX(0);
-    }
-  }
-
-  .marketing-nav-item:focus-visible .marketing-nav-tile {
-    background: var(--marketing-nav-tile-hover);
-    transform: scale(1.05);
-  }
-
-  .marketing-nav-item:focus-visible .marketing-nav-description {
-    color: color-mix(in srgb, var(--muted-foreground) 55%, var(--foreground));
-  }
-
-  .marketing-nav-item:focus-visible .marketing-nav-arrow {
-    opacity: 1;
-    transform: translateX(0);
+    color: color-mix(in srgb, var(--muted-foreground) 80%, transparent);
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -2495,22 +2653,8 @@
       animation: none;
     }
 
-    .marketing-nav-tile,
-    .marketing-nav-description,
-    .marketing-nav-arrow {
+    .marketing-nav-promo-art {
       transition: none;
-    }
-
-    /* The arrow appears in place instead of sliding in from the left. */
-    .marketing-nav-arrow {
-      transform: none;
-    }
-
-    .marketing-nav-item:hover .marketing-nav-tile,
-    .marketing-nav-item:focus-visible .marketing-nav-tile,
-    .marketing-nav-item:hover .marketing-nav-arrow,
-    .marketing-nav-item:focus-visible .marketing-nav-arrow {
-      transform: none;
     }
   }
 
@@ -2595,47 +2739,38 @@
   }
 
   /*
-   * Landing product window. This is the one intentional radius exception to
-   * the 8px product scale: the hero presents the app as a real window, so it
-   * uses an 18px shell while every control inside stays on `--radius`. The
-   * border is a flat hairline and the elevation stays neutral.
+   * Landing product window. The preview is a real UI composition: a five-tab
+   * strip above an app window. The outer shell only clips the scaled stage;
+   * the window itself carries the 12px top radius and its own hairline.
    */
   .marketing-hero-frame {
     position: relative;
     overflow: hidden;
-    border: 1px solid transparent;
-    border-radius: 1.125rem;
-    /* A top-lit gradient edge gives the window a defined bezel without a
-       second ring or a heavier stroke. The inset highlight is the inner lip;
-       the outer hairline keeps the corner crisp against the page. */
-    background:
-      linear-gradient(var(--background), var(--background)) padding-box,
-      linear-gradient(
-        to bottom,
-        color-mix(in srgb, var(--foreground) 24%, transparent) 0%,
-        color-mix(in srgb, var(--foreground) 10%, transparent) 30%,
-        color-mix(in srgb, var(--foreground) 16%, transparent) 100%
-      ) border-box;
-    box-shadow:
-      inset 0 1px 0 rgb(255 255 255 / 0.7),
-      0 0 0 1px rgb(29 29 31 / 0.03),
-      var(--marketing-shadow-raised);
+    border-radius: 0.75rem;
   }
 
-  /* Dark raises the window one surface above the page; the lighter fill and
-     the lit top edge carry the bezel, with no raised shadow. */
-  .dark .marketing-hero-frame {
-    background:
-      linear-gradient(var(--card), var(--card)) padding-box,
-      linear-gradient(
-        to bottom,
-        rgb(255 255 255 / 0.26) 0%,
-        rgb(255 255 255 / 0.09) 26%,
-        rgb(255 255 255 / 0.14) 100%
-      ) border-box;
-    box-shadow:
-      inset 0 1px 0 rgb(255 255 255 / 0.08),
-      0 0 0 1px rgb(0 0 0 / 0.35);
+  /* The tab strip reaches 32px past the hero column on both sides, the same
+     width relationship the reference uses at 1440px. */
+  .marketing-hero-preview {
+    width: 100%;
+  }
+
+  @media (min-width: 1024px) {
+    .marketing-hero-preview {
+      width: calc(100% + 4rem);
+      margin-left: -2rem;
+    }
+  }
+
+  /* Flat themed fill in place of the reference's pixel-art background wash. */
+  .marketing-preview-band {
+    background: color-mix(in srgb, var(--primary) 10%, var(--background));
+  }
+
+  /* The project collapses every radius token to 8px; the reference window
+     steps one radius up to 12px, so the shell overrides it explicitly. */
+  .marketing-preview-shell {
+    border-radius: 0.75rem 0.75rem 0 0;
   }
 
   /*
@@ -2650,7 +2785,7 @@
     inset-inline: 0;
     bottom: -1px;
     z-index: 20;
-    height: calc(42% + 1px);
+    height: calc(14% + 1px);
     pointer-events: none;
     background: linear-gradient(
       to bottom,
@@ -2728,25 +2863,265 @@
   }
 
   /*
-   * One-time Why Requo entrance. Items rise 12px over 600ms, 80ms apart. The
-   * component leaves `data-motion="idle"` when motion is reduced or JS is
-   * unavailable, which keeps the final state visible.
+   * Why Requo showcase: three flat cards with a live product mock in each.
+   * The one-time entrance keeps the static HTML readable: the component leaves
+   * `data-motion="idle"` when motion is reduced or JS is unavailable. The cards
+   * rise 16px over 500ms at 200/300/450ms, matching the reference showcase.
    */
+  .why-showcase {
+    padding: 2.5rem 1rem 3.5rem;
+  }
+
+  @media (min-width: 40rem) {
+    .why-showcase {
+      padding-inline: 1.25rem;
+    }
+  }
+
+  @media (min-width: 64rem) {
+    .why-showcase {
+      padding-top: 4rem;
+      padding-inline: 2rem;
+    }
+  }
+
+  .why-showcase-heading {
+    max-width: 42rem;
+  }
+
+  .why-showcase-eyebrow {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    margin-bottom: 1rem;
+    padding-block: 1px;
+    color: var(--marketing-accent);
+    font-size: 0.75rem;
+    font-weight: 500;
+    letter-spacing: 0.1em;
+    overflow: hidden;
+  }
+
+  .why-showcase-eyebrow-fade {
+    pointer-events: none;
+    position: absolute;
+    inset-block: 0;
+    right: 0;
+    width: 40%;
+    mask-image: linear-gradient(to right, transparent, #000);
+    backdrop-filter: blur(0.75px);
+  }
+
+  .why-showcase-title {
+    max-width: 42rem;
+    font-size: 1.5rem;
+    font-weight: 500;
+    line-height: 1.25;
+    text-wrap: balance;
+  }
+
+  @media (min-width: 64rem) {
+    .why-showcase-title {
+      font-size: 1.75rem;
+    }
+  }
+
+  .why-showcase-card {
+    background: color-mix(in srgb, var(--marketing-surface-muted) 50%, transparent);
+  }
+
+  .why-graphic-fade-top {
+    mask-image: linear-gradient(to bottom, transparent, #000 45%);
+  }
+
+  .why-graphic-fade-front {
+    mask-image: linear-gradient(to right, #000 93%, transparent),
+      linear-gradient(to bottom, #000 75%, transparent);
+    mask-composite: intersect;
+  }
+
+  .why-graphic-fade-right {
+    mask-image: linear-gradient(to right, #000 80%, transparent),
+      linear-gradient(to bottom, #000 70%, transparent);
+    mask-composite: intersect;
+  }
+
+  .why-graphic-fade-bottom {
+    mask-image: linear-gradient(to bottom, #000 85%, transparent);
+  }
+
+  .why-graphic-shimmer {
+    background-image: linear-gradient(
+      90deg,
+      var(--muted-foreground) 20%,
+      var(--foreground) 50%,
+      var(--muted-foreground) 80%
+    );
+    background-size: 200% 100%;
+    background-clip: text;
+    -webkit-background-clip: text;
+    color: transparent;
+    animation: why-graphic-shimmer 1.5s linear infinite;
+  }
+
+  @keyframes why-graphic-shimmer {
+    from {
+      background-position: 100% center;
+    }
+    to {
+      background-position: -100% center;
+    }
+  }
+
+  .why-graphic-caret {
+    animation: why-graphic-caret 1s step-end infinite;
+  }
+
+  @keyframes why-graphic-caret {
+    0%,
+    50% {
+      opacity: 1;
+    }
+    50.01%,
+    100% {
+      opacity: 0;
+    }
+  }
+
+  .why-graphic-highlight {
+    background-color: var(--color-yellow-100);
+  }
+
+  .why-claim-frame--verified {
+    background: linear-gradient(90deg, var(--color-emerald-100), var(--color-emerald-50));
+  }
+
+  .why-claim-frame--inaccurate {
+    background: linear-gradient(90deg, var(--color-red-100), var(--color-red-50));
+  }
+
+  .why-claim-wash--verified {
+    background: linear-gradient(90deg, var(--color-emerald-100), var(--color-emerald-50));
+  }
+
+  .why-claim-wash--inaccurate {
+    background: linear-gradient(90deg, var(--color-red-100), var(--color-red-50));
+  }
+
+  .why-claim-header--verified {
+    color: var(--color-emerald-700);
+  }
+
+  .why-claim-header--inaccurate {
+    color: var(--color-red-600);
+  }
+
+  /* Mock-only inks and fills. These keep the illustration's neutral/blue/green
+     vocabulary in CSS so product code never reaches for a raw palette. */
+  .why-ink-strong {
+    color: var(--color-gray-900);
+  }
+
+  .why-ink-muted {
+    color: var(--color-gray-500);
+  }
+
+  .why-ink-faint {
+    color: var(--color-gray-400);
+  }
+
+  .why-ink-dark {
+    color: var(--color-gray-950);
+  }
+
+  .why-ink-inverse {
+    color: var(--color-white);
+  }
+
+  .why-ink-link {
+    color: var(--color-blue-600);
+  }
+
+  .why-ink-link-strong {
+    color: var(--color-blue-700);
+  }
+
+  .why-ink-success {
+    color: var(--color-emerald-600);
+  }
+
+  .why-ink-warning {
+    color: var(--color-orange-500);
+  }
+
+  .why-surface-panel {
+    background-color: var(--color-white);
+  }
+
+  .why-surface-soft {
+    background-color: var(--color-stone-100);
+  }
+
+  .why-surface-subtle {
+    background-color: var(--color-stone-50);
+  }
+
+  .why-surface-glass {
+    background-color: color-mix(in srgb, var(--color-white) 70%, transparent);
+  }
+
+  .why-surface-link {
+    background-color: var(--color-blue-600);
+  }
+
+  .why-typing-row {
+    background-image: linear-gradient(
+      90deg,
+      transparent,
+      color-mix(in srgb, var(--color-blue-500) 15%, transparent),
+      transparent
+    );
+  }
+
+  .why-task-entrance {
+    opacity: 1;
+    transform: none;
+  }
+
+  .why-task-card--handed-off {
+    z-index: 1;
+  }
+
+  .marketing-why-reveal[data-motion="waiting"] .why-task-entrance {
+    opacity: 0;
+    transform: scale(0.92);
+  }
+
+  .marketing-why-reveal[data-motion="visible"] .why-task-entrance {
+    animation: why-task-in 500ms cubic-bezier(0.2, 1.15, 0.3, 1) 350ms both;
+  }
+
+  @keyframes why-task-in {
+    to {
+      opacity: 1;
+      transform: scale(1);
+    }
+  }
+
   .marketing-why-reveal[data-motion="waiting"] [data-why-card] {
     opacity: 0;
-    transform: translate3d(0, var(--marketing-reveal-distance), 0);
+    transform: translate3d(0, 16px, 0);
   }
 
   .marketing-why-reveal[data-motion="visible"] [data-why-card] {
-    animation: marketing-why-card-in var(--marketing-reveal-duration)
-      var(--marketing-ease) both;
-    animation-delay: calc(var(--why-index) * 80ms);
+    animation: marketing-why-card-in 500ms var(--marketing-ease)
+      var(--why-reveal-delay, 200ms) both;
   }
 
   @keyframes marketing-why-card-in {
     from {
       opacity: 0;
-      transform: translate3d(0, var(--marketing-reveal-distance), 0);
+      transform: translate3d(0, 16px, 0);
     }
     to {
       opacity: 1;
@@ -2755,10 +3130,16 @@
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .marketing-why-reveal[data-motion] [data-why-card] {
+    .marketing-why-reveal[data-motion] [data-why-card],
+    .marketing-why-reveal[data-motion] .why-task-entrance {
       animation: none;
       opacity: 1;
       transform: none;
+    }
+
+    .why-graphic-shimmer,
+    .why-graphic-caret {
+      animation: none;
     }
   }
 
@@ -2932,23 +3313,6 @@
     container-type: inline-size;
   }
 
-  /*
-   * Pre-hydration poster for the hero stage. The measured stage content stays
-   * invisible until its crop resolves, so this backdrop fills the reserved
-   * aspect-ratio box with the matching theme's first frame and crop. It also
-   * keeps the poster visible when JavaScript is disabled.
-   */
-  .dashboard-stage-poster {
-    background-image: url("/marketing/requo-walkthrough-light-poster.png?v=2");
-    background-position: 40.417% top;
-    background-repeat: no-repeat;
-    background-size: auto 100%;
-  }
-
-  .dark .dashboard-stage-poster {
-    background-image: url("/marketing/requo-walkthrough-dark-poster.png?v=2");
-  }
-
   .dashboard-stage-aspect {
     aspect-ratio: 864 / 725;
   }
@@ -2956,11 +3320,6 @@
   @container (min-width: 864px) {
     .dashboard-stage-aspect {
       aspect-ratio: 1440 / 725;
-    }
-
-    .dashboard-stage-poster {
-      background-position: left top;
-      background-size: 100% 100%;
     }
   }
 

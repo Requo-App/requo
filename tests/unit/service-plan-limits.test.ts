@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import { getUsageLimit } from "@/lib/plans/usage-limits";
 import {
@@ -17,17 +17,14 @@ function buildConfigWithCustomFields(count: number): InquiryFormConfig {
     businessType: "general_project_services",
   });
 
-  const customFields: InquiryFormFieldDefinition[] = Array.from(
-    { length: count },
-    (_, index) => ({
-      id: `custom-${index}`,
-      kind: "custom",
-      label: `Field ${index}`,
-      required: false,
-      fieldType: "short_text",
-      placeholder: "",
-    }),
-  );
+  const customFields: InquiryFormFieldDefinition[] = Array.from({ length: count }, (_, index) => ({
+    id: `custom-${index}`,
+    kind: "custom",
+    label: `Field ${index}`,
+    required: false,
+    fieldType: "short_text",
+    placeholder: "",
+  }));
 
   return {
     ...config,
@@ -74,8 +71,6 @@ describe("custom field limits", () => {
     const config = buildConfigWithCustomFields(8);
     const resolved = resolveInquiryFormConfigForPlan(config, "pro");
 
-    expect(countInquiryCustomFields(resolved)).toBe(
-      countInquiryCustomFields(config),
-    );
+    expect(countInquiryCustomFields(resolved)).toBe(countInquiryCustomFields(config));
   });
 });

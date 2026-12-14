@@ -8,11 +8,6 @@ const productDateFormatter = new Intl.DateTimeFormat("en-US", {
   year: "numeric",
 });
 
-const productDateTimeFormatter = new Intl.DateTimeFormat(undefined, {
-  dateStyle: "medium",
-  timeStyle: "short",
-});
-
 export function formatProductDate(value: Date | null): string {
   if (!value) {
     return "—";
@@ -25,20 +20,6 @@ export function formatProductDate(value: Date | null): string {
   }
 
   return productDateFormatter.format(date);
-}
-
-export function formatProductDateTime(value: Date | null): string {
-  if (!value) {
-    return "—";
-  }
-
-  const date = value instanceof Date ? value : new Date(value);
-
-  if (Number.isNaN(date.getTime())) {
-    return "—";
-  }
-
-  return productDateTimeFormatter.format(date);
 }
 
 /**
@@ -80,14 +61,6 @@ export function formatFileSize(bytes: number): string {
   }
 
   return `${value.toFixed(value >= 10 ? 0 : 1)} ${units[unitIndex]}`;
-}
-
-export function formatContactHandle(method: string, handle: string): string {
-  if (!handle) {
-    return method || "—";
-  }
-
-  return method ? `${method}: ${handle}` : handle;
 }
 
 /**

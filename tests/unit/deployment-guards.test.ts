@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 
 /**
  * Verifies server-side self-hosted enforcement, not just the environment
@@ -54,9 +54,7 @@ describe("self-hosted Cloud route guards", () => {
   });
 
   it("does not run the subscription expiry job", async () => {
-    const { processExpiredSubscriptions } = await import(
-      "@/lib/billing/jobs/expire-subscriptions"
-    );
+    const { processExpiredSubscriptions } = await import("@/lib/billing/jobs/expire-subscriptions");
 
     await expect(processExpiredSubscriptions()).resolves.toEqual({
       processed: 0,

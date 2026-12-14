@@ -1,4 +1,4 @@
-import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { eq } from "drizzle-orm";
 
 vi.mock("@/lib/db/client", async () => {
@@ -100,15 +100,12 @@ async function runTool<TOutput>(
     throw new Error("Tool does not expose an execute handler.");
   }
 
-  const result = await (
-    assistantTool.execute as (input: unknown, options: unknown) => unknown
-  )(input, { experimental_context: context });
+  const result = await (assistantTool.execute as (input: unknown, options: unknown) => unknown)(
+    input,
+    { experimental_context: context },
+  );
 
-  if (
-    result !== null &&
-    typeof result === "object" &&
-    Symbol.asyncIterator in result
-  ) {
+  if (result !== null && typeof result === "object" && Symbol.asyncIterator in result) {
     throw new Error("Unexpected streaming tool result in test.");
   }
 
@@ -149,7 +146,11 @@ describe("assistant tool tenant isolation", () => {
     const inquiryResult = await runTool<{
       type: string;
       data: { results: Array<{ id: string; customerName: string }> };
-    }>(searchInquiriesTool, { limit: 20, offset: 0, sortBy: "createdAt", sortOrder: "desc" }, context);
+    }>(
+      searchInquiriesTool,
+      { limit: 20, offset: 0, sortBy: "createdAt", sortOrder: "desc" },
+      context,
+    );
 
     expect(inquiryResult.type).toBe("inquiry_list");
     const inquiryIds = inquiryResult.data.results.map((row) => row.id);

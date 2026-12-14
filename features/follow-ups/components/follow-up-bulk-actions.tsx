@@ -19,7 +19,7 @@ import { Field, FieldContent, FieldDescription, FieldLabel } from "@/components/
 import {
   bulkCompleteFollowUpsAction,
   bulkSkipFollowUpsAction,
-} from "@/features/follow-ups/actions";
+} from "@/features/follow-ups/actions-bulk";
 import type { FollowUpView } from "@/features/follow-ups/types";
 import type { OptimisticActionResult } from "@/hooks/use-optimistic-mutation";
 

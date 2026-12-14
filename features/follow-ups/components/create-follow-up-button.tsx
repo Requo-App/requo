@@ -44,7 +44,7 @@ import {
 import {
   createInquiryFollowUpAction,
   createQuoteFollowUpAction,
-} from "@/features/follow-ups/actions";
+} from "@/features/follow-ups/actions-create";
 
 export type QuickCreateRecord = {
   kind: "inquiry" | "quote";

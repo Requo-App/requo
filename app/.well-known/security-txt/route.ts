@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 
-import { getSecurityTxtBody } from "@/lib/security/security-txt";
+import { getSecurityTxtBody } from "../../../lib/security/security-txt";
 
 export async function GET() {
   return new NextResponse(getSecurityTxtBody(), {

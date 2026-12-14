@@ -55,6 +55,3 @@ export const quoteDiscussionInboxFiltersSchema = z.object({
   }, z.number().int().min(1).max(10_000)).catch(1),
 });
 
-export type QuoteDiscussionMessageInput = z.infer<
-  typeof quoteDiscussionMessageSchema
->;

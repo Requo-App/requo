@@ -6,13 +6,7 @@ import {
   resolveCurrencyForCountry,
 } from "@/features/businesses/locale";
 import type { BusinessType } from "@/features/inquiries/business-types";
-import {
-  createInquiryFormConfigDefaults,
-} from "@/features/inquiries/form-config";
 import { getDefaultServiceName } from "@/features/inquiries/service-presets";
-import { createServicePreset } from "@/features/inquiries/service-presets";
-import { createPublicInquiryPreviewBusiness } from "@/features/inquiries/preview-business";
-import type { PublicInquiryBusiness } from "@/features/inquiries/types";
 
 export const onboardingSessionStorageKey = "requo-onboarding-draft-v7";
 
@@ -51,7 +45,6 @@ export type OnboardingDraft = {
 };
 
 /** Max rows the UI keeps around; plan limits are resolved at render/submit. */
-export const onboardingServicesHardCap = 10;
 
 /** The preset name for the first service, derived from the business type. */
 export function getDefaultOnboardingServiceName(
@@ -143,38 +136,3 @@ export function resolveOnboardingCurrencyChange({
   return currentCurrency;
 }
 
-export function createOnboardingPreviewBusiness(
-  draft: OnboardingDraft,
-): PublicInquiryBusiness {
-  // Preview honors the picked starter workflow so it matches the services
-  // actually created on finish (same config path as createBusinessRecordForUser).
-  const selectedWorkflow =
-    draft.starterWorkflow ||
-    getRecommendedStarterWorkflowForBusinessType(draft.businessType);
-  const businessName = draft.businessName.trim() || "Your business";
-  const businessType = draft.businessType || "general_project_services";
-
-  const preset = createServicePreset({
-    businessType,
-    businessName,
-  });
-
-  return createPublicInquiryPreviewBusiness({
-    id: "preview-business",
-    name: businessName,
-    slug: "preview-business",
-    plan: "free",
-    businessType,
-    form: {
-      id: "preview-form",
-      name: preset.name,
-      slug: preset.slug,
-      businessType,
-    },
-    inquiryFormConfig: createInquiryFormConfigDefaults({
-      businessType,
-      starterWorkflow: selectedWorkflow,
-    }),
-    inquiryPageConfig: preset.inquiryPageConfig,
-  });
-}

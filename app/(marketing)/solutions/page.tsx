@@ -10,6 +10,7 @@ import {
 import { StructuredData } from "@/components/seo/structured-data";
 import { createPageMetadata } from "@/lib/seo/site";
 import { getFaqPageStructuredData } from "@/lib/seo/structured-data";
+import { requireMarketingEnabled } from "@/lib/config/gating";
 
 export const metadata: Metadata = createPageMetadata({
   description:
@@ -36,7 +37,12 @@ const hubFaqs = [
   },
 ] as const;
 
-export default async function SolutionsHubPage() {
+export default function SolutionsHubPage() {
+  requireMarketingEnabled();
+  return <CachedSolutionsHubPage  />;
+}
+
+async function CachedSolutionsHubPage() {
   "use cache";
   cacheLife("hours");
 

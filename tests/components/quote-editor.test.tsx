@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 vi.mock("@/components/shared/notify", () => ({
   toast: { error: vi.fn(), success: vi.fn(), warning: vi.fn() },
@@ -27,9 +27,7 @@ const initialValues: QuoteEditorValues = {
   tax: "",
   taxType: "amount",
   taxLabel: "",
-  items: [
-    { id: "line-1", description: "Design", quantity: "1", unitPrice: "150.25" },
-  ],
+  items: [{ id: "line-1", description: "Design", quantity: "1", unitPrice: "150.25" }],
 };
 
 let action: ReturnType<
@@ -68,9 +66,7 @@ describe("quote editor submission", () => {
     const user = userEvent.setup();
     const { container } = renderEditor();
 
-    const discountInput = container.querySelector<HTMLInputElement>(
-      '[id="quote-discount"]',
-    )!;
+    const discountInput = container.querySelector<HTMLInputElement>('[id="quote-discount"]')!;
     await user.type(discountInput, "10");
     await user.click(screen.getByRole("button", { name: "Toggle discount type" }));
 
@@ -95,14 +91,10 @@ describe("quote editor submission", () => {
 
   it("allows a zero-priced line item to be saved", async () => {
     const { container } = renderEditor({
-      items: [
-        { id: "line-1", description: "Needs pricing", quantity: "1", unitPrice: "" },
-      ],
+      items: [{ id: "line-1", description: "Needs pricing", quantity: "1", unitPrice: "" }],
     });
 
-    const priceInput = container.querySelector<HTMLInputElement>(
-      '[id="quote-item-price-line-1"]',
-    )!;
+    const priceInput = container.querySelector<HTMLInputElement>('[id="quote-item-price-line-1"]')!;
     // A blank price must not block the browser's own validation.
     expect(priceInput.required).toBe(false);
 

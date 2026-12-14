@@ -1,4 +1,4 @@
-import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 vi.mock("@/lib/db/client", async () => {
   const { testDb, testExecuteRows } = await import("../support/db");

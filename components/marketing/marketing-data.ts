@@ -1,89 +1,11 @@
-import type { LucideIcon } from "lucide-react";
-import { FileText, Inbox, Upload, Search, FileSignature, Send } from "lucide-react";
-
-export const navItems = [
-  { pathname: "/", hash: "why-requo", label: "Why Requo" },
-  { pathname: "/", hash: "workflow", label: "How it works" },
-  { pathname: "/", hash: "features", label: "Features" },
-  { pathname: "/", hash: "faq", label: "FAQ" },
-  { pathname: "/pricing", label: "Pricing" },
-] as const;
-
-export type MarketingNavItem = (typeof navItems)[number];
-
-export function getMarketingNavHref(item: MarketingNavItem) {
-  return "hash" in item
-    ? {
-        pathname: item.pathname,
-        hash: item.hash,
-      }
-    : item.pathname;
-}
-
-export function getMarketingNavKey(item: MarketingNavItem) {
-  return "hash" in item ? `${item.pathname}#${item.hash}` : item.pathname;
-}
 
 export const resourceLinks = [
   { label: "About", href: "/about" },
+  { label: "Help & support", href: "/help" },
   { label: "Security", href: "/security" },
   { label: "Privacy Policy", href: "/privacy" },
   { label: "Terms of Service", href: "/terms" },
   { label: "Refund Policy", href: "/refund-policy" },
-] as const;
-
-export type ResourceLink = (typeof resourceLinks)[number];
-
-export const whyPoints: readonly {
-  icon: LucideIcon;
-  title: string;
-  description: string;
-}[] = [
-  {
-    icon: Upload,
-    title: "Details split fast",
-    description:
-      "A lead starts in email, phone, DMs, or a form. Scope, files, timing, and budget end up in different places.",
-  },
-  {
-    icon: FileText,
-    title: "Quotes slow down",
-    description:
-      "Before pricing, you rebuild the job story. That delay gives ready customers time to cool off or go elsewhere.",
-  },
-  {
-    icon: Inbox,
-    title: "After acceptance, nothing connects",
-    description:
-      "Accepted, rejected, and expired outcomes end up scattered or untracked. Context drops the moment the customer responds.",
-  },
-] as const;
-
-export const workflowSteps: readonly {
-  title: string;
-  description: string;
-  icon: LucideIcon;
-}[] = [
-  {
-    title: "Capture",
-    description: "Every inquiry in one place, nothing lost.",
-    icon: Inbox,
-  },
-  {
-    title: "Quote",
-    description: "Draft and send a clear quote while the request is still warm.",
-    icon: FileSignature,
-  },
-  {
-    title: "Follow up",
-    description: "Reminders and automatic follow-ups keep good opportunities moving.",
-    icon: Search,
-  },
-  {
-    title: "Win",
-    description: "See what was accepted, rejected, or expired and keep every outcome organized.",
-    icon: Send,
-  },
 ] as const;
 
 export type LandingFeatureId =

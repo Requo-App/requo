@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 
 import { AuthShell } from "@/components/shell/auth-shell";
+import { getProductName } from "@/lib/config/identity";
 import { homePath } from "@/features/businesses/routes";
 import { AuthenticatedRedirectGuard } from "@/features/auth/components/auth-redirect-guard";
 import { ForgotPasswordForm } from "@/features/auth/components/forgot-password-form";
@@ -9,7 +10,7 @@ import { getTurnstileConfig } from "@/lib/env";
 import { createNoIndexMetadata } from "@/lib/seo/site";
 
 export const metadata: Metadata = createNoIndexMetadata({
-  description: "Request a password reset link for your Requo account.",
+  description: `Request a password reset link for your ${getProductName()} account.`,
   title: "Reset password",
 });
 

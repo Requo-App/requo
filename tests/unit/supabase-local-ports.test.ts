@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { ensureSupabasePorts, parsePublishedPorts } from "../../scripts/supabase-local-ports";
 
@@ -55,17 +55,13 @@ describe("ensureSupabasePorts", () => {
 
 describe("parsePublishedPorts", () => {
   it("extracts unique host ports from docker's published port list", () => {
-    expect(
-      parsePublishedPorts(
-        "0.0.0.0:54321->8000/tcp, [::]:54321->8000/tcp",
-      ),
-    ).toEqual([54321]);
+    expect(parsePublishedPorts("0.0.0.0:54321->8000/tcp, [::]:54321->8000/tcp")).toEqual([54321]);
   });
 
   it("handles containers that publish several ports", () => {
-    expect(
-      parsePublishedPorts("0.0.0.0:54321->8000/tcp, 0.0.0.0:54324->8025/tcp"),
-    ).toEqual([54321, 54324]);
+    expect(parsePublishedPorts("0.0.0.0:54321->8000/tcp, 0.0.0.0:54324->8025/tcp")).toEqual([
+      54321, 54324,
+    ]);
   });
 
   it("ignores exposed ports that are not published to the host", () => {

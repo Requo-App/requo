@@ -10,10 +10,3 @@ export const brandGlyphPaths = [
 ] as const;
 
 /** Raw SVG markup for documents that cannot render React (proxy responses). */
-export function renderBrandGlyphSvg(): string {
-  const paths = brandGlyphPaths
-    .map((path) => `<path d="${path}"></path>`)
-    .join("");
-
-  return `<svg viewBox="0 0 100 100" fill="currentColor" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">${paths}</svg>`;
-}

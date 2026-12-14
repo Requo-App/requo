@@ -2,9 +2,9 @@ import { formatDistanceToNowStrict } from "date-fns";
 
 import {
   getAuditActionLabel,
-  getAuditEntityLabel,
 } from "@/features/audit/constants";
 import type { BusinessAuditLogItem } from "@/features/audit/types";
+import { getCachedDateTimeFormat } from "@/lib/intl-format";
 
 function getStringValue(
   metadata: Record<string, unknown>,
@@ -15,7 +15,7 @@ function getStringValue(
 }
 
 function formatDateTime(value: Date) {
-  return new Intl.DateTimeFormat(undefined, {
+  return getCachedDateTimeFormat(undefined, {
     dateStyle: "medium",
     timeStyle: "short",
   }).format(value);
@@ -139,10 +139,6 @@ export function formatAuditEventDetails(item: BusinessAuditLogItem) {
     default:
       return getStringValue(metadata, "summary") ?? getAuditActionLabel(item.action);
   }
-}
-
-export function formatAuditActionSummary(item: BusinessAuditLogItem) {
-  return `${getAuditActionLabel(item.action)} - ${getAuditEntityLabel(item.entityType)}`;
 }
 
 export function formatAuditTimestamp(item: BusinessAuditLogItem) {

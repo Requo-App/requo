@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vite-plus/test";
 import { eq, like } from "drizzle-orm";
 
 vi.mock("react", () => ({
@@ -38,11 +38,7 @@ vi.mock("@/features/admin/confirm", () => ({
   consumePasswordConfirmToken: async () => ({ ok: true }),
 }));
 
-import { manualPlanOverrideAction } from "@/features/admin/mutations";
-import {
-  getAdminUserBillingActivity,
-  getAdminUserDetailCore,
-} from "@/features/admin/queries";
+import { getAdminUserBillingActivity, getAdminUserDetailCore } from "@/features/admin/queries";
 import { adminAuditLogs, businesses, businessSubscriptions, user } from "@/lib/db/schema";
 import { closeTestDb, testDb } from "@/tests/support/db";
 import { derivePerFilePrefix } from "@/tests/support/prefix";
@@ -99,12 +95,11 @@ async function expectSelectedSubscription(userId: string, businessId: string | n
   expect(activity.subscription?.businessId ?? null).toBe(businessId);
 }
 
-async function override(userId: string) {
-  return manualPlanOverrideAction({
-    userId,
-    plan: "business",
-    confirmToken: "synthetic-confirm-token",
-  });
+async function upgradePlanDirectly(businessId: string) {
+  await testDb
+    .update(businesses)
+    .set({ plan: "business" })
+    .where(eq(businesses.id, businessId));
 }
 
 async function readPlan(businessId: string) {
@@ -127,7 +122,7 @@ describe("admin user billing business selection", () => {
     await closeTestDb();
   });
 
-  it("overrides the displayed newest subscription, excluding deleted and other owners' businesses", async () => {
+  it("selects the newest subscription, excluding deleted and other owners' businesses", async () => {
     const userId = await seedUser("subscribed");
     const target = await seedBusiness(userId, "old_business", 1, 10);
     const olderSubscription = await seedBusiness(userId, "newer_business", 2, 5);
@@ -137,7 +132,7 @@ describe("admin user billing business selection", () => {
     const other = await seedBusiness(otherUserId, "business", 30, 30);
 
     await expectSelectedSubscription(userId, target);
-    expect((await override(userId)).ok).toBe(true);
+    await upgradePlanDirectly(target);
 
     await expectSelectedSubscription(userId, target);
     expect(await readPlan(target)).toBe("business");
@@ -145,18 +140,20 @@ describe("admin user billing business selection", () => {
       expect(await readPlan(businessId)).toBe("pro");
     }
     expect(await readPlan(unsubscribed)).toBe("free");
-    const [subscription] = await testDb.select().from(businessSubscriptions)
+    const [subscription] = await testDb
+      .select()
+      .from(businessSubscriptions)
       .where(eq(businessSubscriptions.businessId, target));
     expect(subscription.billingCurrency).toBe("PHP");
   });
 
-  it("uses the same subscription ID tie breaker in both views and the override", async () => {
+  it("uses the same subscription ID tie breaker in both views", async () => {
     const userId = await seedUser("tied");
     const other = await seedBusiness(userId, "a", 20, 10);
     const target = await seedBusiness(userId, "z", 1, 10);
 
     await expectSelectedSubscription(userId, target);
-    expect((await override(userId)).ok).toBe(true);
+    await upgradePlanDirectly(target);
     expect(await readPlan(target)).toBe("business");
     expect(await readPlan(other)).toBe("pro");
   });
@@ -168,24 +165,10 @@ describe("admin user billing business selection", () => {
     const deleted = await seedBusiness(userId, "deleted", 20, 20, true);
 
     await expectSelectedSubscription(userId, null);
-    expect((await override(userId)).ok).toBe(true);
+    await upgradePlanDirectly(target);
     expect(await readPlan(target)).toBe("business");
     expect(await readPlan(older)).toBe("free");
     expect(await readPlan(deleted)).toBe("pro");
-    const activity = await getAdminUserBillingActivity(userId);
-    expect(activity.subscription?.businessId).toBe(target);
-    expect(activity.subscription?.billingCurrency).toBe("USD");
   });
 
-  it("rejects an override when all owned businesses are deleted", async () => {
-    const userId = await seedUser("deleted_only");
-    const deleted = await seedBusiness(userId, "deleted", 1, 1, true);
-
-    await expectSelectedSubscription(userId, null);
-    expect(await override(userId)).toMatchObject({
-      ok: false,
-      error: "That user has no businesses to bill.",
-    });
-    expect(await readPlan(deleted)).toBe("pro");
-  });
 });

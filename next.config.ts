@@ -93,15 +93,51 @@ const devOnlyExperimental = isProduction
       instantInsights: { validationLevel: "manual-warning" },
     } satisfies NextConfig["experimental"]);
 
+// Operator-supplied CSP origins. Only absolute https origins (wss for connect)
+// are accepted; wildcard/data:/unsafe-eval additions are rejected.
+function cspOrigins(name: string, allowedProtocols: string[]): string[] {
+  const raw = process.env[name]?.trim();
+  if (!raw) return [];
+  const values = raw.startsWith("[")
+    ? (JSON.parse(raw) as unknown)
+    : raw.split(",").map((item) => item.trim());
+  if (!Array.isArray(values)) {
+    throw new Error(`${name} must be a comma-separated list or JSON array of origins.`);
+  }
+  return values.filter((value): value is string => {
+    if (typeof value !== "string") return false;
+    if (value.includes("*") || value.includes("data:") || value.includes("unsafe-eval")) {
+      throw new Error(`${name}: invalid origin "${value}".`);
+    }
+    try {
+      const url = new URL(value);
+      return allowedProtocols.includes(url.protocol);
+    } catch {
+      throw new Error(`${name}: invalid origin "${value}".`);
+    }
+  });
+}
+
+const analyticsEnabled =
+  process.env.REQUO_ANALYTICS === "vercel" || process.env.VERCEL === "1";
+
 // Enforced after the report-only pass. New directives and third-party
 // integrations must be observed report-only first; see
 // `docs/security/SECURITY.md` before changing the policy.
 const contentSecurityPolicy = getContentSecurityPolicyHeader("enforce", {
-  crispWebsiteId: process.env.CRISP_WEBSITE_ID,
+  analyticsEnabled,
+  extra: {
+    connectSrc: cspOrigins("REQUO_CSP_CONNECT_SRC", ["https:", "wss:"]),
+    frameSrc: cspOrigins("REQUO_CSP_FRAME_SRC", ["https:"]),
+    imgSrc: cspOrigins("REQUO_CSP_IMG_SRC", ["https:"]),
+    scriptSrc: cspOrigins("REQUO_CSP_SCRIPT_SRC", ["https:"]),
+    styleSrc: cspOrigins("REQUO_CSP_STYLE_SRC", ["https:"]),
+  },
   isProduction,
   sentryDsn: process.env.NEXT_PUBLIC_SENTRY_DSN,
   storageUploadUrls: storageDriver === "s3" ? getS3UploadUrls() : undefined,
   supabaseUrl: supabaseCspUrl,
+  turnstileSiteKey: process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY,
 });
 
 const baselineSecurityHeaders = [
@@ -430,6 +466,34 @@ const nextConfig: NextConfig = {
       {
         source: "/login",
         headers: sensitiveNoStoreHeaders,
+      },
+      // /pricing is a static PPR shell whose only per-request hole is the
+      // geo display currency (`detectDisplayCurrency` reads the country
+      // header inside Suspense; checkout recalculates price/tax from the
+      // visitor IP, so this is display-only). Without this rule Next serves
+      // the route `private, no-store` (framework default for a resuming
+      // dynamic hole), which also bypasses the brotli proxy cache. Short
+      // shared-cache lifetimes bound staleness. Note: Next does not emit
+      // the geo `Vary` values on this route (verified live — only
+      // `Accept-Encoding` survives alongside its RSC dimensions), so a
+      // shared cache may serve another country's display prices for up
+      // to 60s; display-only, since checkout recalculates. `/login` is
+      // deliberately NOT given this treatment: it reads the session cookie
+      // (`AuthenticatedRedirectGuard`) and `searchParams`, and its explicit
+      // `sensitiveNoStoreHeaders` above are enforced by the security-header
+      // audit and e2e suite.
+      {
+        source: "/pricing",
+        headers: [
+          {
+            key: "Cache-Control",
+            value: "public, s-maxage=60, stale-while-revalidate=300",
+          },
+          {
+            key: "Vary",
+            value: "Accept-Encoding, x-vercel-ip-country, cf-ipcountry",
+          },
+        ],
       },
       {
         source: "/inquire/:path*",

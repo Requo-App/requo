@@ -1,13 +1,9 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import { normalizeServiceSlug } from "@/features/inquiries/service-presets";
 import { servicePageSettingsSchema } from "@/features/settings/schemas";
 import { getBusinessPublicInquiryUrl } from "@/features/settings/utils";
-import {
-  appendRandomSlugSuffix,
-  publicSlugMaxLength,
-  publicSlugRegex,
-} from "@/lib/slugs";
+import { appendRandomSlugSuffix, publicSlugMaxLength, publicSlugRegex } from "@/lib/slugs";
 
 describe("service slug generation", () => {
   it("produces slugs that satisfy the public slug pattern", () => {
@@ -59,7 +55,6 @@ describe("service slug generation", () => {
     expect(suffixed.startsWith("deck-resurfacing")).toBe(true);
     expect(suffixed).not.toBe("deck-resurfacing");
   });
-
 });
 
 describe("service page slug validation", () => {
@@ -137,8 +132,6 @@ describe("service public url", () => {
   });
 
   it("uses the per-service url for a non-default service", () => {
-    expect(getBusinessPublicInquiryUrl("acme", "deck")).toBe(
-      "/inquire/acme/deck",
-    );
+    expect(getBusinessPublicInquiryUrl("acme", "deck")).toBe("/inquire/acme/deck");
   });
 });

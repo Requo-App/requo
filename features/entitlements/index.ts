@@ -7,13 +7,7 @@
  */
 
 // ── Types ────────────────────────────────────────────────────────────────────
-export type {
-  UpgradePromptVariant,
-  UpgradePromptSize,
-  UpgradeActionProps,
-} from "./types";
 
 // ── Components ───────────────────────────────────────────────────────────────
 export { FeatureGate } from "./components/feature-gate";
 export { UpgradePrompt } from "./components/upgrade-prompt";
-export { UpgradeNoticeButton } from "./components/upgrade-notice-button";

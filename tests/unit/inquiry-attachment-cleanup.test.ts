@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 const mocks = vi.hoisted(() => ({
   list: vi.fn(),
@@ -56,9 +56,7 @@ describe("inquiry attachment cleanup", () => {
         createdAt: new Date(),
       },
     ]);
-    mocks.where.mockResolvedValue([
-      { storagePath: "uploads/folder/attached.pdf" },
-    ]);
+    mocks.where.mockResolvedValue([{ storagePath: "uploads/folder/attached.pdf" }]);
 
     const summary = await cleanupOrphanedInquiryAttachments();
 

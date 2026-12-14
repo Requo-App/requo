@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import {
   buildAcceptanceSnapshot,
@@ -7,9 +7,7 @@ import {
 } from "@/features/quotes/acceptance";
 import type { QuoteAcceptanceSnapshot } from "@/lib/db/schema/quote-acceptances";
 
-function input(
-  overrides: Partial<AcceptanceSnapshotInput> = {},
-): AcceptanceSnapshotInput {
+function input(overrides: Partial<AcceptanceSnapshotInput> = {}): AcceptanceSnapshotInput {
   return {
     quoteNumber: "Q-1042",
     quoteVersion: 2,
@@ -139,14 +137,8 @@ describe("acceptance snapshot", () => {
       }),
     );
 
-    expect(snapshot.items.map((item) => item.description)).toEqual([
-      "Design",
-      "Install",
-    ]);
-    expect(snapshot.scopeBlocks.map((block) => block.kind)).toEqual([
-      "exclusions",
-      "deliverables",
-    ]);
+    expect(snapshot.items.map((item) => item.description)).toEqual(["Design", "Install"]);
+    expect(snapshot.scopeBlocks.map((block) => block.kind)).toEqual(["exclusions", "deliverables"]);
     expect(snapshot.paymentSchedule?.items).toHaveLength(2);
   });
 
@@ -197,8 +189,6 @@ describe("acceptance snapshot", () => {
       acceptanceTextVersion: ordered.acceptanceTextVersion,
     } satisfies QuoteAcceptanceSnapshot;
 
-    expect(hashAcceptanceSnapshot(reordered)).toBe(
-      hashAcceptanceSnapshot(ordered),
-    );
+    expect(hashAcceptanceSnapshot(reordered)).toBe(hashAcceptanceSnapshot(ordered));
   });
 });

@@ -25,8 +25,6 @@ export type AiTaskType = (typeof aiTaskTypes)[number];
 
 import type { AiRoutingProfile } from "@/lib/ai/routing-profiles";
 
-export type { AiRoutingProfile } from "@/lib/ai/routing-profiles";
-
 /** Normalized chat message shape sent to every provider. */
 export type AiChatMessage = {
   role: "system" | "user" | "assistant";
@@ -98,20 +96,4 @@ export type AiStreamResponse = {
   provider: AiProviderName;
   model: string;
   stream: AsyncIterable<AiStreamChunk>;
-};
-
-/**
- * @deprecated Legacy provider interface — no longer used by the router.
- * The Vercel AI SDK registry handles provider management directly.
- * Retained for backward compatibility with test utilities.
- */
-export type AiProvider = {
-  name: AiProviderName;
-  isConfigured: () => boolean;
-  generateCompletion: (
-    request: AiCompletionRequest,
-  ) => Promise<AiCompletionResponse>;
-  generateStream: (
-    request: AiCompletionRequest,
-  ) => Promise<AiStreamResponse>;
 };

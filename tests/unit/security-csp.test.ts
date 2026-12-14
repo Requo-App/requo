@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import {
   buildContentSecurityPolicy,
@@ -6,8 +6,15 @@ import {
   type CspOptions,
 } from "@/lib/security/csp";
 
-const production: CspOptions = { isProduction: true };
-const development: CspOptions = { isProduction: false };
+const production: CspOptions = {
+  analyticsEnabled: true,
+  isProduction: true,
+  turnstileSiteKey: "site-key",
+};
+const development: CspOptions = {
+  analyticsEnabled: true,
+  isProduction: false,
+};
 
 function directive(policy: string, name: string): string {
   const value = policy
@@ -106,46 +113,60 @@ describe("content security policy", () => {
     );
   });
 
-  it("allows Crisp only when the widget is configured", () => {
-    const disabled = buildContentSecurityPolicy(production);
-    const enabled = buildContentSecurityPolicy({
-      ...production,
-      crispWebsiteId: "website-id",
-    });
-
-    expect(disabled).not.toContain("crisp.chat");
-    expect(directive(disabled, "worker-src")).toBe("worker-src 'self'");
-    expect(directive(enabled, "worker-src")).toBe("worker-src 'self' blob:");
-    expect(directive(enabled, "script-src")).toContain(
-      "https://client.crisp.chat",
-    );
-    expect(directive(enabled, "connect-src")).toContain(
-      "https://client.crisp.chat",
-    );
-    expect(directive(enabled, "connect-src")).toContain(
-      "wss://client.relay.crisp.chat",
-    );
-    expect(directive(enabled, "frame-src")).toContain(
-      "https://client.crisp.chat",
-    );
-  });
-
-  it("always allows Turnstile scripts and frames without relaxing connect-src", () => {
+  it("never allows third-party chat widget origins", () => {
     const policy = buildContentSecurityPolicy(production);
 
-    expect(directive(policy, "script-src")).toContain(
+    expect(policy).not.toContain("crisp.chat");
+    expect(directive(policy, "worker-src")).toBe("worker-src 'self'");
+    expect(directive(policy, "script-src")).not.toContain("crisp.chat");
+    expect(directive(policy, "connect-src")).not.toContain("crisp.chat");
+    expect(directive(policy, "frame-src")).not.toContain("crisp.chat");
+  });
+
+  it("allows Turnstile scripts and frames only when it is configured", () => {
+    const enabled = buildContentSecurityPolicy(production);
+    const disabled = buildContentSecurityPolicy({
+      ...production,
+      turnstileSiteKey: null,
+    });
+
+    expect(directive(enabled, "script-src")).toContain(
       "https://challenges.cloudflare.com",
     );
-    expect(directive(policy, "frame-src")).toContain(
+    expect(directive(enabled, "frame-src")).toContain(
       "https://challenges.cloudflare.com",
     );
-    expect(directive(policy, "connect-src")).toBe("connect-src 'self'");
+    expect(directive(enabled, "connect-src")).toBe("connect-src 'self'");
+    expect(disabled).not.toContain("challenges.cloudflare.com");
+  });
+
+  it("omits Vercel script origins when analytics is disabled", () => {
+    const policy = buildContentSecurityPolicy({
+      ...development,
+      analyticsEnabled: false,
+    });
+    expect(policy).not.toContain("va.vercel-scripts.com");
+  });
+
+  it("accepts validated extra origins from configuration", () => {
+    const policy = buildContentSecurityPolicy({
+      ...production,
+      extra: {
+        connectSrc: ["https://api.example.com"],
+        frameSrc: ["https://embed.example.com"],
+        scriptSrc: ["https://cdn.example.com"],
+        styleSrc: ["https://styles.example.com"],
+      },
+    });
+    expect(directive(policy, "script-src")).toContain("https://cdn.example.com");
+    expect(directive(policy, "connect-src")).toContain("https://api.example.com");
+    expect(directive(policy, "frame-src")).toContain("https://embed.example.com");
+    expect(directive(policy, "style-src")).toContain("https://styles.example.com");
   });
 
   it("ignores malformed optional origins instead of failing the build", () => {
     const policy = buildContentSecurityPolicy({
       ...production,
-      crispWebsiteId: "",
       sentryDsn: "not a url",
       supabaseUrl: "also not a url",
     });

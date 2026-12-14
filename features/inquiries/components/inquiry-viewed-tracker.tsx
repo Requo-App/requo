@@ -3,7 +3,7 @@
 import { useEffect, useRef } from "react";
 
 import { useNavBadges } from "@/components/shell/nav-badge-context";
-import { markInquiryViewedAction } from "@/features/inquiries/actions";
+import { markInquiryViewedAction } from "@/features/inquiries/actions-lifecycle";
 import { markInquiryViewedLocally } from "@/features/inquiries/components/inquiry-viewed-store";
 
 type InquiryViewedTrackerProps = {

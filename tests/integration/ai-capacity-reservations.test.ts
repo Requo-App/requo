@@ -1,4 +1,4 @@
-import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { inArray } from "drizzle-orm";
 
 vi.mock("@/lib/db/client", async () => ({
@@ -53,9 +53,7 @@ const trackedKeys = [
 ];
 
 async function cleanCapacityRows(): Promise<void> {
-  await testDb
-    .delete(aiCapacityCounters)
-    .where(inArray(aiCapacityCounters.key, trackedKeys));
+  await testDb.delete(aiCapacityCounters).where(inArray(aiCapacityCounters.key, trackedKeys));
 }
 
 async function readValue(key: string): Promise<number | undefined> {
@@ -109,9 +107,7 @@ describe("durable AI capacity reservations", () => {
 
   it("settles a hold against real usage and starts a fresh expired window", async () => {
     const key = testKey("settle");
-    await reserveDurableCapacity([
-      { key, limit: 1_000, amount: 1_000, ttlSeconds: 60 },
-    ]);
+    await reserveDurableCapacity([{ key, limit: 1_000, amount: 1_000, ttlSeconds: 60 }]);
 
     await adjustDurableCounter(key, -500, 60, 500);
     expect(await readValue(key)).toBe(500);
@@ -180,24 +176,12 @@ describe("durable AI capacity reservations", () => {
 
     // The hold belonged to the previous minute window and is settling 90s
     // later. A negative delta must be dropped, not applied to the new window.
-    const afterRelease = await adjustDurableCounter(
-      key,
-      -1_000,
-      60,
-      0,
-      90_000,
-    );
+    const afterRelease = await adjustDurableCounter(key, -1_000, 60, 0, 90_000);
     expect(afterRelease).toBe(100);
     expect(await readValue(key)).toBe(100);
 
     // A late over-spend is still charged in full against real usage.
-    const afterOverspend = await adjustDurableCounter(
-      key,
-      350,
-      60,
-      350,
-      90_000,
-    );
+    const afterOverspend = await adjustDurableCounter(key, 350, 60, 350, 90_000);
     expect(afterOverspend).toBe(450);
   });
 

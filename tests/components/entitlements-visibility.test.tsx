@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
@@ -102,9 +102,7 @@ describe("Entitlement visibility", () => {
 
       expect(screen.getByRole("dialog")).toBeInTheDocument();
       expect(screen.getByText("Business Plan")).toBeInTheDocument();
-      expect(
-        screen.getByRole("button", { name: /Upgrade to Business/i }),
-      ).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: /Upgrade to Business/i })).toBeInTheDocument();
     });
 
     it("shows the correct plan requirement for each feature", () => {
@@ -176,9 +174,7 @@ describe("Entitlement visibility", () => {
       expect(screen.getByText("Demo analytics chart")).toBeInTheDocument();
       expect(screen.getByText("Demo data")).toBeInTheDocument();
       expect(screen.queryByTestId("real-content")).not.toBeInTheDocument();
-      expect(
-        screen.getByRole("button", { name: /Upgrade to Pro/i }),
-      ).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: /Upgrade to Pro/i })).toBeInTheDocument();
     });
 
     it("shows an empty-state upgrade card when no preview is provided", () => {
@@ -196,9 +192,7 @@ describe("Entitlement visibility", () => {
       expect(screen.queryByText("Demo data")).not.toBeInTheDocument();
       expect(screen.queryByTestId("real-content")).not.toBeInTheDocument();
       expect(screen.getByText("Team members")).toBeInTheDocument();
-      expect(
-        screen.getByRole("button", { name: /Upgrade to Business/i }),
-      ).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: /Upgrade to Business/i })).toBeInTheDocument();
     });
 
     it("shows a custom feature description in the upgrade prompt", () => {
@@ -214,9 +208,7 @@ describe("Entitlement visibility", () => {
         </FeatureGate>,
       );
 
-      expect(
-        screen.getByText("Custom description for analytics"),
-      ).toBeInTheDocument();
+      expect(screen.getByText("Custom description for analytics")).toBeInTheDocument();
     });
   });
 
@@ -236,9 +228,7 @@ describe("Entitlement visibility", () => {
       expect(screen.queryByTestId("premium-data")).not.toBeInTheDocument();
       expect(screen.getByText("Performance analytics")).toBeInTheDocument();
       expect(screen.getByText("Pro")).toBeInTheDocument();
-      expect(
-        screen.getByRole("button", { name: /Upgrade to Pro/i }),
-      ).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: /Upgrade to Pro/i })).toBeInTheDocument();
     });
 
     it("renders children normally when the feature is available", () => {
@@ -256,11 +246,7 @@ describe("Entitlement visibility", () => {
 
   describe("Pro plan - business-tier features locked", () => {
     it("shows business-tier features locked for pro plan users", () => {
-      const businessOnlyFeatures: PlanFeature[] = [
-        "members",
-        "auditLogs",
-        "analyticsTeam",
-      ];
+      const businessOnlyFeatures: PlanFeature[] = ["members", "auditLogs", "analyticsTeam"];
 
       for (const feature of businessOnlyFeatures) {
         const { unmount } = render(
@@ -274,9 +260,7 @@ describe("Entitlement visibility", () => {
           </FeatureGate>,
         );
 
-        expect(
-          screen.getByRole("group", { name: /Business plan required/i }),
-        ).toBeInTheDocument();
+        expect(screen.getByRole("group", { name: /Business plan required/i })).toBeInTheDocument();
 
         unmount();
       }
@@ -297,9 +281,7 @@ describe("Entitlement visibility", () => {
       const button = screen.getByRole("button", { name: "View analytics" });
       expect(button).toBeInTheDocument();
       expect(button).not.toHaveAttribute("aria-disabled");
-      expect(
-        screen.queryByRole("group", { name: /required/i }),
-      ).not.toBeInTheDocument();
+      expect(screen.queryByRole("group", { name: /required/i })).not.toBeInTheDocument();
     });
   });
 
@@ -361,10 +343,7 @@ describe("Entitlement visibility", () => {
 
       const wrapper = screen.getByRole("group");
       expect(wrapper).toHaveAttribute("aria-disabled", "true");
-      expect(wrapper).toHaveAttribute(
-        "aria-label",
-        expect.stringContaining("plan required"),
-      );
+      expect(wrapper).toHaveAttribute("aria-label", expect.stringContaining("plan required"));
       expect(wrapper).toHaveAttribute("tabIndex", "0");
     });
 
@@ -381,10 +360,7 @@ describe("Entitlement visibility", () => {
       );
 
       const region = screen.getByRole("region");
-      expect(region).toHaveAttribute(
-        "aria-label",
-        expect.stringContaining("Premium feature"),
-      );
+      expect(region).toHaveAttribute("aria-label", expect.stringContaining("Premium feature"));
     });
 
     it("maintains keyboard navigation for all locked states", async () => {

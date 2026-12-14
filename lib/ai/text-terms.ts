@@ -183,10 +183,3 @@ export function matchedTerms(content: string, terms: string[]): string[] {
  * Fraction of `terms` present in `content`, in `[0, 1]`. Returns 0 for an
  * empty term list so callers can treat it as "no signal".
  */
-export function lexicalMatchScore(content: string, terms: string[]): number {
-  if (terms.length === 0) {
-    return 0;
-  }
-
-  return matchedTerms(content, terms).length / terms.length;
-}

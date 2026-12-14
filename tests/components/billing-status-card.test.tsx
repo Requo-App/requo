@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
@@ -53,21 +53,32 @@ describe("expired prepaid billing summary", () => {
     [true, null, true, false],
     [false, "country", false, true],
     [false, null, false, false],
-  ] as const)("shows the prepaid renewal action only when eligible", (available, reason, showButton, showReason) => {
-    render(
-      <BillingStatusCard
-        billing={{
-          ...billing,
-          qrPh: { available, reason, renewablePlan: "pro", lockedUntil: null },
-          subscription: { ...billing.subscription!, provider: "paymongo" },
-        }}
-        canManageBilling
-        planUsage={{ aiCredits: { used: 0, limit: 50 }, emailsSent: 0, autoFollowUpEmailsSent: 0 }}
-      />,
-    );
-    expect(Boolean(screen.queryByRole("button", { name: "Renew with QR Ph" }))).toBe(showButton);
-    expect(Boolean(screen.queryByText("QR Ph is available only to businesses paying from the Philippines."))).toBe(showReason);
-  });
+  ] as const)(
+    "shows the prepaid renewal action only when eligible",
+    (available, reason, showButton, showReason) => {
+      render(
+        <BillingStatusCard
+          billing={{
+            ...billing,
+            qrPh: { available, reason, renewablePlan: "pro", lockedUntil: null },
+            subscription: { ...billing.subscription!, provider: "paymongo" },
+          }}
+          canManageBilling
+          planUsage={{
+            aiCredits: { used: 0, limit: 50 },
+            emailsSent: 0,
+            autoFollowUpEmailsSent: 0,
+          }}
+        />,
+      );
+      expect(Boolean(screen.queryByRole("button", { name: "Renew with QR Ph" }))).toBe(showButton);
+      expect(
+        Boolean(
+          screen.queryByText("QR Ph is available only to businesses paying from the Philippines."),
+        ),
+      ).toBe(showReason);
+    },
+  );
 
   it("names the paid plan a QR Ph renewal restores", () => {
     render(
@@ -99,12 +110,8 @@ describe("expired prepaid billing summary", () => {
       />,
     );
 
-    expect(
-      screen.getByText(/Renew with QR Ph to restore Pro features/),
-    ).toBeInTheDocument();
-    expect(
-      screen.queryByText(/Renew with QR Ph to restore Free features/),
-    ).not.toBeInTheDocument();
+    expect(screen.getByText(/Renew with QR Ph to restore Pro features/)).toBeInTheDocument();
+    expect(screen.queryByText(/Renew with QR Ph to restore Free features/)).not.toBeInTheDocument();
   });
 });
 

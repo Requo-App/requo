@@ -78,4 +78,3 @@ export const packRecipes = pgTable(
   ],
 );
 
-export type PackRecipe = typeof packRecipes.$inferSelect;

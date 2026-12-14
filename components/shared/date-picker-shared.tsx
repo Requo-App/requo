@@ -14,6 +14,7 @@ import {
 import type { CalendarCellRenderProps } from "react-aria-components";
 import { CalendarDate, getLocalTimeZone } from "@internationalized/date";
 import { cn } from "@/lib/utils";
+import { getCachedDateTimeFormat } from "@/lib/intl-format";
 
 /**
  * Shared building blocks for the date-picker family — `DateRangePicker`
@@ -52,7 +53,7 @@ export function ChevronRight16({ className }: { className?: string }) {
 }
 
 export function formatTriggerDate(date: CalendarDate) {
-  return new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", year: "numeric" }).format(
+  return getCachedDateTimeFormat(undefined, { month: "short", day: "numeric", year: "numeric" }).format(
     date.toDate(getLocalTimeZone()),
   );
 }
@@ -176,7 +177,7 @@ export function MonthPanel({
   const isRange = rangeState != null;
   const panelDate = state ? state.visibleRange.start.add({ months: offset }) : null;
   const title = panelDate
-    ? new Intl.DateTimeFormat(undefined, { month: "long", year: "numeric" }).format(panelDate.toDate(getLocalTimeZone()))
+    ? getCachedDateTimeFormat(undefined, { month: "long", year: "numeric" }).format(panelDate.toDate(getLocalTimeZone()))
     : "";
 
   return (

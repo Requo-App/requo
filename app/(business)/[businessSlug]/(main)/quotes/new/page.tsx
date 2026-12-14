@@ -4,7 +4,7 @@ import { Suspense } from "react";
 
 import { DashboardPage } from "@/components/shared/dashboard-layout";
 import { PageHeader } from "@/components/shared/page-header";
-import { createQuoteAction } from "@/features/quotes/actions";
+import { createQuoteAction } from "@/features/quotes/actions-editor";
 import { QuoteEditor } from "@/features/quotes/components/quote-editor";
 import { NewQuoteWithTemplatePicker } from "@/features/quotes/components/new-quote-with-template-picker";
 import { getQuoteLibraryForBusiness } from "@/features/quotes/quote-library-queries";

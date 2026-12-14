@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 // No Upstash credentials in this environment: the layer must exercise its
 // in-memory fallback, which mirrors the Redis scripts' window semantics.
@@ -60,13 +60,7 @@ describe("counter settlement", () => {
     ]);
 
     vi.setSystemTime(new Date(start.getTime() + 30_000));
-    const value = await cacheLayer.adjustCounter(
-      `${prefix}:tpm`,
-      -1_000,
-      60,
-      0,
-      30_000,
-    );
+    const value = await cacheLayer.adjustCounter(`${prefix}:tpm`, -1_000, 60, 0, 30_000);
 
     expect(value).toBe(0);
     expect(await cacheLayer.get<number>(`${prefix}:tpm`)).toBe(0);
@@ -76,28 +70,27 @@ describe("counter settlement", () => {
     { operation: "release", delta: -1_000, actual: 0, expected: 100 },
     { operation: "lower usage", delta: -650, actual: 350, expected: 450 },
     { operation: "higher usage", delta: 800, actual: 1_800, expected: 1_900 },
-  ])("settles $operation on the same day key despite rounded TTL skew", async ({ delta, actual, expected }) => {
-    vi.useFakeTimers();
-    const start = new Date("2026-10-22T12:00:00.900Z").getTime();
-    vi.setSystemTime(start);
-    const key = `${prefix}:tpd`;
-    await cacheLayer.reserve([
-      { key, limit: 10_000, amount: 100, ttlSeconds: 43_200 },
-    ]);
+  ])(
+    "settles $operation on the same day key despite rounded TTL skew",
+    async ({ delta, actual, expected }) => {
+      vi.useFakeTimers();
+      const start = new Date("2026-10-22T12:00:00.900Z").getTime();
+      vi.setSystemTime(start);
+      const key = `${prefix}:tpd`;
+      await cacheLayer.reserve([{ key, limit: 10_000, amount: 100, ttlSeconds: 43_200 }]);
 
-    // The day TTL rounds down by one second while only 200 ms elapses.
-    // Both reservations share the first key's expiry, leaving 800 ms of skew.
-    vi.setSystemTime(start + 200);
-    await cacheLayer.reserve([
-      { key, limit: 10_000, amount: 1_000, ttlSeconds: 43_199 },
-    ]);
-    vi.setSystemTime(start + 300);
+      // The day TTL rounds down by one second while only 200 ms elapses.
+      // Both reservations share the first key's expiry, leaving 800 ms of skew.
+      vi.setSystemTime(start + 200);
+      await cacheLayer.reserve([{ key, limit: 10_000, amount: 1_000, ttlSeconds: 43_199 }]);
+      vi.setSystemTime(start + 300);
 
-    expect(await cacheLayer.adjustCounter(key, delta, 43_199, actual, 100)).toBe(expected);
-    expect(await cacheLayer.get<number>(key)).toBe(expected);
-    vi.setSystemTime(start + 43_200_001);
-    expect(await cacheLayer.get<number>(key)).toBeNull();
-  });
+      expect(await cacheLayer.adjustCounter(key, delta, 43_199, actual, 100)).toBe(expected);
+      expect(await cacheLayer.get<number>(key)).toBe(expected);
+      vi.setSystemTime(start + 43_200_001);
+      expect(await cacheLayer.get<number>(key)).toBeNull();
+    },
+  );
 
   it("does not let a late release erase a newer window's usage", async () => {
     vi.useFakeTimers();
@@ -113,13 +106,7 @@ describe("counter settlement", () => {
     vi.setSystemTime(new Date(start.getTime() + 90_000));
     await cacheLayer.incrementBy(`${prefix}:tpm`, 100, 60);
 
-    const value = await cacheLayer.adjustCounter(
-      `${prefix}:tpm`,
-      -1_000,
-      60,
-      0,
-      90_000,
-    );
+    const value = await cacheLayer.adjustCounter(`${prefix}:tpm`, -1_000, 60, 0, 90_000);
 
     expect(value).toBe(100);
     expect(await cacheLayer.get<number>(`${prefix}:tpm`)).toBe(100);
@@ -139,13 +126,7 @@ describe("counter settlement", () => {
 
     // Estimate 1,000; actual 1,800. The hold is gone, so the full actual is
     // charged to the window that is actually live instead of the difference.
-    const value = await cacheLayer.adjustCounter(
-      `${prefix}:tpm`,
-      800,
-      60,
-      1_800,
-      90_000,
-    );
+    const value = await cacheLayer.adjustCounter(`${prefix}:tpm`, 800, 60, 1_800, 90_000);
 
     expect(value).toBe(1_900);
   });
@@ -161,13 +142,7 @@ describe("counter settlement", () => {
 
     vi.setSystemTime(new Date(start.getTime() + 61_000));
 
-    const value = await cacheLayer.adjustCounter(
-      `${prefix}:tpm`,
-      -650,
-      60,
-      350,
-      61_000,
-    );
+    const value = await cacheLayer.adjustCounter(`${prefix}:tpm`, -650, 60, 350, 61_000);
 
     expect(value).toBe(350);
   });
@@ -191,10 +166,7 @@ describe("batched reads", () => {
   it("preserves order and returns null for misses", async () => {
     await cacheLayer.set(`${prefix}:a`, 1, 60);
 
-    const values = await cacheLayer.getMany<number>([
-      `${prefix}:a`,
-      `${prefix}:missing`,
-    ]);
+    const values = await cacheLayer.getMany<number>([`${prefix}:a`, `${prefix}:missing`]);
 
     expect(values).toEqual([1, null]);
   });

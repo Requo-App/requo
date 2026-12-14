@@ -1,14 +1,10 @@
-import type { BusinessRecordState } from "@/features/businesses/lifecycle";
 import type { InquiryStatus } from "@/features/inquiries/types";
 import type { PlanTier as plan } from "@/lib/plans/plans";
 import type {
   QuoteReminderKind,
   QuoteStatus,
 } from "@/features/quotes/types";
-export {
-  businessMemberRoles,
-  type BusinessMemberRole,
-} from "@/lib/business-members";
+
 
 export type BusinessOverviewInquiryActionItem = {
   id: string;
@@ -116,18 +112,6 @@ export type BusinessRecordActionState = {
   };
 };
 
-export type BusinessLifecycleView = {
-  id: string;
-  name: string;
-  slug: string;
-  businessId: string;
-  businessSlug: string;
-  recordState: BusinessRecordState;
-  archivedAt: Date | null;
-  deletedAt: Date | null;
-  activeBusinessCount: number;
-};
-
 /**
  * Address shape consumed by the LocalBusiness / ProfessionalService JSON-LD
  * emitter. Keep every field optional: the schema currently has no dedicated
@@ -148,12 +132,6 @@ export type PublicBusinessAddress = {
  * page's `robots` metadata. Mirrors the public-visibility predicate used
  * by `getPublicBusinessProfileBySlug` (archived/locked/deleted all null).
  */
-export type PublicBusinessSitemapEntry = {
-  slug: string;
-  pathname: string;
-  lastModified: Date;
-  noIndex: boolean;
-};
 
 /**
  * Public-facing business profile consumed by the `/businesses/[slug]` page

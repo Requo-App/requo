@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, eq, isNull, sql } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { cacheLife, cacheTag } from "next/cache";
 import { cache } from "react";
 
@@ -9,21 +9,7 @@ import {
   hotBusinessCacheLife,
 } from "@/lib/cache/business-tags";
 import { db } from "@/lib/db/client";
-import { businessMembers, inquiries } from "@/lib/db/schema";
-
-export async function getDashboardTourCompletedForMembership(
-  membershipId: string,
-): Promise<boolean> {
-  const [row] = await db
-    .select({
-      dashboardTourCompletedAt: businessMembers.dashboardTourCompletedAt,
-    })
-    .from(businessMembers)
-    .where(eq(businessMembers.id, membershipId))
-    .limit(1);
-
-  return Boolean(row?.dashboardTourCompletedAt);
-}
+import { businessMembers } from "@/lib/db/schema";
 
 /**
  * Cached inner function for the dashboard tour completion flag.
@@ -67,49 +53,14 @@ export const getCachedDashboardTourCompleted = cache(
   },
 );
 
-export type ChecklistProgress = {
-  hasQualifiedInquiry: boolean;
-};
-
 /**
  * Cached inner function for checklist progress.
  * Tagged with business-scoped checklist tags so mutations on inquiries
  * can invalidate via `revalidateTag`.
  */
-async function getCachedChecklistProgressForBusiness(
-  businessId: string,
-): Promise<ChecklistProgress> {
-  "use cache";
-
-  cacheLife(hotBusinessCacheLife);
-  cacheTag(...getBusinessChecklistCacheTags(businessId));
-
-  const [qualifiedRow] = await Promise.all([
-    db
-      .select({ id: inquiries.id })
-      .from(inquiries)
-      .where(
-        and(
-          eq(inquiries.businessId, businessId),
-          sql`${inquiries.qualifiedAt} is not null`,
-          isNull(inquiries.deletedAt),
-        ),
-      )
-      .limit(1),
-  ]);
-
-  return {
-    hasQualifiedInquiry: qualifiedRow.length > 0,
-  };
-}
 
 /**
  * Two-layer cached checklist progress query.
  * - `React.cache()` deduplicates within a single request (sidebar + next-step banner).
  * - Inner `"use cache"` caches across requests with `hotBusinessCacheLife`.
  */
-export const getChecklistProgressForBusiness = cache(
-  async (businessId: string): Promise<ChecklistProgress> => {
-    return getCachedChecklistProgressForBusiness(businessId);
-  },
-);

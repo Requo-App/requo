@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import {
   buildEmailRetryInput,
@@ -6,9 +6,7 @@ import {
   type RetryableEmailOutboxRow,
 } from "@/features/admin/email-retry";
 
-function row(
-  overrides: Partial<RetryableEmailOutboxRow> = {},
-): RetryableEmailOutboxRow {
+function row(overrides: Partial<RetryableEmailOutboxRow> = {}): RetryableEmailOutboxRow {
   return {
     businessId: "biz_1",
     userId: "user_1",
@@ -34,29 +32,17 @@ describe("getEmailRetryBlockReason", () => {
   });
 
   it("refuses sent, in-flight, and unknown rows", () => {
-    expect(getEmailRetryBlockReason(row({ status: "sent" }))).toMatch(
-      /already sent/i,
-    );
-    expect(getEmailRetryBlockReason(row({ status: "sending" }))).toMatch(
-      /already in progress/i,
-    );
-    expect(getEmailRetryBlockReason(row({ status: "unknown" }))).toMatch(
-      /provider logs/i,
-    );
+    expect(getEmailRetryBlockReason(row({ status: "sent" }))).toMatch(/already sent/i);
+    expect(getEmailRetryBlockReason(row({ status: "sending" }))).toMatch(/already in progress/i);
+    expect(getEmailRetryBlockReason(row({ status: "unknown" }))).toMatch(/provider logs/i);
   });
 
   it("refuses auth emails because their stored body is redacted", () => {
-    expect(
-      getEmailRetryBlockReason(row({ type: "auth" })),
-    ).toMatch(/cannot be replayed/i);
-    expect(
-      getEmailRetryBlockReason(
-        row({ html: "[redacted auth email body]" }),
-      ),
-    ).toMatch(/no stored body/i);
-    expect(getEmailRetryBlockReason(row({ html: "  " }))).toMatch(
+    expect(getEmailRetryBlockReason(row({ type: "auth" }))).toMatch(/cannot be replayed/i);
+    expect(getEmailRetryBlockReason(row({ html: "[redacted auth email body]" }))).toMatch(
       /no stored body/i,
     );
+    expect(getEmailRetryBlockReason(row({ html: "  " }))).toMatch(/no stored body/i);
   });
 });
 

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import { renderQuoteDiscussionReplyEmail } from "@/emails/templates/quote-discussion-reply";
 import { getQuoteDiscussionGuestSessionHash } from "@/features/quote-discussions/guest-session";
@@ -134,9 +134,7 @@ describe("quote discussion message validation", () => {
   });
 
   it("rejects an oversized message", () => {
-    expect(
-      validateQuoteDiscussionMessageBody("a".repeat(4001)).ok,
-    ).toBe(false);
+    expect(validateQuoteDiscussionMessageBody("a".repeat(4001)).ok).toBe(false);
   });
 
   it("normalizes and validates the guest display name", () => {
@@ -182,10 +180,7 @@ describe("quote discussion presentation helpers", () => {
   });
 
   it("truncates long previews without breaking on whitespace runs", () => {
-    const preview = getQuoteDiscussionPreview(
-      `  Need    to ask ${"x".repeat(200)}  `,
-      20,
-    );
+    const preview = getQuoteDiscussionPreview(`  Need    to ask ${"x".repeat(200)}  `, 20);
 
     expect(preview.length).toBeLessThanOrEqual(20);
     expect(preview.endsWith("…")).toBe(true);
@@ -227,23 +222,23 @@ describe("quote discussion guest session", () => {
         cookieValue: `${scope}.short`,
       }),
     ).toBeNull();
-    expect(
-      getQuoteDiscussionGuestSessionHash({ quoteToken, cookieValue: null }),
-    ).toBeNull();
+    expect(getQuoteDiscussionGuestSessionHash({ quoteToken, cookieValue: null })).toBeNull();
   });
 });
 
 describe("quote discussion inbox filters", () => {
   it("reads a valid view and page", () => {
-    expect(
-      quoteDiscussionInboxFiltersSchema.parse({ view: "archived", page: "2" }),
-    ).toEqual({ view: "archived", page: 2 });
+    expect(quoteDiscussionInboxFiltersSchema.parse({ view: "archived", page: "2" })).toEqual({
+      view: "archived",
+      page: 2,
+    });
   });
 
   it("falls back to needs reply and page one for bad input", () => {
-    expect(
-      quoteDiscussionInboxFiltersSchema.parse({ view: "bogus", page: "0" }),
-    ).toEqual({ view: "needs_reply", page: 1 });
+    expect(quoteDiscussionInboxFiltersSchema.parse({ view: "bogus", page: "0" })).toEqual({
+      view: "needs_reply",
+      page: 1,
+    });
   });
 });
 

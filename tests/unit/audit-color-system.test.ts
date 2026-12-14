@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import {
   auditSource,
@@ -32,10 +32,15 @@ ${other} {
 }
 `;
     expect(hasColorScheme(extractThemeBlock(source, selector), scheme)).toBe(false);
-    expect(hasColorScheme(extractThemeBlock(
-      source.replace("--background:", `color-scheme: ${scheme}; --background:`),
-      selector,
-    ), scheme)).toBe(true);
+    expect(
+      hasColorScheme(
+        extractThemeBlock(
+          source.replace("--background:", `color-scheme: ${scheme}; --background:`),
+          selector,
+        ),
+        scheme,
+      ),
+    ).toBe(true);
   });
 
   it.each([":root", ".dark"])("matches only CSS whitespace after %s", (selector) => {
@@ -48,11 +53,14 @@ ${other} {
     }
   });
 
-  it.each(["light", "dark"] as const)("ignores commented-out %s color-scheme declarations", (scheme) => {
-    const block = `--background: #ffffff;\n/*\n  color-scheme: ${scheme};\n*/`;
-    expect(hasColorScheme(block, scheme)).toBe(false);
-    expect(hasColorScheme(`${block}\ncolor-scheme: ${scheme};`, scheme)).toBe(true);
-  });
+  it.each(["light", "dark"] as const)(
+    "ignores commented-out %s color-scheme declarations",
+    (scheme) => {
+      const block = `--background: #ffffff;\n/*\n  color-scheme: ${scheme};\n*/`;
+      expect(hasColorScheme(block, scheme)).toBe(false);
+      expect(hasColorScheme(`${block}\ncolor-scheme: ${scheme};`, scheme)).toBe(true);
+    },
+  );
 
   it.each([
     "--color-scheme: light;",
@@ -128,9 +136,7 @@ ${other} {
   });
 
   it("rejects ink tokens used as fills", () => {
-    expect(
-      auditSource("components/example.tsx", '<div className="bg-primary-ink" />'),
-    ).toEqual([
+    expect(auditSource("components/example.tsx", '<div className="bg-primary-ink" />')).toEqual([
       expect.objectContaining({
         line: 1,
         message: expect.stringContaining("bg-primary-ink"),
@@ -143,27 +149,21 @@ ${other} {
 
   it("allows only the exact static literals in mixed files", () => {
     expect(
-      auditSource(
-        "features/auth/components/social-auth-buttons.tsx",
-        '<path fill="#4285F4" />',
-      ),
+      auditSource("features/auth/components/social-auth-buttons.tsx", '<path fill="#4285F4" />'),
     ).toEqual([]);
     expect(
-      auditSource(
-        "features/auth/components/social-auth-buttons.tsx",
-        '<path fill="#00ff00" />',
-      ),
+      auditSource("features/auth/components/social-auth-buttons.tsx", '<path fill="#00ff00" />'),
     ).toHaveLength(1);
 
     expect(
       auditSource(
-        "features/settings/components/services-list.tsx",
+        "features/settings/components/services-list-share-dialog.tsx",
         'ctx.fillStyle = "#ffffff";',
       ),
     ).toEqual([]);
     expect(
       auditSource(
-        "features/settings/components/services-list.tsx",
+        "features/settings/components/services-list-share-dialog.tsx",
         'ctx.fillStyle = "#000000";',
       ),
     ).toHaveLength(1);

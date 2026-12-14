@@ -6,7 +6,8 @@ import { PublicQuoteViewTracker } from "@/features/analytics/components/public-p
 import { PublicQuoteInteractiveColumn } from "@/features/quotes/components/public-quote-interactive-column";
 import { postPublicQuoteDiscussionMessageAction } from "@/features/quote-discussions/actions";
 import { getPublicQuoteDiscussionByToken } from "@/features/quote-discussions/queries";
-import { respondToPublicQuoteAction, requestQuoteRevisionAction } from "@/features/quotes/actions";
+import { respondToPublicQuoteAction } from "@/features/quotes/actions-response";
+import { requestQuoteRevisionAction } from "@/features/quotes/actions-revision";
 import {
   getMissingPublicQuoteMetadata,
   getPublicQuotePageMetadata,

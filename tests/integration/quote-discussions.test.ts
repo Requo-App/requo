@@ -1,4 +1,4 @@
-import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { and, eq } from "drizzle-orm";
 
 vi.mock("@/lib/db/client", async () => {
@@ -160,19 +160,12 @@ describe("quote discussions", () => {
       .orderBy(quoteDiscussionMessages.createdAt);
 
     expect(messages).toHaveLength(2);
-    expect(messages.map((message) => message.senderName)).toEqual([
-      "Maria Santos",
-      "Maria Santos",
-    ]);
+    expect(messages.map((message) => message.senderName)).toEqual(["Maria Santos", "Maria Santos"]);
     expect(messages.map((message) => message.body).sort()).toEqual(
       ["Can we split the deposit?", "And when would install start?"].sort(),
     );
-    expect(
-      messages.every((message) => message.guestSessionHash === "session-hash-a"),
-    ).toBe(true);
-    expect(messages.every((message) => message.senderUserId === null)).toBe(
-      true,
-    );
+    expect(messages.every((message) => message.guestSessionHash === "session-hash-a")).toBe(true);
+    expect(messages.every((message) => message.senderUserId === null)).toBe(true);
 
     const notifications = await testDb
       .select()
@@ -553,9 +546,7 @@ describe("quote discussions", () => {
       userId: ids.outsiderUserId,
       filters: { view: "needs_reply", page: 1 },
     });
-    expect(
-      inboxB.items.find((item) => item.id === sentB.discussionId)?.unreadCount,
-    ).toBe(1);
+    expect(inboxB.items.find((item) => item.id === sentB.discussionId)?.unreadCount).toBe(1);
   }, 25_000);
 
   it("shares one thread and one state across the inbox and quote detail", async () => {
@@ -595,9 +586,7 @@ describe("quote discussions", () => {
       userId: ids.ownerUserId,
       filters: { view: "waiting_for_customer", page: 1 },
     });
-    expect(inbox.items.map((item) => item.id)).toEqual([
-      customerMessage.discussionId,
-    ]);
+    expect(inbox.items.map((item) => item.id)).toEqual([customerMessage.discussionId]);
     expect(inbox.items[0]?.state).toBe("waiting_for_customer");
 
     const detail = await getQuoteDiscussionDetailForBusiness({
@@ -611,9 +600,7 @@ describe("quote discussions", () => {
     ]);
 
     const publicView = await getPublicQuoteDiscussionByToken(sent.token);
-    expect(publicView?.messages.map((message) => message.body)).toContain(
-      "Reply from the inbox",
-    );
+    expect(publicView?.messages.map((message) => message.body)).toContain("Reply from the inbox");
 
     await respondToPublicQuoteByToken({
       token: sent.token,
@@ -626,9 +613,7 @@ describe("quote discussions", () => {
       userId: ids.ownerUserId,
       filters: { view: "archived", page: 1 },
     });
-    expect(archivedInbox.items.map((item) => item.id)).toEqual([
-      customerMessage.discussionId,
-    ]);
+    expect(archivedInbox.items.map((item) => item.id)).toEqual([customerMessage.discussionId]);
     expect(archivedInbox.items[0]?.state).toBe("archived");
 
     const archivedSummary = await getQuoteDiscussionForQuoteForBusiness({

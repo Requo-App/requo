@@ -1,5 +1,5 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 vi.mock("next/navigation", () => ({
   usePathname: () => "/",
@@ -37,11 +37,7 @@ describe.each(["search", "admin"] as const)("%s dialog presence", (kind) => {
               businessSlug="test-business"
             />
           ) : (
-            <AdminFullscreenNav
-              open={open}
-              onOpenChange={onOpenChange}
-              userSlot={null}
-            />
+            <AdminFullscreenNav open={open} onOpenChange={onOpenChange} userSlot={null} />
           )}
         </>
       );

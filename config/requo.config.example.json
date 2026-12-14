@@ -1,0 +1,82 @@
+{
+  "$comment": "Example deployment configuration. Copy to REQUO_CONFIG_FILE and edit. Secrets are referenced by environment-variable name via ai.providers[].apiKeyEnv; never put secret values here. Inline env values override this file.",
+  "identity": {
+    "productName": "Acme Quotes",
+    "companyName": "Acme LLC",
+    "legalEntity": "Acme LLC",
+    "tagline": "Quote and inquiry management for our team.",
+    "description": "Capture inquiries, send quotes, and follow up in one place.",
+    "twitterHandle": "@acme",
+    "supportEmail": "support@example.com",
+    "helpCenterUrl": "https://docs.example.com",
+    "privacyEmail": "privacy@example.com",
+    "securityEmail": "security@example.com",
+    "socialLinks": ["https://github.com/example/acme"],
+    "domain": "https://quotes.example.com",
+    "logoUrl": null,
+    "logoMode": "none",
+    "iconUrl": null,
+    "ogImageUrl": null,
+    "brandFont": "none",
+    "brandFontUrl": null,
+    "legalMode": "external",
+    "legalUrls": {
+      "terms": "https://example.com/terms",
+      "privacy": "https://example.com/privacy",
+      "dpa": null,
+      "security": null
+    },
+    "legal": {
+      "address": "1 Example Street, Example City",
+      "country": "United States",
+      "governingLaw": "The laws of the State of Example",
+      "venue": "the courts of Example City",
+      "effectiveDate": "January 1, 2026",
+      "hostingProvider": "Example Hosting",
+      "storageProvider": "Example Storage",
+      "paymentProvider": "None",
+      "qrPaymentProvider": "None",
+      "qrPaymentCountry": "the United States"
+    },
+    "subprocessors": [
+      {
+        "name": "Example Hosting",
+        "purpose": "Hosting",
+        "url": "https://example.com",
+        "location": "United States"
+      }
+    ]
+  },
+  "features": {
+    "marketing": false,
+    "billing": false,
+    "ai": true,
+    "importerExtraction": true,
+    "analytics": "none",
+    "legalMode": "external"
+  },
+  "limits": {
+    "trialDays": 14,
+    "entitlementPolicy": "full",
+    "tiers": {
+      "free": {},
+      "pro": {},
+      "business": {}
+    }
+  },
+  "integrations": {
+    "csp": {
+      "extraScriptSrc": [],
+      "extraConnectSrc": [],
+      "extraFrameSrc": [],
+      "extraStyleSrc": [],
+      "extraImgSrc": []
+    },
+    "analytics": "none",
+    "oauth": {
+      "providers": []
+    },
+    "inngestAppId": "acme-quotes",
+    "inngestBaseUrl": null
+  }
+}

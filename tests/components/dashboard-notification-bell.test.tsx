@@ -1,6 +1,6 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 const { channels, fakeSupabase, pendingRemovals } = vi.hoisted(() => {
   type FakeChannel = {
@@ -28,9 +28,7 @@ const { channels, fakeSupabase, pendingRemovals } = vi.hoisted(() => {
           // Mirrors @supabase/realtime-js: adding postgres_changes listeners to
           // a channel that is already subscribed throws.
           if (channel.joined) {
-            throw new Error(
-              `cannot add callbacks for ${topic} after subscribe()`,
-            );
+            throw new Error(`cannot add callbacks for ${topic} after subscribe()`);
           }
 
           return channel;
@@ -165,9 +163,7 @@ describe("DashboardNotificationBell realtime", () => {
 
     await waitFor(() => expect(channels.size).toBe(6));
 
-    const newTopics = [...channels.keys()].filter(
-      (topic) => !firstTopics.includes(topic),
-    );
+    const newTopics = [...channels.keys()].filter((topic) => !firstTopics.includes(topic));
     expect(newTopics).toHaveLength(3);
   });
 });
@@ -194,9 +190,7 @@ describe("DashboardNotificationBell mobile drawer", () => {
       hasMore: false,
     });
 
-    await user.click(
-      screen.getByRole("button", { name: "1 unread notifications" }),
-    );
+    await user.click(screen.getByRole("button", { name: "1 unread notifications" }));
 
     const sheetBody = document.querySelector('[data-slot="sheet-body"]');
     expect(sheetBody).toHaveClass("overflow-hidden");

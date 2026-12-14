@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { deploymentModes } from "@/lib/deployment-mode";
+import { deploymentModes, parseDeploymentMode } from "@/lib/deployment-mode";
 
 const emptyToUndefined = <T extends z.ZodTypeAny>(schema: T) =>
   z.preprocess((value) => {
@@ -45,6 +45,8 @@ const envSchema = z.object({
   REQUO_BILLING_DRIVER: emptyToUndefined(
     z.enum(["none", "polar", "paymongo"]),
   ),
+  /** Whether plan limits are enforced without billing. Defaults to billing-derived. */
+  REQUO_ENTITLEMENT_POLICY: emptyToUndefined(z.enum(["full", "plans"])),
   BETTER_AUTH_SECRET: z.string().min(32),
   BETTER_AUTH_URL: z.url(),
   /**
@@ -93,7 +95,6 @@ const envSchema = z.object({
   RESEND_API_KEY: emptyToUndefined(z.string().min(1)),
   RESEND_FROM_EMAIL: emptyToUndefined(z.string().trim().min(1)),
   RESEND_REPLY_TO_EMAIL: emptyToUndefined(z.email()),
-  CRISP_WEBSITE_ID: emptyToUndefined(z.string().min(1)),
   NEXT_PUBLIC_SENTRY_DSN: emptyToUndefined(z.url()),
   MAILTRAP_API_TOKEN: emptyToUndefined(z.string().min(1)),
   BREVO_API_KEY: emptyToUndefined(z.string().min(1)),
@@ -107,7 +108,12 @@ const envSchema = z.object({
   SMTP_ALLOW_INSECURE_AUTH: emptyToUndefined(z.enum(["0", "1", "true", "false"])),
   SMTP_USER: emptyToUndefined(z.string().trim().min(1)),
   SMTP_PASSWORD: emptyToUndefined(z.string().min(1)),
-  EMAIL_DOMAIN: emptyToUndefined(z.string().trim().min(1)).default("test.requo.app"),
+  // Self-hosted installs have no production email-domain default: enable an
+  // email driver only after setting EMAIL_DOMAIN or EMAIL_FROM_DEFAULT.
+  EMAIL_DOMAIN:
+    parseDeploymentMode(process.env.REQUO_DEPLOYMENT_MODE) === "self-hosted"
+      ? emptyToUndefined(z.string().trim().min(1))
+      : emptyToUndefined(z.string().trim().min(1)).default("test.requo.app"),
   EMAIL_FROM_DEFAULT: emptyToUndefined(z.string().trim().min(1)),
   EMAIL_FROM_NOTIFICATIONS: emptyToUndefined(z.string().trim().min(1)),
   EMAIL_FROM_SYSTEM: emptyToUndefined(z.string().trim().min(1)),
@@ -159,6 +165,9 @@ const envSchema = z.object({
   POLAR_LEGACY_PRO_YEARLY_PRODUCT_ID: emptyToUndefined(z.string().min(1)),
   POLAR_LEGACY_BUSINESS_YEARLY_PRODUCT_ID: emptyToUndefined(z.string().min(1)),
   NEXT_PUBLIC_APP_URL: emptyToUndefined(z.url()),
+  /** Build-time product name used by client-side brand components. */
+  NEXT_PUBLIC_REQUO_PRODUCT_NAME: emptyToUndefined(z.string().trim().min(1)),
+  NEXT_PUBLIC_REQUO_TRIAL_DAYS: emptyToUndefined(z.coerce.number().int().min(1)),
 
   /**
    * PayMongo QR Ph (Philippines only). PayMongo is a payment gateway, not a
@@ -303,9 +312,6 @@ export const isEmailConfigured = Boolean(
 
 export const isGroqConfigured = Boolean(env.GROQ_API_KEY);
 export const isGeminiConfigured = Boolean(env.GEMINI_API_KEY);
-export const isSupabaseConfigured = Boolean(
-  env.NEXT_PUBLIC_SUPABASE_URL && env.SUPABASE_SERVICE_ROLE_KEY,
-);
 /** Explicit realtime driver; defaults to Supabase when its JWT secret exists. */
 export const realtimeDriver =
   env.REQUO_REALTIME_DRIVER ?? (env.SUPABASE_JWT_SECRET ? "supabase" : "none");
@@ -429,101 +435,6 @@ export const isMemberInviteEmailEnabled = !isLowEmailMode;
  * `lib/email/transactional.ts`, the feature job modules, and `lib/auth/config.ts`.
  * Used for quota reasoning and docs; not a send path itself.
  */
-export function getActiveEmailPaths() {
-  return [
-    {
-      key: "auth-verification",
-      label: "Email verification",
-      active: true,
-      reason: "Required for signup. Never gated by low-email mode.",
-    },
-    {
-      key: "auth-password-reset",
-      label: "Password reset",
-      active: true,
-      reason: "Required for account recovery. Never gated by low-email mode.",
-    },
-    {
-      key: "auth-magic-link",
-      label: "Magic-link login",
-      active: isMagicLinkEnabled,
-      reason: isMagicLinkLoginEnabled
-        ? isEmailConfigured
-          ? "Enabled (email configured, magic link not disabled)."
-          : "Disabled (email not configured)."
-        : "Disabled (DISABLE_MAGIC_LINK=1).",
-    },
-    {
-      key: "quote-explicit",
-      label: "Explicit quote delivery (owner-requested)",
-      active: true,
-      reason:
-        "Core inquiry-to-quote workflow. Never gated by low-email mode; requires email configuration.",
-    },
-    {
-      key: "quote-manual-link",
-      label: "Manual quote-link sharing",
-      active: true,
-      reason: "No email involved. Always available.",
-    },
-    {
-      key: "inquiry-ack",
-      label: "Inquiry acknowledgment email",
-      active: isInquiryAckEmailEnabled,
-      reason: isLowEmailMode
-        ? "Disabled (LOW_EMAIL_MODE=1). Per-business sendInquiryAckEmail can re-enable once low-email mode is off."
-        : "Per-business sendInquiryAckEmail setting.",
-    },
-    {
-      key: "follow-up-reminder",
-      label: "Follow-up reminder email (in-app retained)",
-      active: isFollowUpReminderEmailEnabled,
-      reason: isLowEmailMode
-        ? "Disabled (LOW_EMAIL_MODE=1). In-app follow_up_due notifications still sent via notifyInAppOnFollowUpReminder."
-        : "Per-business notifyOnFollowUpReminder setting.",
-    },
-    {
-      key: "quote-auto-follow-up",
-      label: "Quote auto-follow-up emails",
-      active: isQuoteAutoFollowUpEmailEnabled,
-      reason: isLowEmailMode
-        ? "Disabled (LOW_EMAIL_MODE=1)."
-        : "Per-quote autoFollowUpEnabled setting.",
-    },
-    {
-      key: "follow-up-auto-send",
-      label: "Automatic follow-up sends",
-      active: isFollowUpAutoSendEmailEnabled,
-      reason: isLowEmailMode
-        ? "Disabled (LOW_EMAIL_MODE=1)."
-        : "Per-follow-up sendMode setting.",
-    },
-    {
-      key: "analytics-digest",
-      label: "Weekly analytics digest",
-      active: isAnalyticsDigestEmailEnabled,
-      reason: isLowEmailMode
-        ? "Disabled (LOW_EMAIL_MODE=1)."
-        : "Per-business analyticsDigestEnabled setting.",
-    },
-    {
-      key: "analytics-scheduled-reports",
-      label: "Analytics scheduled reports",
-      active: isAnalyticsScheduledReportEmailEnabled,
-      reason: isLowEmailMode
-        ? "Disabled (LOW_EMAIL_MODE=1). Set report records to disabled for defense in depth."
-        : "Per-report enabled setting.",
-    },
-    {
-      key: "member-invite",
-      label: "Business member invite email (link copy available)",
-      active: isMemberInviteEmailEnabled,
-      reason: isLowEmailMode
-        ? "Disabled (LOW_EMAIL_MODE=1). Invite creation + copy-link sharing still work."
-        : "Sent on invite creation; invite link also returned for manual sharing.",
-    },
-  ] as const;
-}
 
 export const isInngestCloudConfigured = Boolean(
   env.INNGEST_EVENT_KEY && env.INNGEST_SIGNING_KEY,

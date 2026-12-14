@@ -16,7 +16,7 @@ import {
   bulkArchiveQuotesAction,
   bulkDeleteQuotesAction,
   bulkVoidQuotesAction,
-} from "@/features/quotes/actions";
+} from "@/features/quotes/actions-bulk";
 import type { DashboardQuoteListItem } from "@/features/quotes/types";
 import type { OptimisticActionResult } from "@/hooks/use-optimistic-mutation";
 

@@ -1,6 +1,6 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 vi.mock("@/hooks/use-optimistic-mutation", () => ({
   useOptimisticMutation: () => ({
@@ -38,10 +38,7 @@ async function expectExportLinks() {
   const user = userEvent.setup();
   await user.click(screen.getByRole("button", { name: "More actions" }));
 
-  expect(await screen.findByLabelText("Export PDF")).toHaveAttribute(
-    "href",
-    pdfHref,
-  );
+  expect(await screen.findByLabelText("Export PDF")).toHaveAttribute("href", pdfHref);
   expect(screen.getByLabelText("Export PNG")).toHaveAttribute("href", pngHref);
   expect(screen.queryByText("Export (Pro feature)")).not.toBeInTheDocument();
 }
@@ -66,8 +63,9 @@ describe("record export dropdowns", () => {
     await user.click(screen.getByRole("button", { name: "More actions" }));
     await user.click(await screen.findByRole("menuitem", { name: "Status" }));
 
-    const submenu = (await screen.findByRole("menuitem", { name: "New" }))
-      .closest('[data-slot="dropdown-menu-sub-content"]');
+    const submenu = (await screen.findByRole("menuitem", { name: "New" })).closest(
+      '[data-slot="dropdown-menu-sub-content"]',
+    );
     const menu = document.querySelector('[data-slot="dropdown-menu-content"]');
 
     expect(submenu).not.toBeNull();

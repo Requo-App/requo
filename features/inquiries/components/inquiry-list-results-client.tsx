@@ -13,7 +13,7 @@ import { DataListPagination } from "@/components/shared/data-list-pagination";
 import { InquiryBulkActions } from "@/features/inquiries/components/inquiry-bulk-actions";
 import {
   getInquiryIdsForBulkSelectionAction,
-} from "@/features/inquiries/actions";
+} from "@/features/inquiries/actions-bulk";
 import { inquiryBulkSelectionLimit } from "@/features/inquiries/utils";
 
 

@@ -2,6 +2,9 @@
  * Catalog drift diff — pure comparison between the catalog identifier list
  * and a supplied live list. No network here (the test suite blocks
  * non-local HTTP), so the live listing is verified by running the script.
+ *
+ * Provider prefixes are supplied by the caller (derived from configuration).
+ * The built-in fallback keeps standalone tests simple.
  */
 
 export type DriftDiff = {
@@ -11,14 +14,8 @@ export type DriftDiff = {
   unlisted: string[];
 };
 
-/**
- * Registry prefixes the catalog may put in front of a provider model name.
- * Only these are stripped: provider model names can legitimately contain
- * colons (OpenRouter's `:free` variants, for example), and stripping those
- * would corrupt the comparison — `nvidia/nemotron-3-super-120b-a12b:free`
- * would collapse to `nemotron-3-super-120b-a12b:free` and look retired.
- */
-const REGISTRY_PREFIXES = new Set([
+/** Default prefixes for callers without access to resolved configuration. */
+const DEFAULT_REGISTRY_PREFIXES = new Set([
   "google",
   "groq",
   "cloudflare",
@@ -27,18 +24,12 @@ const REGISTRY_PREFIXES = new Set([
   "custom",
 ]);
 
-function bareId(modelId: string): string {
+function bareId(modelId: string, prefixes: Set<string>): string {
   const idx = modelId.indexOf(":");
   if (idx < 0) return modelId;
 
   const prefix = modelId.slice(0, idx);
-  return REGISTRY_PREFIXES.has(prefix) ? modelId.slice(idx + 1) : modelId;
-}
-
-function providerOf(modelId: string): string {
-  // Catalog uses the registry prefix (`google:` for Gemini).
-  const prefix = modelId.split(":")[0] ?? "";
-  return prefix === "google" ? "gemini" : prefix;
+  return prefixes.has(prefix) ? modelId.slice(idx + 1) : modelId;
 }
 
 /**
@@ -46,42 +37,34 @@ function providerOf(modelId: string): string {
  *
  * `liveIds` are bare provider model names (as returned by `models`
  * endpoints), optionally prefixed — both shapes are accepted. Comparison is
- * per-provider: a catalog entry `google:gemini-3.8-flash` matches live
- * `gemini-3.8-flash` or `google:gemini-3.8-flash`.
+ * per-provider. `prefixes` should be the configured provider ids so custom
+ * prefixes are not stripped incorrectly.
  */
 export function diffCatalogAgainstLive(
   catalogIds: string[],
   liveIds: string[],
+  prefixes: string[] = [...DEFAULT_REGISTRY_PREFIXES],
 ): DriftDiff {
-  const liveBare = new Set(liveIds.map((id) => bareId(id).toLowerCase()));
+  const configured = new Set(prefixes);
+  const liveBare = new Set(liveIds.map((id) => bareId(id, configured).toLowerCase()));
   const liveFull = new Set(liveIds.map((id) => id.toLowerCase()));
 
   const missing: string[] = [];
   for (const catalogId of catalogIds) {
-    const bare = bareId(catalogId).toLowerCase();
+    const bare = bareId(catalogId, configured).toLowerCase();
     if (!liveBare.has(bare) && !liveFull.has(catalogId.toLowerCase())) {
       missing.push(catalogId);
     }
   }
 
-  const catalogBare = new Set(catalogIds.map((id) => bareId(id).toLowerCase()));
+  const catalogBare = new Set(
+    catalogIds.map((id) => bareId(id, configured).toLowerCase()),
+  );
   const unlisted = liveIds.filter(
-    (id) => !catalogBare.has(bareId(id).toLowerCase()),
+    (id) => !catalogBare.has(bareId(id, configured).toLowerCase()),
   );
 
   return { missing, unlisted };
 }
 
 /** Group catalog registry IDs by provider name for per-provider listing. */
-export function groupCatalogByProvider(
-  catalogIds: string[],
-): Map<string, string[]> {
-  const map = new Map<string, string[]>();
-  for (const id of catalogIds) {
-    const provider = providerOf(id);
-    const list = map.get(provider) ?? [];
-    list.push(bareId(id));
-    map.set(provider, list);
-  }
-  return map;
-}

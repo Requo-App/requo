@@ -1,4 +1,4 @@
-import { stopImpersonationAction } from "@/features/admin/mutations";
+import { stopImpersonationAction } from "@/features/admin/mutations-impersonation";
 import { redirectToPath } from "@/lib/routing/redirects";
 
 /**

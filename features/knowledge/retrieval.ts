@@ -6,6 +6,7 @@ import {
   cosineSimilarity,
   EMBEDDING_MAX_ATTEMPTS_READ,
   generateEmbedding,
+  getEmbeddingSettings,
 } from "@/lib/ai/embeddings";
 import { matchedTerms, significantTerms } from "@/lib/ai/text-terms";
 import { db } from "@/lib/db/client";
@@ -115,6 +116,8 @@ export async function retrieveBusinessKnowledge(input: {
         title: knowledgeEntries.title,
         content: knowledgeEntries.content,
         embedding: knowledgeEntries.embedding,
+        embeddingModel: knowledgeEntries.embeddingModel,
+        embeddingDimensions: knowledgeEntries.embeddingDimensions,
       })
       .from(knowledgeEntries)
       .where(
@@ -133,6 +136,8 @@ export async function retrieveBusinessKnowledge(input: {
         fileId: businessKnowledgeChunks.fileId,
         content: businessKnowledgeChunks.content,
         embedding: businessKnowledgeChunks.embedding,
+        embeddingModel: businessKnowledgeChunks.embeddingModel,
+        embeddingDimensions: businessKnowledgeChunks.embeddingDimensions,
         fileName: businessKnowledgeFiles.originalFileName,
       })
       .from(businessKnowledgeChunks)
@@ -161,7 +166,21 @@ export async function retrieveBusinessKnowledge(input: {
     title: string;
     content: string;
     embedding: number[] | null;
+    compatibleEmbedding: boolean;
   }> = [];
+
+  const settings = getEmbeddingSettings();
+  const isCompatible = (
+    embedding: number[] | null,
+    model: string | null,
+    dimensions: number | null,
+  ): boolean =>
+    Boolean(
+      embedding &&
+        model === settings.model &&
+        dimensions === settings.dimensions &&
+        embedding.length === settings.dimensions,
+    );
 
   for (const entry of manualEntries) {
     candidates.push({
@@ -171,6 +190,11 @@ export async function retrieveBusinessKnowledge(input: {
       title: entry.title,
       content: entry.content,
       embedding: entry.embedding,
+      compatibleEmbedding: isCompatible(
+        entry.embedding,
+        entry.embeddingModel,
+        entry.embeddingDimensions,
+      ),
     });
   }
 
@@ -182,6 +206,11 @@ export async function retrieveBusinessKnowledge(input: {
       title: chunk.fileName,
       content: chunk.content,
       embedding: chunk.embedding,
+      compatibleEmbedding: isCompatible(
+        chunk.embedding,
+        chunk.embeddingModel,
+        chunk.embeddingDimensions,
+      ),
     });
   }
 
@@ -198,7 +227,7 @@ export async function retrieveBusinessKnowledge(input: {
 
   for (const candidate of candidates) {
     const cosine =
-      queryEmbedding && candidate.embedding
+      queryEmbedding && candidate.compatibleEmbedding && candidate.embedding
         ? cosineSimilarity(queryEmbedding, candidate.embedding)
         : 0;
 

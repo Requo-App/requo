@@ -16,8 +16,6 @@ type OrganizationStructuredDataOptions = {
 
 };
 
-
-
 type WebsiteStructuredDataOptions = {
 
   description: string;
@@ -28,8 +26,6 @@ type WebsiteStructuredDataOptions = {
 
 };
 
-
-
 type SoftwareApplicationOffer = {
 
   price: number;
@@ -39,8 +35,6 @@ type SoftwareApplicationOffer = {
   url: string;
 
 };
-
-
 
 type SoftwareApplicationStructuredDataOptions = {
 
@@ -60,8 +54,6 @@ type SoftwareApplicationStructuredDataOptions = {
 
 };
 
-
-
 type PublicInquiryWebPageStructuredDataOptions = {
 
   description: string;
@@ -80,8 +72,6 @@ type PublicInquiryWebPageStructuredDataOptions = {
 
 };
 
-
-
 type FaqPageStructuredDataOptions = {
 
   items: ReadonlyArray<{
@@ -93,8 +83,6 @@ type FaqPageStructuredDataOptions = {
   }>;
 
 };
-
-
 
 type HowToStructuredDataOptions = {
 
@@ -112,8 +100,6 @@ type HowToStructuredDataOptions = {
 
 };
 
-
-
 type PostalAddress = {
 
   streetAddress?: string;
@@ -127,8 +113,6 @@ type PostalAddress = {
   addressCountry?: string;
 
 };
-
-
 
 type ProductPricingStructuredDataOptions = {
 
@@ -152,28 +136,6 @@ type ProductPricingStructuredDataOptions = {
 
 };
 
-
-
-type LocalBusinessStructuredDataOptions = {
-
-  name: string;
-
-  url: string;
-
-  description: string;
-
-  logoUrl?: string;
-
-  address?: PostalAddress;
-
-  telephone?: string;
-
-  areaServed?: string;
-
-};
-
-
-
 type BreadcrumbListStructuredDataOptions = {
 
   items: ReadonlyArray<{
@@ -185,8 +147,6 @@ type BreadcrumbListStructuredDataOptions = {
   }>;
 
 };
-
-
 
 export function getFaqPageStructuredData({
 
@@ -219,8 +179,6 @@ export function getFaqPageStructuredData({
   };
 
 }
-
-
 
 export function getHowToStructuredData({
 
@@ -258,8 +216,6 @@ export function getHowToStructuredData({
 
 }
 
-
-
 export function getOrganizationStructuredData({
 
   address,
@@ -293,8 +249,6 @@ export function getOrganizationStructuredData({
         address.addressCountry),
 
   );
-
-
 
   return {
 
@@ -358,8 +312,6 @@ export function getOrganizationStructuredData({
 
 }
 
-
-
 export function getWebsiteStructuredData({
 
   description,
@@ -385,8 +337,6 @@ export function getWebsiteStructuredData({
   };
 
 }
-
-
 
 function isOfferList(
   offers: SoftwareApplicationOffer | ReadonlyArray<SoftwareApplicationOffer>,
@@ -470,8 +420,6 @@ export function getSoftwareApplicationStructuredData({  applicationCategory = "B
 
 }
 
-
-
 export function getPublicInquiryWebPageStructuredData({
 
   description,
@@ -504,8 +452,6 @@ export function getPublicInquiryWebPageStructuredData({
 
   };
 
-
-
   return {
 
     "@context": "https://schema.org",
@@ -536,15 +482,11 @@ export function getPublicInquiryWebPageStructuredData({
 
 }
 
-
-
 function toUnitCode(billingIncrement: "month" | "year") {
 
   return billingIncrement === "month" ? "MON" : "ANN";
 
 }
-
-
 
 export function getProductPricingStructuredData({
 
@@ -582,17 +524,15 @@ export function getProductPricingStructuredData({
 
   }));
 
-
-
   const prices = offers.map((offer) => offer.price);
 
-  const lowPrice = Math.min(...prices);
+  // Empty offers previously produced Infinity/-Infinity bounds (serialized
+  // to null in JSON-LD); fall back to 0 so the bounds stay finite numbers.
+  const lowPrice = prices.length > 0 ? Math.min(...prices) : 0;
 
-  const highPrice = Math.max(...prices);
+  const highPrice = prices.length > 0 ? Math.max(...prices) : 0;
 
   const priceCurrency = offers[0]?.priceCurrency ?? "USD";
-
-
 
   return {
 
@@ -626,116 +566,6 @@ export function getProductPricingStructuredData({
 
 }
 
-
-
-export function getLocalBusinessStructuredData({
-
-  name,
-
-  url,
-
-  description,
-
-  logoUrl,
-
-  address,
-
-  telephone,
-
-  areaServed,
-
-}: LocalBusinessStructuredDataOptions): Record<string, unknown> | null {
-
-  if (!name || !url || !description) {
-
-    return null;
-
-  }
-
-
-
-  const hasAddress = Boolean(
-
-    address &&
-
-      (address.streetAddress ||
-
-        address.addressLocality ||
-
-        address.addressRegion ||
-
-        address.postalCode ||
-
-        address.addressCountry),
-
-  );
-
-
-
-  return {
-
-    "@context": "https://schema.org",
-
-    "@type": hasAddress ? "LocalBusiness" : "ProfessionalService",
-
-    name,
-
-    url,
-
-    description,
-
-    ...(logoUrl ? { logo: logoUrl } : {}),
-
-    ...(hasAddress && address
-
-      ? {
-
-          address: {
-
-            "@type": "PostalAddress",
-
-            ...(address.streetAddress
-
-              ? { streetAddress: address.streetAddress }
-
-              : {}),
-
-            ...(address.addressLocality
-
-              ? { addressLocality: address.addressLocality }
-
-              : {}),
-
-            ...(address.addressRegion
-
-              ? { addressRegion: address.addressRegion }
-
-              : {}),
-
-            ...(address.postalCode ? { postalCode: address.postalCode } : {}),
-
-            ...(address.addressCountry
-
-              ? { addressCountry: address.addressCountry }
-
-              : {}),
-
-          },
-
-        }
-
-      : {}),
-
-    ...(telephone ? { telephone } : {}),
-
-    ...(areaServed ? { areaServed } : {}),
-
-  };
-
-}
-
-
-
 export function getBreadcrumbListStructuredData({
 
   items,
@@ -764,8 +594,6 @@ export function getBreadcrumbListStructuredData({
 
 }
 
-
-
 function titleizeSegment(segment: string): string {
 
   const decoded = (() => {
@@ -782,8 +610,6 @@ function titleizeSegment(segment: string): string {
 
   })();
 
-
-
   return decoded
 
     .split(/[-_]+/)
@@ -796,8 +622,6 @@ function titleizeSegment(segment: string): string {
 
 }
 
-
-
 export function buildBreadcrumbsForPathname(
 
   pathname: string,
@@ -808,21 +632,15 @@ export function buildBreadcrumbsForPathname(
 
   const segments = pathname.split("/").filter(Boolean);
 
-
-
   if (segments.length === 0) {
 
     return [];
 
   }
 
-
-
   const breadcrumbs: Array<{ name: string; url: string }> = [];
 
   let accumulated = "";
-
-
 
   for (const segment of segments) {
 
@@ -834,18 +652,13 @@ export function buildBreadcrumbsForPathname(
 
   }
 
-
-
   return breadcrumbs;
 
 }
-
-
 
 export function encodeJsonLd(data: unknown): string {
 
   return JSON.stringify(data).replace(/<\//g, "<\\/");
 
 }
-
 

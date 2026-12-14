@@ -1,4 +1,4 @@
-#!/usr/bin/env tsx
+#!/usr/bin/env vpx
 /**
  * Audit: `"use client"` placement on App Router roots
  *
@@ -76,13 +76,9 @@ function main(): number {
     return 0;
   }
 
-  console.error(
-    `audit-use-client-placement: ${offenders.length} page/layout with 'use client'`,
-  );
+  console.error(`audit-use-client-placement: ${offenders.length} page/layout with 'use client'`);
   for (const o of offenders) {
-    console.error(
-      `  ${o.file}:${o.line}  move client-only code into a leaf component`,
-    );
+    console.error(`  ${o.file}:${o.line}  move client-only code into a leaf component`);
   }
   return 1;
 }

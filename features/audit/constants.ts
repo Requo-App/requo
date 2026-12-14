@@ -31,9 +31,13 @@ export const auditActionOptions = Object.entries(auditActionLabels).map(
 );
 
 export function getAuditActionLabel(action: AuditAction) {
-  return auditActionLabels[action];
+  return Object.hasOwn(auditActionLabels, action)
+    ? auditActionLabels[action]
+    : action;
 }
 
 export function getAuditEntityLabel(entityType: AuditEntityType) {
-  return auditEntityLabels[entityType];
+  return Object.hasOwn(auditEntityLabels, entityType)
+    ? auditEntityLabels[entityType]
+    : entityType;
 }

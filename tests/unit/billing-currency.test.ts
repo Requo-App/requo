@@ -1,14 +1,11 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import { usesStoredBillingCurrency } from "@/lib/billing/subscription-service";
 import type { SubscriptionStatus } from "@/lib/db/schema/subscriptions";
 
 const now = new Date("2026-10-29T00:00:00Z");
 
-function subscription(
-  status: SubscriptionStatus,
-  currentPeriodEnd: Date | null = null,
-) {
+function subscription(status: SubscriptionStatus, currentPeriodEnd: Date | null = null) {
   return { status, currentPeriodEnd };
 }
 
@@ -23,38 +20,19 @@ describe("billing currency authority", () => {
   it("keeps the stored currency while a canceled subscription is still in period", () => {
     const currentPeriodEnd = new Date(now.getTime() + 60_000);
 
-    expect(
-      usesStoredBillingCurrency(
-        subscription("canceled", currentPeriodEnd),
-        now,
-      ),
-    ).toBe(true);
+    expect(usesStoredBillingCurrency(subscription("canceled", currentPeriodEnd), now)).toBe(true);
   });
 
   it("uses the checkout market once a canceled period has ended", () => {
     const currentPeriodEnd = new Date(now.getTime() - 60_000);
 
-    expect(
-      usesStoredBillingCurrency(
-        subscription("canceled", currentPeriodEnd),
-        now,
-      ),
-    ).toBe(false);
+    expect(usesStoredBillingCurrency(subscription("canceled", currentPeriodEnd), now)).toBe(false);
   });
 
   it("uses the checkout market for free, trial, expired, and pending rows", () => {
-    for (const status of [
-      "free",
-      "trialing",
-      "expired",
-      "pending",
-      "incomplete",
-    ] as const) {
+    for (const status of ["free", "trialing", "expired", "pending", "incomplete"] as const) {
       expect(
-        usesStoredBillingCurrency(
-          subscription(status, new Date(now.getTime() + 60_000)),
-          now,
-        ),
+        usesStoredBillingCurrency(subscription(status, new Date(now.getTime() + 60_000)), now),
       ).toBe(false);
     }
   });

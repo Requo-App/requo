@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 const mocks = vi.hoisted(() => {
   const store = new Map<string, unknown>();
@@ -27,9 +27,7 @@ const mocks = vi.hoisted(() => {
 vi.mock("@/lib/ai/cache-layer", () => ({
   cacheLayer: {
     get: vi.fn(async (key: string) => mocks.store.get(key) ?? null),
-    getMany: vi.fn(async (keys: string[]) =>
-      keys.map((key) => mocks.store.get(key) ?? null),
-    ),
+    getMany: vi.fn(async (keys: string[]) => keys.map((key) => mocks.store.get(key) ?? null)),
     set: vi.fn(async (key: string, value: number, ttlSeconds: number) => {
       mocks.store.set(key, value);
       mocks.ttls.set(key, ttlSeconds);
@@ -73,9 +71,7 @@ vi.mock("@/lib/ai/cache-layer", () => ({
         // was recreated after this hold's window expired.
         const current = mocks.num(key);
         const remaining =
-          (mocks.writeAt.get(key) ?? now - ttlSeconds * 1000) +
-          ttlSeconds * 1000 -
-          now;
+          (mocks.writeAt.get(key) ?? now - ttlSeconds * 1000) + ttlSeconds * 1000 - now;
         const maxRemaining = ttlSeconds * 1000 - Math.max(0, heldForMs);
         if (remaining > maxRemaining) {
           if (delta > 0 && whenMissing > 0) {
@@ -148,9 +144,7 @@ vi.mock("@/lib/ai/capacity-store", () => {
 
     const current = mocks.durableNum(key);
     const remaining =
-      (mocks.durableWriteAt.get(key) ?? now - ttlSeconds * 1000) +
-      ttlSeconds * 1000 -
-      now;
+      (mocks.durableWriteAt.get(key) ?? now - ttlSeconds * 1000) + ttlSeconds * 1000 - now;
     const maxRemaining = ttlSeconds * 1000 - Math.max(0, heldForMs);
     if (remaining > maxRemaining) {
       if (delta > 0 && whenMissing > 0) {
@@ -275,10 +269,7 @@ function tpdKey(modelId: string): string {
   return `cap:tpd:${modelId}`;
 }
 
-function providerKey(
-  dimension: "rpm" | "rpd" | "tpm" | "tpd",
-  provider: string,
-): string {
+function providerKey(dimension: "rpm" | "rpd" | "tpm" | "tpd", provider: string): string {
   return `cap:provider:${dimension}:${provider}`;
 }
 
@@ -383,18 +374,14 @@ describe("capacity selection quota ceiling", () => {
 
     expect(mocks.store.get(providerKey("rpd", "groq"))).toBe(EXHAUSTED);
     expect(mocks.store.get(providerKey("rpm", "groq"))).toBe(EXHAUSTED);
-    await expect(getModelQuotaState(groq.modelId)).resolves.toBe(
-      "exhausted",
-    );
+    await expect(getModelQuotaState(groq.modelId)).resolves.toBe("exhausted");
   });
 
   it("cools the shared neuron pool after a daily Cloudflare failure", async () => {
     const cloudflare = entry("cloudflare:@cf/openai/gpt-oss-120b");
     await markModelExhausted(cloudflare.modelId, new Error("daily quota"));
 
-    await expect(getModelQuotaState(cloudflare.modelId)).resolves.toBe(
-      "exhausted",
-    );
+    await expect(getModelQuotaState(cloudflare.modelId)).resolves.toBe("exhausted");
   });
 });
 
@@ -435,9 +422,7 @@ describe("exhaustion cooldowns", () => {
     expect(mocks.ttls.get(rpmKey(groq.modelId))).toBe(60);
 
     mocks.store.delete(rpmKey(otherGroq.modelId));
-    await expect(getModelQuotaState(otherGroq.modelId)).resolves.toBe(
-      "exhausted",
-    );
+    await expect(getModelQuotaState(otherGroq.modelId)).resolves.toBe("exhausted");
   });
 
   it("keeps a minute-scope refusal model-local when buckets are not shared", async () => {
@@ -449,9 +434,7 @@ describe("exhaustion cooldowns", () => {
     expect(mocks.store.get(rpmKey(gemini.modelId))).toBe(EXHAUSTED);
     expect(mocks.store.get(rpmKey(otherGemini.modelId))).toBeUndefined();
     expect(mocks.store.get(providerKey("rpm", "google"))).toBeUndefined();
-    await expect(getModelQuotaState(otherGemini.modelId)).resolves.toBe(
-      "available",
-    );
+    await expect(getModelQuotaState(otherGemini.modelId)).resolves.toBe("available");
   });
 });
 
@@ -598,9 +581,7 @@ describe("adaptive ranking", () => {
       estimatedTokens: 100,
     });
 
-    expect(selected.indexOf(healthier.modelId)).toBeLessThan(
-      selected.indexOf(cloudflare.modelId),
-    );
+    expect(selected.indexOf(healthier.modelId)).toBeLessThan(selected.indexOf(cloudflare.modelId));
   });
 
   it("never removes a candidate for poor health alone", async () => {
@@ -633,9 +614,7 @@ describe("off-catalog accounting", () => {
 
     expect(mocks.durable.get(rpmKey(EMBEDDING_MODEL_ID))).toBe(1);
     expect(mocks.durable.get(rpdKey(EMBEDDING_MODEL_ID))).toBe(1);
-    expect(mocks.durableTtls.get(rpdKey(EMBEDDING_MODEL_ID))).toBe(
-      19 * 60 * 60,
-    );
+    expect(mocks.durableTtls.get(rpdKey(EMBEDDING_MODEL_ID))).toBe(19 * 60 * 60);
     // The best-effort mirror receives the same accounting for selection.
     expect(mocks.store.get(rpdKey(EMBEDDING_MODEL_ID))).toBe(1);
     expect(mocks.ttls.get(rpdKey(EMBEDDING_MODEL_ID))).toBe(19 * 60 * 60);
@@ -664,9 +643,7 @@ describe("getModelQuotaState", () => {
   );
 
   it("reports unknown catalog entries and dead identifiers", async () => {
-    await expect(
-      getModelQuotaState("groq:retired-model"),
-    ).resolves.toBe("unknown");
+    await expect(getModelQuotaState("groq:retired-model")).resolves.toBe("unknown");
 
     const groq = entry("groq:openai/gpt-oss-120b");
     mocks.store.set(`cap:dead:${groq.modelId}`, 1);

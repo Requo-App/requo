@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import { invoiceSchema } from "@/features/invoices/schemas";
 import {
@@ -52,18 +52,36 @@ describe("features/invoices/utils", () => {
   it("derives paid, overdue, partial, and unpaid states", () => {
     const base = { totalInCents: 10000, today: "2026-06-01" } as const;
     expect(
-      calculateInvoicePaymentState({ ...base, paidInCents: 10000, dueDate: "2026-07-01", lifecycleStatus: "sent" })
-        .status,
+      calculateInvoicePaymentState({
+        ...base,
+        paidInCents: 10000,
+        dueDate: "2026-07-01",
+        lifecycleStatus: "sent",
+      }).status,
     ).toBe("paid");
     expect(
-      calculateInvoicePaymentState({ ...base, paidInCents: 0, dueDate: "2026-05-01", lifecycleStatus: "sent" }).status,
+      calculateInvoicePaymentState({
+        ...base,
+        paidInCents: 0,
+        dueDate: "2026-05-01",
+        lifecycleStatus: "sent",
+      }).status,
     ).toBe("overdue");
     expect(
-      calculateInvoicePaymentState({ ...base, paidInCents: 4000, dueDate: "2026-07-01", lifecycleStatus: "sent" })
-        .status,
+      calculateInvoicePaymentState({
+        ...base,
+        paidInCents: 4000,
+        dueDate: "2026-07-01",
+        lifecycleStatus: "sent",
+      }).status,
     ).toBe("partially_paid");
     expect(
-      calculateInvoicePaymentState({ ...base, paidInCents: 0, dueDate: "2026-07-01", lifecycleStatus: "sent" }).status,
+      calculateInvoicePaymentState({
+        ...base,
+        paidInCents: 0,
+        dueDate: "2026-07-01",
+        lifecycleStatus: "sent",
+      }).status,
     ).toBe("unpaid");
   });
 

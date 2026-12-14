@@ -4,7 +4,6 @@ import {
   DashboardDetailFeed,
   DashboardDetailFeedItem,
   DashboardDetailHeader,
-  DashboardDetailLayout,
   DashboardSection,
   DashboardSidebarStack,
 } from "@/components/shared/dashboard-layout";
@@ -17,7 +16,6 @@ import { getAdminBusinessDetailPath } from "@/features/admin/navigation";
 import type {
   AdminEmailAttempt,
   AdminEmailBody,
-  AdminEmailDetail,
   AdminEmailDetailCore,
 } from "@/features/admin/types";
 
@@ -74,30 +72,6 @@ function DetailRow({ label, value }: { label: string; value: string }) {
  * tests). Route pages stream each section behind its own Suspense
  * boundary instead.
  */
-export function AdminEmailDetailView({
-  detail,
-}: {
-  detail: AdminEmailDetail;
-}) {
-  return (
-    <div className="flex min-w-0 flex-col gap-6">
-      <AdminEmailHeaderSection detail={detail} />
-
-      <DashboardDetailLayout className="xl:grid-cols-[minmax(0,1.1fr)_0.9fr]">
-        <div className="flex min-w-0 flex-col gap-6">
-          <AdminEmailDeliverySection detail={detail} />
-          <AdminEmailTimelineSection
-            attempts={detail.timeline}
-            status={detail.status}
-          />
-          <AdminEmailBodySection body={detail} subject={detail.subject} />
-        </div>
-
-        <AdminEmailMetaSidebar detail={detail} />
-      </DashboardDetailLayout>
-    </div>
-  );
-}
 
 export function AdminEmailHeaderSection({
   detail,

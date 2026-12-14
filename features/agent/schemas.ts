@@ -28,11 +28,6 @@ export const agentConfigSchema = z.object({
 });
 
 // Qualification state schema
-export const qualificationStateSchema = z.object({
-  collected: z.record(z.string(), z.boolean()),
-  values: z.record(z.string(), z.string().nullable()),
-  missing: z.array(z.string()),
-});
 
 // Create inquiry tool (also the propose tool input — every field the
 // inquiry-params schema accepts is editable on the card).
@@ -50,18 +45,6 @@ export const createInquiryParamsSchema = z.object({
   additionalFields: z.record(z.string(), z.unknown()).optional(),
 });
 
-export const proposedInquirySchema = z.object({
-  id: z.string().min(1),
-  values: createInquiryParamsSchema,
-  proposedAt: z.string().min(1),
-  status: z.enum(["pending", "approved", "discarded"]),
-  inquiryId: z.string().optional(),
-});
-
-export const agentSessionStateSchema = qualificationStateSchema.extend({
-  proposedInquiry: proposedInquirySchema.nullable().optional(),
-});
-
 // Session metadata schema
 /**
  * Session metadata. The schema is strict and bounded: the metadata column is
@@ -77,26 +60,8 @@ export const sessionMetadataSchema = z.object({
 });
 
 // Message metadata schema
-export const messageMetadataSchema = z.object({
-  inputTokens: z.number().int().min(0).optional(),
-  outputTokens: z.number().int().min(0).optional(),
-  latencyMs: z.number().int().min(0).optional(),
-}).passthrough();
 
 // Run metadata schema
-export const runMetadataSchema = z.object({
-  toolCalls: z
-    .array(
-      z.object({
-        toolName: z.string(),
-        toolCallId: z.string(),
-        args: z.unknown(),
-        result: z.unknown(),
-      }),
-    )
-    .optional(),
-  stepCount: z.number().int().min(1).optional(),
-}).passthrough();
 
 // API request schema for chat endpoint.
 // UI transport sends `messages`; the legacy text client sends `content`.
@@ -126,74 +91,20 @@ export const agentChatRequestSchema = z
   });
 
 // Approval / discard request schemas (authorised by session token, not auth).
-export const approveProposalRequestSchema = z.object({
-  sessionToken: z.string().min(1, "Session token is required"),
-  values: createInquiryParamsSchema,
-  proposalId: z.string().min(1).optional(),
-});
-
-export const discardProposalRequestSchema = z.object({
-  sessionToken: z.string().min(1, "Session token is required"),
-  proposalId: z.string().min(1).optional(),
-});
 
 // Session creation input schema
-export const createSessionInputSchema = z.object({
-  businessId: z.string().min(1, "Business ID is required"),
-  metadata: sessionMetadataSchema.optional(),
-});
 
 // Add message input schema
-export const addMessageInputSchema = z.object({
-  sessionId: z.string().min(1, "Session ID is required"),
-  role: z.enum(["user", "assistant", "tool", "system"]),
-  content: z.string().min(1, "Message content is required"),
-  toolName: z.string().optional(),
-  toolCallId: z.string().optional(),
-  provider: z.string().optional(),
-  model: z.string().optional(),
-  metadata: messageMetadataSchema.optional(),
-});
 
 // Update session state input schema
-export const updateSessionStateInputSchema = z.object({
-  sessionId: z.string().min(1, "Session ID is required"),
-  state: qualificationStateSchema,
-});
 
 // Complete session input schema
-export const completeSessionInputSchema = z.object({
-  sessionId: z.string().min(1, "Session ID is required"),
-  inquiryId: z.string().min(1, "Inquiry ID is required"),
-});
 
 // Request handoff input schema
-export const requestHandoffInputSchema = z.object({
-  sessionId: z.string().min(1, "Session ID is required"),
-  reason: z.string().min(1, "Handoff reason is required"),
-  recommendation: z.string().optional(),
-});
 
 // Start run input schema
-export const startRunInputSchema = z.object({
-  businessId: z.string().min(1, "Business ID is required"),
-  sessionId: z.string().min(1, "Session ID is required"),
-  model: z.string().min(1, "Model is required"),
-  provider: z.string().min(1, "Provider is required"),
-  metadata: runMetadataSchema.optional(),
-});
 
 // Update run input schema
-export const updateRunInputSchema = z.object({
-  runId: z.string().min(1, "Run ID is required"),
-  status: z.enum(["running", "completed", "failed"]).optional(),
-  inputTokens: z.number().int().min(0).optional(),
-  outputTokens: z.number().int().min(0).optional(),
-  estimatedCostCents: z.number().min(0).optional(),
-  error: z.string().optional(),
-  completedAt: z.date().optional(),
-  metadata: runMetadataSchema.optional(),
-});
 // Tool parameter schemas
 
 // Search knowledge tool
@@ -208,7 +119,3 @@ export const getBusinessInfoParamsSchema = z.object({});
 export const getServicesParamsSchema = z.object({});
 
 // Request human handoff tool
-export const requestHumanHandoffParamsSchema = z.object({
-  reason: z.string().min(1, "Reason is required"),
-  customerMessage: z.string().optional(),
-});

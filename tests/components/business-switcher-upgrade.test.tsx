@@ -1,6 +1,6 @@
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 
 vi.mock("next/link", () => ({
   default: ({
@@ -19,8 +19,7 @@ vi.mock("next/link", () => ({
 }));
 
 vi.mock("@/components/ui/sidebar", async (importOriginal) => {
-  const actual =
-    await importOriginal<typeof import("@/components/ui/sidebar")>();
+  const actual = await importOriginal<typeof import("@/components/ui/sidebar")>();
 
   return {
     ...actual,
@@ -32,12 +31,9 @@ vi.mock("@/features/business-members/actions", () => ({
   createBusinessMemberInviteAction: vi.fn(),
 }));
 
-vi.mock(
-  "@/features/business-members/components/business-members-manager",
-  () => ({
-    InviteMemberDialog: () => null,
-  }),
-);
+vi.mock("@/features/business-members/components/business-members-manager", () => ({
+  InviteMemberDialog: () => null,
+}));
 
 import { BusinessSwitcher } from "@/components/shell/dashboard-shell-slots";
 import { DashboardSidebar } from "@/components/shared/dashboard-sidebar";
@@ -86,7 +82,14 @@ describe("BusinessSwitcher", () => {
               compact
               currentBusiness={currentBusiness}
               memberships={[currentBusiness, otherBusiness]}
-              businessQuota={{ allowed: true, current: 2, limit: 10, ownerUserId: "user_1", plan: "free", upgradePlan: "pro" }}
+              businessQuota={{
+                allowed: true,
+                current: 2,
+                limit: 10,
+                ownerUserId: "user_1",
+                plan: "free",
+                upgradePlan: "pro",
+              }}
               userId="user_1"
             />
           }
@@ -100,11 +103,16 @@ describe("BusinessSwitcher", () => {
     const switcher = screen.getByRole("button", { name: /switch business — current business/i });
     expect(switcher.closest("[inert], [aria-hidden=true]")).toBeNull();
     await user.click(switcher);
-    expect(await screen.findByRole("menuitem", { name: /other business/i })).toHaveAttribute("href", "/other-business/home");
+    expect(await screen.findByRole("menuitem", { name: /other business/i })).toHaveAttribute(
+      "href",
+      "/other-business/home",
+    );
     await user.keyboard("{Escape}");
     await user.click(toggle);
     expect(toggle).toHaveAttribute("aria-expanded", "true");
-    expect(screen.getByRole("button", { name: /switch business — current business/i })).toBeVisible();
+    expect(
+      screen.getByRole("button", { name: /switch business — current business/i }),
+    ).toBeVisible();
   });
 
   it("previews three businesses and expands the rest without sign-out", async () => {
@@ -172,16 +180,12 @@ describe("BusinessSwitcher", () => {
       </PlanSelectionProvider>,
     );
 
-    await user.click(
-      screen.getByRole("button", { name: /brightside print studio/i }),
-    );
+    await user.click(screen.getByRole("button", { name: /brightside print studio/i }));
     await user.click(await screen.findByRole("button", { name: "Upgrade" }));
 
     const dialog = await screen.findByRole("dialog");
     expect(dialog).toHaveTextContent("Upgrade Plan");
-    await waitFor(() =>
-      expect(screen.queryByText("Switch business")).not.toBeInTheDocument(),
-    );
+    await waitFor(() => expect(screen.queryByText("Switch business")).not.toBeInTheDocument());
   });
 
   it("shows plan prices in the subscription billing currency", async () => {
@@ -206,9 +210,7 @@ describe("BusinessSwitcher", () => {
       </PlanSelectionProvider>,
     );
 
-    await user.click(
-      screen.getByRole("button", { name: /brightside print studio/i }),
-    );
+    await user.click(screen.getByRole("button", { name: /brightside print studio/i }));
     await user.click(await screen.findByRole("button", { name: "Upgrade" }));
 
     const dialog = await screen.findByRole("dialog");
@@ -242,15 +244,11 @@ describe("BusinessSwitcher", () => {
       </PlanSelectionProvider>,
     );
 
-    await user.click(
-      screen.getByRole("button", { name: /brightside print studio/i }),
-    );
+    await user.click(screen.getByRole("button", { name: /brightside print studio/i }));
     await user.click(await screen.findByRole("button", { name: "Upgrade" }));
 
     const dialog = await screen.findByRole("dialog");
     expect(dialog).toHaveTextContent("Choose a plan");
-    expect(
-      within(dialog).getByRole("button", { name: /subscribe to pro/i }),
-    ).toBeInTheDocument();
+    expect(within(dialog).getByRole("button", { name: /subscribe to pro/i })).toBeInTheDocument();
   });
 });

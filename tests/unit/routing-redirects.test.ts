@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import nextConfig from "@/next.config";
 import { redirectToPath } from "@/lib/routing/redirects";
@@ -19,10 +19,7 @@ describe("redirectToPath", () => {
   });
 
   it("preserves query strings", () => {
-    const response = redirectToPath(
-      "/admin/users/user_1?error=Confirm%20your%20password",
-      303,
-    );
+    const response = redirectToPath("/admin/users/user_1?error=Confirm%20your%20password", 303);
 
     expect(response.status).toBe(303);
     expect(response.headers.get("location")).toBe(
@@ -31,15 +28,9 @@ describe("redirectToPath", () => {
   });
 
   it("rejects anything that could resolve off-origin", () => {
-    expect(() => redirectToPath("//evil.example")).toThrow(
-      "same-origin path",
-    );
-    expect(() => redirectToPath("https://evil.example")).toThrow(
-      "same-origin path",
-    );
-    expect(() => redirectToPath("relative/path")).toThrow(
-      "same-origin path",
-    );
+    expect(() => redirectToPath("//evil.example")).toThrow("same-origin path");
+    expect(() => redirectToPath("https://evil.example")).toThrow("same-origin path");
+    expect(() => redirectToPath("relative/path")).toThrow("same-origin path");
   });
 });
 
@@ -48,9 +39,7 @@ describe("legacy dashboard redirects", () => {
     const redirects = await nextConfig.redirects?.();
 
     expect(redirects).not.toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({ source: "/:businessSlug/products" }),
-      ]),
+      expect.arrayContaining([expect.objectContaining({ source: "/:businessSlug/products" })]),
     );
   });
 });

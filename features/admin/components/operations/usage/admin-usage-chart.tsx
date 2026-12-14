@@ -1,52 +1,43 @@
 "use client";
 
-import {
-  Area,
-  AreaChart,
-  CartesianGrid,
-  XAxis,
-  YAxis,
-} from "recharts";
-
-import {
-  ChartContainer,
-  ChartLegend,
-  ChartLegendContent,
-  ChartTooltip,
-  ChartTooltipContent,
-  type ChartConfig,
-} from "@/components/ui/chart";
+import { formatAdminCount } from "@/features/admin/components/overview/admin-overview-stats";
 import type { AdminUsageDay } from "@/features/admin/types";
+import {
+  SvgChart,
+  type SvgChartDatum,
+  type SvgChartSeries,
+} from "@/features/analytics/components/charts/svg-chart";
 
 export type UsageChartPoint = AdminUsageDay & { label: string };
 
-const usageChartConfig = {
-  signups: { label: "Sign-ups", color: "var(--chart-1)" },
-  businesses: { label: "Businesses", color: "var(--chart-2)" },
-  inquiries: { label: "Inquiries", color: "var(--chart-3)" },
-  quotesSent: { label: "Quotes sent", color: "var(--chart-4)" },
-  emailsSent: { label: "Emails sent", color: "var(--chart-5)" },
-  aiCalls: { label: "AI calls", color: "var(--primary)" },
-} satisfies ChartConfig;
-
-const usageSeriesKeys = [
-  "signups",
-  "businesses",
-  "inquiries",
-  "quotesSent",
-  "emailsSent",
-  "aiCalls",
-] as const;
+const usageSeries = [
+  { key: "signups", label: "Sign-ups", color: "var(--chart-1)" },
+  { key: "businesses", label: "Businesses", color: "var(--chart-2)" },
+  { key: "inquiries", label: "Inquiries", color: "var(--chart-3)" },
+  { key: "quotesSent", label: "Quotes sent", color: "var(--chart-4)" },
+  { key: "emailsSent", label: "Emails sent", color: "var(--chart-5)" },
+  { key: "aiCalls", label: "AI calls", color: "var(--primary)" },
+] as const satisfies ReadonlyArray<{
+  key: keyof AdminUsageDay;
+  label: string;
+  color: string;
+}>;
 
 /**
  * Platform activity chart for `/admin/usage`.
  *
- * Client-only (Recharts needs DOM measurement) and always loaded through
- * the dynamic wrapper below so the chart JS never blocks the page.
+ * The SVG plot is server-renderable, so the page ships the chart geometry
+ * with the HTML instead of downloading a charting library after hydration.
  */
-export function AdminUsageChart({ points }: { points: UsageChartPoint[] }) {
+export function AdminUsageChart({
+  points,
+  ariaLabel = "Platform activity over time",
+}: {
+  points: UsageChartPoint[];
+  ariaLabel?: string;
+}) {
   const hasActivity = points.some((point) =>
-    usageSeriesKeys.some((key) => point[key] > 0),
+    usageSeries.some((entry) => point[entry.key] > 0),
   );
 
   if (!hasActivity) {
@@ -61,38 +52,50 @@ export function AdminUsageChart({ points }: { points: UsageChartPoint[] }) {
     );
   }
 
+  const data: SvgChartDatum[] = points.map((point) => {
+    const datum: SvgChartDatum = { label: point.label };
+    for (const entry of usageSeries) {
+      datum[entry.key] = point[entry.key];
+    }
+    return datum;
+  });
+
+  const series: SvgChartSeries[] = usageSeries.map((entry) => ({
+    key: entry.key,
+    label: entry.label,
+    color: entry.color,
+    kind: "area",
+  }));
+
   return (
-    // Explicit height: ResponsiveContainer resolves its "100%" size against
-    // the parent's definite height, and `min-h` alone does not establish
-    // one — with only `h-full min-h-[280px]` the chart mounted at zero
-    // size and rendered blank. 280px matches the ChartSkeleton reserve.
-    <ChartContainer
-      className="h-[280px] w-full"
-      config={usageChartConfig}
-    >
-      <AreaChart data={points} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
-        <CartesianGrid strokeDasharray="3 3" />
-        <XAxis
-          dataKey="label"
-          tickLine={false}
-          axisLine={false}
-          minTickGap={32}
-        />
-        <YAxis tickLine={false} axisLine={false} width={40} allowDecimals={false} />
-        <ChartTooltip content={<ChartTooltipContent indicator="line" />} />
-        <ChartLegend content={<ChartLegendContent />} />
-        {usageSeriesKeys.map((key) => (
-          <Area
-            key={key}
-            type="monotone"
-            dataKey={key}
-            stroke={`var(--color-${key})`}
-            fill={`var(--color-${key})`}
-            fillOpacity={0.12}
-            strokeWidth={2}
-          />
+    <div className="flex w-full flex-col gap-2">
+      <SvgChart
+        data={data}
+        series={series}
+        ariaLabel={ariaLabel}
+        height={280}
+        integerTicks
+        yTickFormat={(value) => formatAdminCount(value)}
+        tooltipSeries={usageSeries.map((entry) => ({
+          key: entry.key,
+          label: entry.label,
+          color: entry.color,
+          format: (value) => formatAdminCount(value),
+        }))}
+      />
+
+      <ul className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-muted-foreground">
+        {usageSeries.map((entry) => (
+          <li key={entry.key} className="flex items-center gap-1.5">
+            <span
+              aria-hidden
+              className="size-2 rounded-full"
+              style={{ backgroundColor: entry.color }}
+            />
+            {entry.label}
+          </li>
         ))}
-      </AreaChart>
-    </ChartContainer>
+      </ul>
+    </div>
   );
 }

@@ -1,4 +1,4 @@
-import { afterAll, describe, expect, it, vi } from "vitest";
+import { afterAll, describe, expect, it, vi } from "vite-plus/test";
 import { like } from "drizzle-orm";
 
 vi.mock("@/lib/db/client", async () => {
@@ -131,9 +131,9 @@ describe("effective-plan gates", () => {
       subscription: { status: "expired", plan: "pro" },
     });
 
-    await expect(
-      createRecipeVersionForBusiness({ businessId, ...recipeInput }),
-    ).rejects.toThrow("Recipe customization requires a Pro plan or higher.");
+    await expect(createRecipeVersionForBusiness({ businessId, ...recipeInput })).rejects.toThrow(
+      "Recipe customization requires a Pro plan or higher.",
+    );
   });
 
   it("allows recipe editing when the cached plan is Free but the subscription is active Pro", async () => {

@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vite-plus/test";
 import { and, desc, eq } from "drizzle-orm";
 
 vi.mock("@/lib/db/client", async () => {
@@ -24,9 +24,7 @@ vi.mock("@/lib/auth/session", () => {
 // The operational settings action resolves its business from the active-slug
 // cookie, so the store is bound to the fixture business.
 vi.mock("next/headers", async () => {
-  const { activeBusinessSlugCookieName } = await import(
-    "@/features/businesses/routes"
-  );
+  const { activeBusinessSlugCookieName } = await import("@/features/businesses/routes");
 
   return {
     cookies: vi.fn(async () => ({
@@ -79,7 +77,7 @@ vi.mock("next/navigation", () => ({
  * action-level assertions.
  */
 
-import { updateBusinessAgentSettingsAction } from "@/features/settings/actions";
+import { updateBusinessAgentSettingsAction } from "@/features/settings/actions-business";
 import { getRequiredPlan, hasFeatureAccess } from "@/lib/plans/entitlements";
 
 import { closeTestDb, testDb } from "@/tests/support/db";
@@ -127,11 +125,7 @@ function agentFormData() {
 function updateAgentSettings() {
   // The action is bound to the business slug so it always writes to the
   // business whose settings page rendered the form.
-  return updateBusinessAgentSettingsAction(
-    ids.otherBusinessSlug,
-    { error: "" },
-    agentFormData(),
-  );
+  return updateBusinessAgentSettingsAction(ids.otherBusinessSlug, { error: "" }, agentFormData());
 }
 
 describe("Plan-based authorization — server-side enforcement", () => {

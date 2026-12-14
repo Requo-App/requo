@@ -9,7 +9,6 @@ import {
 } from "@/features/businesses/pack-assignments";
 import {
   activateRecipeVersionForBusiness,
-  createRecipeVersionForBusiness,
 } from "@/features/businesses/pack-recipes";
 import type { PackRecipeKind } from "@/lib/db/schema/pack-recipes";
 import { packRecipeKinds } from "@/lib/db/schema/pack-recipes";
@@ -98,51 +97,6 @@ export async function resetBehaviorPackAction(
 }
 
 /** Manager+: draft a new recipe version (Pro-gated, depth). */
-export async function createRecipeVersionAction(
-  _prevState: PackActionState,
-  formData: FormData,
-): Promise<PackActionState> {
-  const context = await getBusinessActionContext({
-    minimumRole: "manager",
-    unauthorizedMessage: "Only an owner or manager can edit recipes.",
-  });
-
-  if (!context.ok) {
-    return { error: context.error };
-  }
-
-  const kind = formData.get("kind");
-  const pack = formData.get("pack");
-  const configRaw = formData.get("config");
-
-  if (!isRecipeKind(kind) || !isBehaviorPackKey(pack) || typeof configRaw !== "string") {
-    return { error: "Invalid recipe edit." };
-  }
-
-  let config: unknown;
-
-  try {
-    config = JSON.parse(configRaw);
-  } catch {
-    return { error: "Recipe config must be valid JSON." };
-  }
-
-  try {
-    await createRecipeVersionForBusiness({
-      businessId: context.businessContext.business.id,
-      pack,
-      kind,
-      config,
-      actorRole: context.businessContext.role,
-    });
-  } catch (error) {
-    return { error: error instanceof Error ? error.message : "Could not save the recipe version." };
-  }
-
-  revalidatePath(getBusinessSettingsPath(context.businessContext.business.slug, "workflow"));
-
-  return { success: "New recipe version saved (inactive until activated)." };
-}
 
 /** Owner-only transactional activation (Pro-gated, depth). */
 export async function activateRecipeVersionAction(

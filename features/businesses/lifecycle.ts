@@ -52,32 +52,3 @@ export function getBusinessViewCondition(view: BusinessRecordView) {
   }
 }
 
-export function getBusinessRecordStateValue({
-  lockedAt,
-  archivedAt,
-  deletedAt,
-}: {
-  lockedAt: Date | null;
-  archivedAt: Date | null;
-  deletedAt: Date | null;
-}): BusinessRecordState {
-  if (deletedAt) {
-    return "trash";
-  }
-
-  if (lockedAt) {
-    return "locked";
-  }
-
-  if (archivedAt) {
-    return "archived";
-  }
-
-  return "active";
-}
-
-export function isOperationalBusinessRecordState(
-  state: BusinessRecordState,
-) {
-  return state === "active";
-}

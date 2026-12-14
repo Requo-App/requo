@@ -1,4 +1,4 @@
-import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { and, eq } from "drizzle-orm";
 
 vi.mock("@/lib/db/client", async () => {
@@ -395,21 +395,27 @@ describe("follow-up lifecycle", () => {
       sentAt: new Date("2019-12-01T12:00:00Z"),
     });
     const created = await createFollowUp({
-      recurrence: "weekly", terminationCondition: "terminal_status",
+      recurrence: "weekly",
+      terminationCondition: "terminal_status",
     });
-    await testDb.update(followUps).set({ quoteId })
-      .where(eq(followUps.id, created!.followUpId));
+    await testDb.update(followUps).set({ quoteId }).where(eq(followUps.id, created!.followUpId));
 
     const result = await voidQuoteForBusiness({
-      businessId: ids.businessId, quoteId, actorUserId: ids.ownerUserId,
+      businessId: ids.businessId,
+      quoteId,
+      actorUserId: ids.ownerUserId,
     });
 
     expect(result).toMatchObject({ changed: false, status: "expired", expiredInThisCall: true });
-    const [row] = await testDb.select().from(followUps)
+    const [row] = await testDb
+      .select()
+      .from(followUps)
       .where(eq(followUps.id, created!.followUpId));
     expect(row.status).toBe("skipped");
     const second = await voidQuoteForBusiness({
-      businessId: ids.businessId, quoteId, actorUserId: ids.ownerUserId,
+      businessId: ids.businessId,
+      quoteId,
+      actorUserId: ids.ownerUserId,
     });
     expect(second).toMatchObject({ changed: false, expiredInThisCall: false });
   });
@@ -456,14 +462,11 @@ describe("follow-up lifecycle", () => {
 
   it("refuses an automatic follow-up on a plan without the entitlement", async () => {
     // The free-plan business has no `autoFollowUps` entitlement.
-    await testDb
-      .update(businesses)
-      .set({ plan: "free" })
-      .where(eq(businesses.id, ids.businessId));
+    await testDb.update(businesses).set({ plan: "free" }).where(eq(businesses.id, ids.businessId));
 
-    await expect(
-      createFollowUp({ sendMode: "automatic" }),
-    ).rejects.toBeInstanceOf(FollowUpCreateValidationError);
+    await expect(createFollowUp({ sendMode: "automatic" })).rejects.toBeInstanceOf(
+      FollowUpCreateValidationError,
+    );
 
     const rows = await testDb
       .select()
@@ -499,18 +502,15 @@ describe("follow-up lifecycle", () => {
       trialEndsAt: new Date("2026-03-15T00:00:00.000Z"),
     });
 
-    await expect(
-      createFollowUp({ sendMode: "automatic" }),
-    ).rejects.toBeInstanceOf(FollowUpCreateValidationError);
+    await expect(createFollowUp({ sendMode: "automatic" })).rejects.toBeInstanceOf(
+      FollowUpCreateValidationError,
+    );
   });
 
   it("refuses to switch an existing follow-up to automatic on a free plan", async () => {
     const created = await createFollowUp();
 
-    await testDb
-      .update(businesses)
-      .set({ plan: "free" })
-      .where(eq(businesses.id, ids.businessId));
+    await testDb.update(businesses).set({ plan: "free" }).where(eq(businesses.id, ids.businessId));
 
     await expect(
       editFollowUpForBusiness({

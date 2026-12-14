@@ -1,4 +1,4 @@
-#!/usr/bin/env tsx
+#!/usr/bin/env vpx
 /**
  * Audit: migration history
  *
@@ -35,10 +35,7 @@ const JOURNAL_PATH = path.join(MIGRATIONS_DIR, "meta", "_journal.json");
  * the next free prefix instead.
  */
 const HISTORICAL_DUPLICATE_PREFIXES = new Map<string, readonly string[]>([
-  [
-    "0021",
-    ["0021_invoice_payment_tracking", "0021_invoice_notifications"],
-  ],
+  ["0021", ["0021_invoice_payment_tracking", "0021_invoice_notifications"]],
 ]);
 
 const SQL_FILE_PATTERN = /^(\d{4})_[a-z0-9_]+\.sql$/;
@@ -77,9 +74,7 @@ export function auditMigrationHistory({
     const match = SQL_FILE_PATTERN.exec(fileName);
 
     if (!match) {
-      errors.push(
-        `migration file "${fileName}" must match NNNN_snake_case.sql`,
-      );
+      errors.push(`migration file "${fileName}" must match NNNN_snake_case.sql`);
       continue;
     }
 
@@ -123,9 +118,7 @@ export function auditMigrationHistory({
 
   for (const entry of journalEntries) {
     if (!Number.isInteger(entry.idx) || entry.idx < 0) {
-      errors.push(
-        `journal entry "${entry.tag}" has an invalid idx (${entry.idx})`,
-      );
+      errors.push(`journal entry "${entry.tag}" has an invalid idx (${entry.idx})`);
     } else if (journalIndices.has(entry.idx)) {
       errors.push(`journal idx ${entry.idx} is used more than once`);
     } else {
@@ -133,9 +126,7 @@ export function auditMigrationHistory({
     }
 
     if (!prefixOf(entry.tag)) {
-      errors.push(
-        `journal entry "${entry.tag}" must start with a four-digit prefix`,
-      );
+      errors.push(`journal entry "${entry.tag}" must start with a four-digit prefix`);
     }
 
     if (journalTags.has(entry.tag)) {
@@ -145,9 +136,7 @@ export function auditMigrationHistory({
     }
 
     if (!fileTags.has(entry.tag)) {
-      errors.push(
-        `journal entry "${entry.tag}" has no matching drizzle/${entry.tag}.sql`,
-      );
+      errors.push(`journal entry "${entry.tag}" has no matching drizzle/${entry.tag}.sql`);
     }
   }
 
@@ -183,9 +172,7 @@ export function auditMigrationHistory({
   const prefixes = [...fileTagsByPrefix.keys()].map(Number);
   const maxPrefix = prefixes.length > 0 ? Math.max(...prefixes) : null;
   const nextPrefix =
-    maxPrefix === null || maxPrefix >= 9999
-      ? null
-      : String(maxPrefix + 1).padStart(4, "0");
+    maxPrefix === null || maxPrefix >= 9999 ? null : String(maxPrefix + 1).padStart(4, "0");
 
   if (maxPrefix !== null && maxPrefix >= 9999) {
     errors.push("migration prefix space is exhausted (max 9999)");
@@ -203,9 +190,7 @@ export function auditMigrationHistory({
 }
 
 function loadInput(): MigrationHistoryInput {
-  const journal = JSON.parse(
-    fs.readFileSync(JOURNAL_PATH, "utf8"),
-  ) as { entries?: JournalEntry[] };
+  const journal = JSON.parse(fs.readFileSync(JOURNAL_PATH, "utf8")) as { entries?: JournalEntry[] };
 
   if (!Array.isArray(journal.entries)) {
     throw new Error(`${JOURNAL_PATH} does not contain an entries array`);
@@ -224,9 +209,7 @@ function main(): number {
   const result = auditMigrationHistory(loadInput());
 
   if (result.errors.length > 0) {
-    console.error(
-      `audit-migration-history: ${result.errors.length} problem(s)`,
-    );
+    console.error(`audit-migration-history: ${result.errors.length} problem(s)`);
     for (const error of result.errors) {
       console.error(`  ${error}`);
     }
@@ -240,8 +223,7 @@ function main(): number {
 }
 
 const invokedDirectly =
-  process.argv[1] !== undefined &&
-  import.meta.url === pathToFileURL(process.argv[1]).href;
+  process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href;
 
 if (invokedDirectly) {
   process.exit(main());

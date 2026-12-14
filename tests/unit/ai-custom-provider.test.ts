@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 const SELF_HOSTED_ENV = {
   REQUO_DEPLOYMENT_MODE: "self-hosted",
@@ -36,9 +36,7 @@ describe("self-hosted custom AI provider", () => {
       quality: 9,
       toolCapable: true,
     });
-    expect(
-      getModelCatalog().some((entry) => entry.modelId === "custom:qwen3:8b"),
-    ).toBe(true);
+    expect(getModelCatalog().some((entry) => entry.modelId === "custom:qwen3:8b")).toBe(true);
 
     for (const profile of [
       "assistant_chat",
@@ -47,14 +45,10 @@ describe("self-hosted custom AI provider", () => {
       "quote_improvement",
       "short_text",
     ] as const) {
-      expect(ROUTING_PROFILES[profile].order[0], profile).toBe(
-        "custom:qwen3:8b",
-      );
+      expect(ROUTING_PROFILES[profile].order[0], profile).toBe("custom:qwen3:8b");
     }
 
-    expect(ROUTING_PROFILES.extraction.order).not.toContain(
-      "custom:qwen3:8b",
-    );
+    expect(ROUTING_PROFILES.extraction.order).not.toContain("custom:qwen3:8b");
 
     const selected = await selectModels({ profile: "assistant_chat" });
     expect(selected[0]).toBe("custom:qwen3:8b");
@@ -84,13 +78,9 @@ describe("self-hosted custom AI provider", () => {
     const { ROUTING_PROFILES } = await import("@/lib/ai/routing-profiles");
 
     expect(getCustomModelEntry()).toBeNull();
+    expect(getModelCatalog().some((entry) => entry.modelId.startsWith("custom:"))).toBe(false);
     expect(
-      getModelCatalog().some((entry) => entry.modelId.startsWith("custom:")),
-    ).toBe(false);
-    expect(
-      ROUTING_PROFILES.assistant_chat.order.some((modelId) =>
-        modelId.startsWith("custom:"),
-      ),
+      ROUTING_PROFILES.assistant_chat.order.some((modelId) => modelId.startsWith("custom:")),
     ).toBe(false);
   });
 });

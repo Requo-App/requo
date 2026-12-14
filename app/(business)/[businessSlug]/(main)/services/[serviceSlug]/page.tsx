@@ -8,14 +8,18 @@ import { DetailPageHeaderFallback } from "@/components/shared/detail-section-fal
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   applyServicePresetAction,
-  archiveServiceFromDetailAction,
-  deleteServiceAction,
+  updateServiceAction,
+} from "@/features/settings/actions-services-editor";
+import {
   duplicateServiceAction,
   setDefaultServiceAction,
+} from "@/features/settings/actions-services-catalog";
+import {
+  archiveServiceFromDetailAction,
+  deleteServiceAction,
   toggleServicePublicAction,
-  updateServiceAction,
-  updateServicePageAction,
-} from "@/features/settings/actions";
+} from "@/features/settings/actions-services-lifecycle";
+import { updateServicePageAction } from "@/features/settings/actions-service-page";
 import { ServiceEditorTabs } from "@/features/settings/components/service-editor-tabs";
 import {
   getServiceEditorForBusiness,

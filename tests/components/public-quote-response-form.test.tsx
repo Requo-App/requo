@@ -1,6 +1,6 @@
 import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { PublicQuoteResponseForm } from "@/features/quotes/components/public-quote-response-form";
 import type { PublicQuoteResponseActionState } from "@/features/quotes/types";
@@ -20,11 +20,7 @@ function renderForm(
   ) => Promise<PublicQuoteResponseActionState> = async () => ({}),
 ) {
   return render(
-    <PublicQuoteResponseForm
-      action={action}
-      customerName="Taylor Nguyen"
-      expectedVersion={3}
-    />,
+    <PublicQuoteResponseForm action={action} customerName="Taylor Nguyen" expectedVersion={3} />,
   );
 }
 
@@ -32,10 +28,7 @@ describe("public quote response form", () => {
   it("uses the customer name as the signer placeholder", () => {
     renderForm();
 
-    expect(screen.getByLabelText("Your name")).toHaveAttribute(
-      "placeholder",
-      "Taylor Nguyen",
-    );
+    expect(screen.getByLabelText("Your name")).toHaveAttribute("placeholder", "Taylor Nguyen");
   });
 
   it("asks for confirmation before declining a quote", async () => {
@@ -58,9 +51,7 @@ describe("public quote response form", () => {
     await user.click(screen.getByRole("button", { name: "Decline quote" }));
 
     await waitFor(() => expect(action).toHaveBeenCalledTimes(1));
-    await waitFor(() =>
-      expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
-    );
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     const formData = action.mock.calls[0]?.[1];
     expect(formData).toBeInstanceOf(FormData);
     expect(formData?.get("response")).toBe("rejected");
@@ -80,18 +71,19 @@ describe("public quote response form", () => {
     await user.click(screen.getByRole("button", { name: "Decline" }));
     await user.click(screen.getByRole("button", { name: "Cancel" }));
 
-    await waitFor(() =>
-      expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
-    );
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     expect(action).not.toHaveBeenCalled();
   });
 
   it("disables the response controls while a decline is pending", async () => {
     const user = userEvent.setup();
     let resolveAction: ((state: PublicQuoteResponseActionState) => void) | undefined;
-    const action = vi.fn(() => new Promise<PublicQuoteResponseActionState>((resolve) => {
-      resolveAction = resolve;
-    }));
+    const action = vi.fn(
+      () =>
+        new Promise<PublicQuoteResponseActionState>((resolve) => {
+          resolveAction = resolve;
+        }),
+    );
     renderForm(action);
 
     await user.click(screen.getByRole("button", { name: "Decline" }));

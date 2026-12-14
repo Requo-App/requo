@@ -1,9 +1,6 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
-import {
-  defaultDeploymentMode,
-  parseDeploymentMode,
-} from "@/lib/deployment-mode";
+import { defaultDeploymentMode, parseDeploymentMode } from "@/lib/deployment-mode";
 import { getUnifiedSettingsNavigation } from "@/features/settings/navigation";
 
 describe("deployment mode configuration", () => {
@@ -26,9 +23,7 @@ describe("deployment mode configuration", () => {
   });
 
   it("rejects unsupported values with a clear configuration error", () => {
-    expect(() => parseDeploymentMode("Self-Hosted")).toThrow(
-      /REQUO_DEPLOYMENT_MODE/,
-    );
+    expect(() => parseDeploymentMode("Self-Hosted")).toThrow(/REQUO_DEPLOYMENT_MODE/);
     expect(() => parseDeploymentMode("staging")).toThrow(/self-hosted/);
   });
 

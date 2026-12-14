@@ -1,7 +1,7 @@
 import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { UserEvent } from "@testing-library/user-event";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import {
   NavigationMenu,
@@ -12,10 +12,11 @@ import {
 } from "@/components/ui/navigation-menu";
 
 /**
- * The shared viewport card must sit on the active trigger, not the menu root:
- * Radix only exposes the viewport's width/height, so the card translates
- * horizontally to the open item's offset. jsdom has no layout, so each item's
- * `offsetLeft` is stubbed before opening.
+ * The shared viewport card must be centered on the active trigger, not the
+ * menu root: Radix only exposes the viewport's width/height, so the card
+ * translates horizontally to the open item's offset plus half its width and
+ * pulls back by half its own width. jsdom has no layout, so each item's
+ * `offsetLeft` / `offsetWidth` is stubbed before opening.
  */
 
 function renderNav() {
@@ -49,6 +50,7 @@ function stubItemOffsets(...offsets: number[]) {
   const items = document.querySelectorAll('[data-slot="navigation-menu-item"]');
   offsets.forEach((offset, index) => {
     Object.defineProperty(items[index], "offsetLeft", { value: offset });
+    Object.defineProperty(items[index], "offsetWidth", { value: 100 });
   });
 }
 
@@ -63,20 +65,20 @@ describe("navigation menu viewport position", () => {
     vi.restoreAllMocks();
   });
 
-  it("translates the shared card to the open trigger's offset", async () => {
+  it("centers the shared card on the open trigger", async () => {
     const user = userEvent.setup();
     renderNav();
     stubItemOffsets(24, 208);
 
     await openTrigger(user, "Product");
     const container = viewportContainer();
-    expect(container.style.transform).toBe("translateX(24px)");
+    expect(container.style.transform).toBe("translateX(calc(74px - 50%))");
 
     await openTrigger(user, "Solutions");
-    expect(container.style.transform).toBe("translateX(208px)");
+    expect(container.style.transform).toBe("translateX(calc(258px - 50%))");
 
     await openTrigger(user, "Product");
-    expect(container.style.transform).toBe("translateX(24px)");
+    expect(container.style.transform).toBe("translateX(calc(74px - 50%))");
   });
 
   it("sizes the shared card from the open panel's layout box", async () => {

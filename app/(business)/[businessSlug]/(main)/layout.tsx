@@ -22,7 +22,7 @@ import { PrepaidExpiryBanner } from "@/features/billing/components/prepaid-expir
 import { UpgradeSuccessModal } from "@/features/billing/components/upgrade-success-modal";
 import { LockedBusinessSurface } from "@/features/businesses/components/locked-business-surface";
 import { ArchivedBusinessBanner } from "@/features/businesses/components/archived-business-banner";
-import { unarchiveBusinessAction } from "@/features/businesses/actions";
+import { unarchiveBusinessAction } from "@/features/businesses/actions-lifecycle";
 import { getAccountProfileForUser } from "@/features/account/queries";
 import { resolveUserAvatarSrc } from "@/features/account/utils";
 import { getBusinessBillingShellOverview } from "@/features/billing/queries";

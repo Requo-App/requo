@@ -32,10 +32,6 @@ import {
 
 export const OPEN_COMMAND_MENU_EVENT = "requo:open-command-menu";
 
-export function openGlobalCommandMenu() {
-  window.dispatchEvent(new CustomEvent(OPEN_COMMAND_MENU_EVENT));
-}
-
 type CommandMenuProps = {
   businessSlug: string;
   /** Controlled open state (for triggering from the sidebar search). */

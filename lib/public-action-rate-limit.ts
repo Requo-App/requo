@@ -12,6 +12,7 @@ type AssertPublicActionRateLimitInput = {
   action:
     | "ai-file-import"
     | "demo-request"
+    | "contact-support"
     | "inquiry-attachment-download"
     | "public-inquiry-submit"
     | "public-quote-respond"

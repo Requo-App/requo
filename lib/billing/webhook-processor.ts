@@ -21,7 +21,6 @@ import {
   type BillingCurrency,
   type BillingProvider,
 } from "@/lib/db/schema/subscriptions";
-import type { WebhookProcessResult } from "@/lib/billing/types";
 
 /** A `processing` event older than this is assumed abandoned by a crashed request. */
 export const STALE_PROCESSING_EVENT_MS = 5 * 60 * 1000;
@@ -349,13 +348,4 @@ export async function recordPaymentAttempt(
 /**
  * Standard webhook response helper.
  */
-export function webhookSuccess(
-  message: string,
-  businessId?: string,
-): WebhookProcessResult {
-  return { success: true, message, businessId };
-}
 
-export function webhookError(message: string): WebhookProcessResult {
-  return { success: false, message };
-}

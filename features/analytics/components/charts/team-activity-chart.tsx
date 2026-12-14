@@ -1,20 +1,15 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts";
 
-import {
-  ChartContainer,
-  ChartTooltip,
-  type ChartConfig,
-} from "@/components/ui/chart";
-import { usePrefersReducedMotion } from "@/hooks/use-prefers-reduced-motion";
-import { chartStackSeries } from "@/features/analytics/lib/chart-theme";
 import { formatNumber } from "@/features/analytics/format";
+import { chartStackSeries } from "@/features/analytics/lib/chart-theme";
 import type { TeamData } from "@/features/analytics/types";
 
-import { AnalyticsTooltip, type AnalyticsTooltipSeries } from "./analytics-tooltip";
+import { ANALYTICS_PLOT_HEIGHT } from "../primitives/plot-frame";
+import type { AnalyticsTooltipSeries } from "./analytics-tooltip";
 import { ChartSeriesToggles } from "./chart-series-legend";
+import { SvgChart, type SvgChartDatum, type SvgChartSeries } from "./svg-chart";
 
 const MAX_SERIES = 5;
 
@@ -31,7 +26,6 @@ export function TeamActivityChart({
   activity: TeamData["activitySeries"];
   ariaLabel: string;
 }) {
-  const reduceMotion = usePrefersReducedMotion();
   const [hidden, setHidden] = useState<string[]>([]);
 
   const series = useMemo(() => {
@@ -66,22 +60,25 @@ export function TeamActivityChart({
     return entries;
   }, [activity]);
 
-  const data = activity.bucketLabels.map((label, index) => {
-    const datum: Record<string, number | string> = { label };
+  const data: SvgChartDatum[] = activity.bucketLabels.map((label, index) => {
+    const datum: SvgChartDatum = { label };
     for (const entry of series) {
       datum[entry.key] = entry.counts[index] ?? 0;
     }
     return datum;
   });
 
-  const config: ChartConfig = {};
-  for (const entry of series) {
-    config[entry.key] = { label: entry.label, color: entry.color };
-  }
-
   const visible = series.filter((entry) => !hidden.includes(entry.key));
 
-  const tooltipSeries: AnalyticsTooltipSeries[] = series.map((entry) => ({
+  const chartSeries: SvgChartSeries[] = visible.map((entry) => ({
+    key: entry.key,
+    label: entry.label,
+    color: entry.color,
+    kind: "bar",
+    stackId: "activity",
+  }));
+
+  const tooltipSeries: AnalyticsTooltipSeries[] = visible.map((entry) => ({
     key: entry.key,
     label: entry.label,
     color: entry.color,
@@ -90,52 +87,15 @@ export function TeamActivityChart({
 
   return (
     <div className="flex min-w-0 flex-col gap-3">
-      <ChartContainer
-        config={config}
-        className="aspect-auto h-52 w-full sm:h-[260px]"
-        role="img"
-        aria-label={ariaLabel}
-        tabIndex={-1}
-      >
-        <BarChart data={data} margin={{ top: 8, right: 12, bottom: 0, left: 0 }}>
-          <CartesianGrid
-            vertical={false}
-            stroke="var(--chart-grid)"
-            strokeWidth={1}
-          />
-          <XAxis
-            dataKey="label"
-            tickLine={false}
-            axisLine={false}
-            height={22}
-          />
-          <YAxis
-            tickLine={false}
-            axisLine={false}
-            width={44}
-            allowDecimals={false}
-            tickCount={4}
-            domain={[0, (dataMax: number) => (dataMax > 0 ? Math.ceil(dataMax * 1.1) : 1)]}
-          />
-          <ChartTooltip
-            cursor={{ fill: "var(--muted)", fillOpacity: 0.4 }}
-            content={<AnalyticsTooltip series={tooltipSeries} />}
-          />
-          {visible.map((entry, index) => (
-            <Bar
-              key={entry.key}
-              dataKey={entry.key}
-              name={entry.label}
-              stackId="activity"
-              fill={entry.color}
-              radius={index === visible.length - 1 ? [4, 4, 0, 0] : 0}
-              maxBarSize={40}
-              isAnimationActive={!reduceMotion}
-              animationDuration={240}
-            />
-          ))}
-        </BarChart>
-      </ChartContainer>
+      <SvgChart
+        data={data}
+        series={chartSeries}
+        ariaLabel={ariaLabel}
+        height={ANALYTICS_PLOT_HEIGHT}
+        integerTicks
+        yTickFormat={(value) => formatNumber(value)}
+        tooltipSeries={tooltipSeries}
+      />
 
       <ChartSeriesToggles
         items={series.map((entry) => ({

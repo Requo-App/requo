@@ -84,15 +84,15 @@ export function normalizeInquirySource(
   ) {
     return value;
   }
-  return legacyInquirySourceMap[value] ?? "unknown";
+  return Object.hasOwn(legacyInquirySourceMap, value)
+    ? legacyInquirySourceMap[value]
+    : "unknown";
 }
 
 export type InquiryStatus = (typeof inquiryStatuses)[number];
 export type InquiryWorkflowStatus = (typeof inquiryWorkflowStatuses)[number];
 export type InquiryRecordView = (typeof inquiryRecordViews)[number];
 export type InquiryRecordState = InquiryRecordView;
-export type InquirySource =
-  (typeof inquirySources)[keyof typeof inquirySources];
 export const inquiryStatusFilterValues = [
   "all",
   ...inquiryFilterableStatuses,

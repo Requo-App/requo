@@ -1,39 +1,6 @@
 import "server-only";
 
-import type { AiProviderName } from "@/lib/ai/model-options";
-import { getModelCatalog } from "@/lib/ai/catalog";
-
 /** Conservative deployment defaults. Provider dashboards remain authoritative. */
-const DEFAULT_TPM: Record<AiProviderName, number> = {
-  groq: 8_000,
-  gemini: 250_000,
-  cloudflare: 10_000,
-  nvidia: 20_000,
-  openrouter: 0,
-  custom: 0,
-};
-
-function envNumber(name: string, fallback: number): number {
-  const value = Number(process.env[name]);
-  return Number.isFinite(value) && value > 0 ? Math.floor(value) : fallback;
-}
-
-export function getProviderTpm(provider: AiProviderName): number {
-  // Prefer the unified catalog (env-overridable per provider), fall back to
-  // the legacy defaults above when the catalog has no entry.
-  try {
-    const entries = getModelCatalog().filter((e) =>
-      e.modelId.startsWith(`${provider === "gemini" ? "google" : provider}:`),
-    );
-    if (entries.length > 0) {
-      const max = Math.max(...entries.map((e) => e.limits.tpm));
-      return envNumber(`AI_TPM_${provider.toUpperCase()}`, max);
-    }
-  } catch {
-    // Catalog unavailable (e.g. in a minimal test env) — use defaults.
-  }
-  return envNumber(`AI_TPM_${provider.toUpperCase()}`, DEFAULT_TPM[provider]);
-}
 
 /** Cheap, deterministic estimate suitable for preflight routing. */
 export function estimateTokens(text: string): number {
@@ -106,8 +73,15 @@ export function compactMessages<T extends { role: string; content: string }>(
   }
 
   const head = messages.slice(0, 1);
-  const tail = messages.slice(-Math.max(keepMessages - head.length, 1));
-  const omitted = messages.slice(head.length, messages.length - tail.length);
+  // Clamp the tail start past the head: when the history is shorter than
+  // keepMessages but still over budget (a few huge tool results), the raw
+  // negative slice re-included the head message, duplicating it.
+  const tailStart = Math.max(
+    head.length,
+    messages.length - Math.max(keepMessages - head.length, 1),
+  );
+  const tail = messages.slice(tailStart);
+  const omitted = messages.slice(head.length, tailStart);
   const summaryText = omitted
     .map((message) => `${message.role}: ${message.content.replace(/\s+/g, " ").slice(0, 140)}`)
     .join(" | ")
