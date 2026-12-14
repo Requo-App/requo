@@ -14,12 +14,15 @@ export async function renderHtmlPageElementToPng({
   selector: string;
   cookieHeader?: string | null;
 }) {
-  // Dynamic import: @playwright/test is externalized (serverExternalPackages)
-  // so bundlers for non-Node runtimes never resolve its chromium-bidi deps.
-  // On Workers this path is replaced by Browser Rendering (follow-up).
-  const { chromium } = await import(
-    /* webpackIgnore: true */ "@playwright/test"
-  );
+  // Indirect runtime import on purpose: @playwright/test is externalized
+  // (serverExternalPackages), but any statically analyzable specifier still
+  // gets traced/copied into the Workers bundle and breaks its esbuild pass
+  // on chromium-bidi. An eval'd import() is invisible to bundlers; on
+  // Workers this path is replaced by Browser Rendering (follow-up).
+  const dynamicImport = eval("import") as (
+    specifier: string,
+  ) => Promise<typeof import("@playwright/test")>;
+  const { chromium } = await dynamicImport("@playwright/test");
 
   const browser = await chromium.launch();
 
