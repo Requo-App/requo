@@ -29,8 +29,9 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx opennextjs-cloudflare build
+      - run: tar -czf opennext-bundle.tar.gz .open-next
       - uses: actions/upload-artifact@v4
         with:
           name: opennext-bundle
-          path: .open-next
+          path: opennext-bundle.tar.gz
           retention-days: 7
