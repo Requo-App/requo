@@ -133,7 +133,9 @@ export function MarketingHero() {
           title={
             <>
               Keep every{" "}
-              <span className="text-primary">opportunity moving.</span>
+              <span className="text-muted-foreground">
+                opportunity moving.
+              </span>
             </>
           }
         />

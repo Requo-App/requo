@@ -3357,6 +3357,19 @@
     --marketing-step-gap: 1.25rem;
   }
 
+  /* The tour stage is the flat muted landing surface, so the themed mock
+     cards sit on a calm grey panel in both themes instead of floating
+     directly on the page. */
+  .marketing-step-stage {
+    background: var(--marketing-surface-muted);
+    border-radius: var(--marketing-mock-radius);
+    box-shadow: inset 0 0 0 1px var(--marketing-hairline);
+  }
+
+  .dark .marketing-step-stage .marketing-mock-card {
+    border-color: var(--marketing-hairline-strong);
+  }
+
   @media (min-width: 1024px) {
     .marketing-step-list {
       --marketing-step-gap: 1.5rem;
