@@ -174,8 +174,8 @@ export function MarketingHero() {
         </div>
       </section>
 
-      <section className="relative z-10 mx-auto mt-24 grid w-full max-w-6xl gap-10 px-4 sm:mt-32 sm:px-6 lg:mt-40 lg:grid-cols-[1fr_1.4fr] lg:gap-14 lg:px-8 xl:px-0" id="faq">
-        <InViewReveal className="relative z-10 flex flex-col items-start gap-3 sm:gap-4 lg:sticky lg:top-24 lg:self-start">
+      <section className="relative z-10 mx-auto mt-24 grid w-full max-w-6xl scroll-mt-32 gap-10 px-4 sm:mt-32 sm:px-6 lg:mt-40 lg:grid-cols-[1fr_1.4fr] lg:gap-14 lg:px-8 xl:px-0" id="faq">
+        <InViewReveal className="relative z-10 flex flex-col items-start gap-3 sm:gap-4 lg:sticky lg:top-32 lg:self-start">
           <h2 className="font-heading text-2xl font-semibold tracking-tight text-balance sm:text-3xl lg:text-4xl xl:text-5xl">
             Questions you&rsquo;re probably asking.
           </h2>
