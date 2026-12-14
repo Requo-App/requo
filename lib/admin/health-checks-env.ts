@@ -89,16 +89,6 @@ export function isPolarConfigured(): boolean {
   );
 }
 
-export function isPaymongoConfigured(): boolean {
-  const key = getEnv("PAYMONGO_SECRET_KEY");
-
-  return Boolean(
-    key &&
-      getEnv("PAYMONGO_WEBHOOK_SECRET") &&
-      (key.startsWith("sk_test_") || key.startsWith("sk_live_")),
-  );
-}
-
 export function isInngestDevMode(): boolean {
   const value = getEnv("INNGEST_DEV");
   return value === "1" || value === "true";

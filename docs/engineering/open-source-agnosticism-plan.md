@@ -181,7 +181,7 @@ The audit covered:
 | Database | `DATABASE_URL`, `DATABASE_MIGRATION_URL` | Postgres is the tested target |
 | Object storage | `REQUO_STORAGE_DRIVER=supabase\|s3\|local` | S3-compatible endpoints supported; local disk default |
 | Realtime | `REQUO_REALTIME_DRIVER=supabase\|none` | Notifications work without Realtime |
-| Billing | `REQUO_BILLING_DRIVER=none\|polar\|paymongo` | Self-hosted defaults to `none` |
+| Billing | `REQUO_BILLING_DRIVER=none\|polar` | Self-hosted defaults to `none` |
 | Email | `REQUO_EMAIL_DRIVER=auto\|resend\|mailtrap\|brevo\|smtp` | Four adapters; named driver tried first |
 | Auth | Better Auth | Email/password works without external identity |
 | Optional Google OAuth | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Only built-in social provider today |
@@ -252,10 +252,10 @@ quotas without billing.
 | What | Where |
 | --- | --- |
 | ~8,400 lines of Requo-specific marketing copy across features, solutions, compare, guides, and about | `components/marketing/*`, `app/(marketing)/*` |
-| Subprocessor list asserts Groq, Gemini, OpenRouter, Cloudflare, NVIDIA, Polar, PayMongo, Resend, Supabase, and Vercel | `app/(marketing)/subprocessors`, `features/legal/components/subprocessors-page.tsx` |
+| Subprocessor list asserts Groq, Gemini, OpenRouter, Cloudflare, NVIDIA, Polar, Resend, Supabase, and Vercel | `app/(marketing)/subprocessors`, `features/legal/components/subprocessors-page.tsx` |
 | Security page asserts Vercel/Supabase encryption and hosting | `features/legal/components/security-page.tsx` |
 | About page hardcodes `support@requo.app` and `privacy@requo.app` | `app/(marketing)/about/page.tsx` |
-| Pricing markdown hardcodes Requo, Polar, PayMongo, and tax copy | `app/pricing.md/route.ts` |
+| Pricing markdown hardcodes Requo, Polar, and tax copy | `app/pricing.md/route.ts` |
 | `llms.txt`, sitemap, robots, OG images, auth metadata | `app/llms.txt/route.ts`, `app/sitemap.ts`, `app/opengraph-image.tsx`, `app/(auth)/*` |
 
 A self-hosted install that renders these pages makes claims that are false for
@@ -985,7 +985,7 @@ Rules:
 - In-app upgrade prompts should not render when `features.billing` is false.
   Audit `features/entitlements/*`, `features/billing/*`, and settings pages
   for unconditional upgrade copy.
-- For operators who enable Polar/PayMongo with their own products, add
+- For operators who enable Polar with their own products, add
   `REQUO_PLAN_PRICES` JSON to override the display price table, or document
   that the built-in table is Requo Cloud's and must be replaced. The checkout
   amount comes from the provider's product configuration; the local table is
@@ -1717,7 +1717,7 @@ defaults are in parentheses.
 | `app/icon.svg` | Brand icon | 3 |
 | `components/marketing/*` | Cloud marketing copy | 4 (gate) |
 | `app/(marketing)/*` | Cloud marketing/legal copy | 4 (gate) |
-| `app/pricing.md/route.ts` | Requo/Polar/PayMongo copy | 4–5 |
+| `app/pricing.md/route.ts` | Requo/Polar copy | 4–5 |
 | `lib/plans/plans.ts` | Tiers, labels, trial days | 5 |
 | `lib/plans/usage-limits.ts` | Plan limits | 5 |
 | `lib/plans/catalog.ts` | Plan copy, FAQs, AI allowance labels | 5 |

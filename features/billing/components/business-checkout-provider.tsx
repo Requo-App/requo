@@ -15,11 +15,7 @@ import { PlanSelectionSheet } from "@/features/billing/components/plan-selection
 import { startCheckout } from "@/features/billing/start-checkout";
 import type { BusinessBillingOverview } from "@/features/billing/types";
 import { getBusinessHomePath } from "@/features/businesses/routes";
-import type {
-  BillingInterval,
-  BillingProvider,
-  PaidPlan,
-} from "@/lib/billing/types";
+import type { BillingInterval, PaidPlan } from "@/lib/billing/types";
 import type { PlanTier } from "@/lib/plans/plans";
 
 type BusinessCheckoutContextValue = {
@@ -29,11 +25,7 @@ type BusinessCheckoutContextValue = {
   businessSlug: string;
   isStartingCheckout: boolean;
   openPlanSelection: (targetPlan?: PaidPlan) => void;
-  openCheckout: (
-    plan: PaidPlan,
-    interval?: BillingInterval,
-    provider?: BillingProvider,
-  ) => void;
+  openCheckout: (plan: PaidPlan, interval?: BillingInterval) => void;
 };
 
 const BusinessCheckoutContext =
@@ -57,11 +49,7 @@ export function BusinessCheckoutProvider({
   const [isStartingCheckout, startTransition] = useTransition();
 
   const openCheckout = useCallback(
-    (
-      plan: PaidPlan,
-      interval: BillingInterval = "monthly",
-      provider: BillingProvider = "polar",
-    ) => {
+    (plan: PaidPlan, interval: BillingInterval = "monthly") => {
       const returnTo = billing.businessSlug
         ? getBusinessHomePath(billing.businessSlug)
         : undefined;
@@ -71,7 +59,6 @@ export function BusinessCheckoutProvider({
           businessId: billing.businessId,
           plan,
           interval,
-          provider,
           returnTo,
         });
         if (result.ok) {
@@ -121,12 +108,11 @@ export function BusinessCheckoutProvider({
           billing.currentPlan === "pro"
         }
         onOpenChange={setIsPlanSheetOpen}
-        onSelectPlan={(plan, interval, provider) => {
+        onSelectPlan={(plan, interval) => {
           setIsPlanSheetOpen(false);
-          openCheckout(plan, interval, provider);
+          openCheckout(plan, interval);
         }}
         open={isPlanSheetOpen}
-        qrPh={billing.qrPh}
         targetPlan={sheetTargetPlan}
         businessId={billing.businessId}
         businessSlug={billing.businessSlug}
