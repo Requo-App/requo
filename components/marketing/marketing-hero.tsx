@@ -79,7 +79,7 @@ export function MarketingHero() {
 
             <div className="flex w-full flex-col items-center justify-center gap-4 sm:w-auto sm:flex-row">
               <BookDemoDialog
-                className="marketing-pw-outline-button h-9 w-full gap-2 bg-background px-5 text-base hover:bg-muted/50 sm:h-9 sm:w-auto"
+                className="marketing-pw-outline-button h-9 w-full gap-2 px-5 text-base sm:h-9 sm:w-auto"
                 size="default"
                 variant="outline"
               >

@@ -2153,19 +2153,33 @@
     @apply mx-auto w-full max-w-[82rem];
   }
 
-  /* The reference buttons use a transparent border plus a 1px shadow ring;
-     shadcn's outline surface paints a real border and an inset highlight. */
+  /* Marketing secondary buttons mirror the primary's filled treatment with
+     a neutral fill: the border mixes from the fill itself so no edge line
+     shows, and the same inset highlights plus a soft drop shadow carry
+     the depth the shadow ring used to fake. */
   .marketing-pw-nav-demo {
     border-radius: 0.375rem;
   }
 
   .marketing-pw-outline-button,
   .control-surface.marketing-pw-outline-button {
-    border-color: transparent;
+    border-color: color-mix(in srgb, var(--secondary) 88%, var(--foreground));
+    background: var(--secondary);
     box-shadow:
-      0 0 0 1px color-mix(in srgb, var(--foreground) 10%, transparent),
-      0 1px 3px 0 color-mix(in srgb, var(--foreground) 10%, transparent),
-      0 1px 2px -1px color-mix(in srgb, var(--foreground) 10%, transparent);
+      inset 0 1px 0 rgb(255 255 255 / 0.12),
+      inset 0 -1px 0 rgb(0 0 0 / 0.14),
+      0 1px 2px rgb(0 0 0 / 0.07),
+      0 10px 18px -14px rgb(0 0 0 / 0.22);
+  }
+
+  .marketing-pw-outline-button:hover,
+  .control-surface.marketing-pw-outline-button:hover {
+    background: color-mix(in srgb, var(--secondary) 92%, var(--foreground));
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.14),
+      inset 0 -1px 0 rgb(0 0 0 / 0.16),
+      0 1px 2px rgb(0 0 0 / 0.07),
+      0 14px 24px -16px rgb(0 0 0 / 0.26);
   }
 
   /* Announcement strip sits above the translucent nav sheet. */
@@ -3975,25 +3989,35 @@
   }
 
   /*
-   * Marketing secondary and ghost actions. The secondary is a filled card
-   * with a strong hairline and a one-step muted hover; the ghost stays
-   * transparent and only picks up a muted wash on hover. Both keep the
-   * shared 10px marketing radius, a 1px press, and a 2px arrow nudge.
+   * Marketing secondary and ghost actions. The secondary mirrors the
+   * primary's filled treatment with a neutral secondary fill (border mixed
+   * from the fill, inset highlights, soft drop shadow) brightening one
+   * step on hover; the ghost stays transparent and only picks up a muted
+   * wash on hover. Both keep the shared 10px marketing radius, a 1px
+   * press, and a 2px arrow nudge.
    */
   .marketing-button-secondary {
-    border: 1px solid var(--marketing-hairline-strong);
+    border: 1px solid color-mix(in srgb, var(--secondary) 88%, var(--foreground));
     border-radius: 10px;
-    background: var(--card);
+    background: var(--secondary);
     color: var(--foreground);
-    box-shadow: none;
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.12),
+      inset 0 -1px 0 rgb(0 0 0 / 0.14),
+      0 1px 2px rgb(0 0 0 / 0.07),
+      0 10px 18px -14px rgb(0 0 0 / 0.22);
     translate: 0 0;
   }
 
   .marketing-button-secondary:hover {
-    border-color: var(--border);
-    background: var(--muted);
+    border-color: color-mix(in srgb, var(--secondary) 88%, var(--foreground));
+    background: color-mix(in srgb, var(--secondary) 92%, var(--foreground));
     color: var(--foreground);
-    box-shadow: none;
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.14),
+      inset 0 -1px 0 rgb(0 0 0 / 0.16),
+      0 1px 2px rgb(0 0 0 / 0.07),
+      0 14px 24px -16px rgb(0 0 0 / 0.26);
   }
 
   .marketing-button-secondary:active {
