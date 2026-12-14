@@ -131,3 +131,46 @@ export const getBusinessKnowledgeSummary = cache(async (
     failedFileCount: byStatus.get("failed") ?? 0,
   };
 });
+
+
+export async function createKnowledgeFileRow(values: {
+  id: string;
+  businessId: string;
+  originalFileName: string;
+  storagePath: string;
+  mimeType: string;
+  byteSize: number;
+}): Promise<void> {
+  await db.insert(businessKnowledgeFiles).values({ ...values, status: "pending" });
+}
+
+export async function deleteKnowledgeFileRow(
+  fileId: string,
+  businessId: string,
+): Promise<void> {
+  await db
+    .delete(businessKnowledgeFiles)
+    .where(
+      and(
+        eq(businessKnowledgeFiles.id, fileId),
+        eq(businessKnowledgeFiles.businessId, businessId),
+      ),
+    );
+}
+
+export async function getKnowledgeFileIdForBusiness(
+  fileId: string,
+  businessId: string,
+): Promise<string | undefined> {
+  const [row] = await db
+    .select({ id: businessKnowledgeFiles.id })
+    .from(businessKnowledgeFiles)
+    .where(
+      and(
+        eq(businessKnowledgeFiles.id, fileId),
+        eq(businessKnowledgeFiles.businessId, businessId),
+      ),
+    )
+    .limit(1);
+  return row?.id;
+}

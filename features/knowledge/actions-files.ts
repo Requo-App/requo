@@ -1,8 +1,6 @@
 /** Knowledge file actions: upload, delete, retry processing. */
 "use server";
 
-import { and, eq } from "drizzle-orm";
-
 import {
   KNOWLEDGE_FILE_MAX_BYTES,
 } from "@/features/knowledge/types";
@@ -10,15 +8,18 @@ import {
   knowledgeFileUploadSchema,
 } from "@/features/knowledge/schemas";
 import { processKnowledgeFile, deleteKnowledgeFileForBusiness, KNOWLEDGE_FILES_BUCKET } from "@/features/knowledge/processing";
-import { countBusinessKnowledgeSources } from "@/features/knowledge/queries";
+import {
+  countBusinessKnowledgeSources,
+  createKnowledgeFileRow,
+  deleteKnowledgeFileRow,
+  getKnowledgeFileIdForBusiness,
+} from "@/features/knowledge/queries";
 import { getBusinessActionContext } from "@/lib/db/business-access";
 import { hasFeatureAccess } from "@/lib/plans";
 import { getUsageLimit } from "@/lib/plans/usage-limits";
 import { getObjectStorage } from "@/lib/storage";
 import { getFileExtension, resolveSafeContentType } from "@/lib/files";
 import { KNOWLEDGE_FILE_ACCEPT } from "@/features/knowledge/types";
-import { db } from "@/lib/db/client";
-import { businessKnowledgeFiles } from "@/lib/db/schema";
 import { inngest } from "@/lib/inngest/client";
 import { inngestEvents } from "@/lib/inngest/events";
 import { newEntityId } from "@/lib/ids";
@@ -175,14 +176,13 @@ export async function uploadKnowledgeFileAction(
       contentType: safeContentType,
     });
 
-    await db.insert(businessKnowledgeFiles).values({
+    await createKnowledgeFileRow({
       id: fileId,
       businessId,
       originalFileName: parsed.data.fileName,
       storagePath,
       mimeType: safeContentType,
       byteSize: parsed.data.byteSize,
-      status: "pending",
     });
 
     invalidateKnowledgeCache(businessId);
@@ -209,14 +209,7 @@ export async function uploadKnowledgeFileAction(
     // object was gone: it could never process, the UI offered no retry, and
     // it permanently consumed one of the plan's knowledge-source slots.
     try {
-      await db
-        .delete(businessKnowledgeFiles)
-        .where(
-          and(
-            eq(businessKnowledgeFiles.id, fileId),
-            eq(businessKnowledgeFiles.businessId, businessId),
-          ),
-        );
+      await deleteKnowledgeFileRow(fileId, businessId);
     } catch (cleanupError) {
       console.error(
         "Failed to remove the orphaned knowledge file row.",
@@ -283,18 +276,9 @@ export async function retryKnowledgeFileAction(
 
   const businessId = actionContext.businessContext.business.id;
 
-  const [fileRow] = await db
-    .select({ id: businessKnowledgeFiles.id })
-    .from(businessKnowledgeFiles)
-    .where(
-      and(
-        eq(businessKnowledgeFiles.id, fileId),
-        eq(businessKnowledgeFiles.businessId, businessId),
-      ),
-    )
-    .limit(1);
+  const foundFileId = await getKnowledgeFileIdForBusiness(fileId, businessId);
 
-  if (!fileRow) {
+  if (!foundFileId) {
     return { error: "That file could not be found." };
   }
 
