@@ -104,7 +104,7 @@ export function MarketingHeaderShell({
           <span className="inline-flex items-center bg-linear-to-r from-transparent from-80% to-primary-foreground/20 py-px pl-1">
             {isSelfHosted
               ? "Requo is ready to run in your own environment"
-              : "Start free — send your first quote in minutes"}
+              : "Requo is in active development"}
             <span
               aria-hidden="true"
               className="-my-px ml-0.5 w-[1.5px] self-stretch bg-primary-foreground"
