@@ -155,7 +155,7 @@ export function MarketingHero() {
           title={
             <>
               One connected workflow from inquiry to{" "}
-              <span className="text-primary">accepted quote.</span>
+              <span className="text-muted-foreground">accepted quote.</span>
             </>
           }
         />
@@ -174,8 +174,8 @@ export function MarketingHero() {
         </div>
       </section>
 
-      <section className="relative z-10 mx-auto mt-24 w-full max-w-4xl px-4 sm:mt-32 sm:px-6 lg:mt-40 lg:px-8 xl:px-0" id="faq">
-        <InViewReveal className="relative z-10 flex flex-col items-start gap-3 sm:gap-4">
+      <section className="relative z-10 mx-auto mt-24 grid w-full max-w-6xl gap-10 px-4 sm:mt-32 sm:px-6 lg:mt-40 lg:grid-cols-[1fr_1.4fr] lg:gap-14 lg:px-8 xl:px-0" id="faq">
+        <InViewReveal className="relative z-10 flex flex-col items-start gap-3 sm:gap-4 lg:sticky lg:top-24 lg:self-start">
           <h2 className="font-heading text-2xl font-semibold tracking-tight text-balance sm:text-3xl lg:text-4xl xl:text-5xl">
             Questions you&rsquo;re probably asking.
           </h2>
@@ -215,7 +215,7 @@ export function MarketingHero() {
                       key={item.question}
                       value={`faq-${groupIndex}-${qIndex}`}
                     >
-                      <AccordionTrigger className="marketing-faq-trigger py-3.5 text-left text-sm font-medium tracking-tight text-foreground sm:py-4 sm:text-base lg:text-lg">
+                      <AccordionTrigger className="marketing-faq-trigger py-3.5 text-left text-sm font-medium tracking-tight text-muted-foreground sm:py-4 sm:text-base lg:text-lg">
                         {item.question}
                       </AccordionTrigger>
                       <AccordionContent className="marketing-faq-content pb-4 text-xs leading-snug text-muted-foreground sm:pb-5 sm:text-sm sm:leading-5 lg:text-base lg:leading-6">

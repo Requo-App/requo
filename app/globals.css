@@ -3360,13 +3360,15 @@
   /* The tour stage is the flat muted landing surface, so the themed mock
      cards sit on a calm grey panel in both themes instead of floating
      directly on the page. */
-  .marketing-step-stage {
+  .marketing-step-stage,
+  .marketing-stage-panel {
     background: var(--marketing-surface-muted);
     border-radius: var(--marketing-mock-radius);
     box-shadow: inset 0 0 0 1px var(--marketing-hairline);
   }
 
-  .dark .marketing-step-stage .marketing-mock-card {
+  .dark .marketing-step-stage .marketing-mock-card,
+  .dark .marketing-stage-panel .marketing-mock-card {
     border-color: var(--marketing-hairline-strong);
   }
 
@@ -3475,50 +3477,14 @@
   }
 
   /*
-   * FAQ rail. The group keeps its hairline rows; each row adds a quiet rail
-   * that wakes on hover and fills when open. Radix owns the height animation,
-   * so the content still opens and closes without a layout jump.
+   * FAQ rows. Flat hairline rows with no rail: closed questions sit muted,
+   * hover or open brings them to full foreground. Radix owns the height
+   * animation, so the content still opens and closes without a layout jump.
    */
-  .marketing-faq-item {
-    position: relative;
-  }
-
-  .marketing-faq-item::before {
-    content: "";
-    position: absolute;
-    top: 0;
-    bottom: 0;
-    left: 0;
-    width: 1px;
-    background: var(--marketing-hairline);
-    pointer-events: none;
-  }
-
-  .marketing-faq-item::after {
-    content: "";
-    position: absolute;
-    top: 0;
-    bottom: 0;
-    left: 0;
-    width: 2px;
-    background: var(--marketing-accent);
-    opacity: 0;
-    transform: scaleY(0);
-    transform-origin: top;
-    transition:
-      opacity var(--motion-duration-base) var(--marketing-ease),
-      transform var(--motion-duration-slow) var(--marketing-ease);
-    pointer-events: none;
-  }
-
-  .marketing-faq-item[data-state="open"]::after {
-    opacity: 1;
-    transform: scaleY(1);
-  }
 
   .marketing-faq-trigger {
     border-radius: 0;
-    padding-left: 1rem;
+    padding-left: 0;
     padding-right: 0.25rem;
     transition:
       background-color var(--motion-duration-fast) var(--motion-ease-standard),
@@ -3528,6 +3494,7 @@
   .marketing-faq-trigger:hover,
   .marketing-faq-trigger[data-state="open"] {
     background-color: color-mix(in srgb, var(--foreground) 3.5%, transparent);
+    color: var(--foreground);
     text-decoration: none;
   }
 
@@ -3540,12 +3507,12 @@
 
   .marketing-faq-trigger[data-state="open"]
     [data-slot="accordion-trigger-icon"] {
-    color: var(--marketing-accent);
+    color: var(--foreground);
   }
 
   .marketing-faq-content {
     padding-right: 0.25rem;
-    padding-left: 1rem;
+    padding-left: 0;
   }
 
   .marketing-faq [data-slot="accordion-content"] {
@@ -3554,7 +3521,6 @@
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .marketing-faq-item::after,
     .marketing-faq-trigger,
     .marketing-faq-trigger [data-slot="accordion-trigger-icon"] {
       transition: none;

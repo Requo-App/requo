@@ -97,7 +97,7 @@ function MarketingFeaturePreview({
   featureId: LandingFeatureId;
 }) {
   return (
-    <div className="w-full max-w-[40rem]">
+    <div className="marketing-stage-panel w-full max-w-[40rem] p-4 sm:p-6 lg:p-8">
       <MarketingFeatureMock compact featureId={featureId} />
     </div>
   );
