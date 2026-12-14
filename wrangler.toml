@@ -4,6 +4,7 @@ name = "requo"
 main = ".open-next/worker.js"
 compatibility_date = "2025-05-05"
 compatibility_flags = ["nodejs_compat", "global_fetch_strictly_public"]
+workers_dev = true
 
 [assets]
 directory = ".open-next/assets"
@@ -26,4 +27,3 @@ crons = [
   "0 5 * * *",
 ]
 
-workers_dev = true
