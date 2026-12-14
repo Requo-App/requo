@@ -2931,7 +2931,7 @@
   }
 
   .why-graphic-fade-top {
-    mask-image: linear-gradient(to bottom, transparent, #000 22%);
+    mask-image: linear-gradient(to bottom, transparent, #000 10%);
   }
 
   .why-graphic-fade-front {
@@ -2939,7 +2939,7 @@
   }
 
   .why-graphic-fade-right {
-    mask-image: linear-gradient(to right, #000 94%, transparent),
+    mask-image: linear-gradient(to right, #000 97%, transparent),
       linear-gradient(to bottom, #000 84%, transparent);
     mask-composite: intersect;
   }
@@ -2951,9 +2951,9 @@
   .why-graphic-shimmer {
     background-image: linear-gradient(
       90deg,
-      var(--muted-foreground) 20%,
-      var(--foreground) 50%,
-      var(--muted-foreground) 80%
+      var(--color-gray-400) 20%,
+      var(--color-gray-700) 50%,
+      var(--color-gray-400) 80%
     );
     background-size: 200% 100%;
     background-clip: text;
@@ -3054,6 +3054,10 @@
 
   .why-surface-panel {
     background-color: var(--color-white);
+  }
+
+  .why-skeleton-bar {
+    background-color: var(--color-stone-300);
   }
 
   .why-surface-soft {

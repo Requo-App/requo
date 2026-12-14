@@ -63,8 +63,8 @@ export function StepRow({ step, active }: { step: AgentStep; active: boolean }) 
             key={done ? "done" : "running"}
             transition={{ duration: 0.3, ease: "easeOut" }}
           >
-            <Icon aria-hidden="true" className="size-3 shrink-0 text-foreground/50" />
-            <span className="truncate text-foreground">
+            <Icon aria-hidden="true" className="size-3 shrink-0 why-ink-muted" />
+            <span className="truncate why-ink-strong">
               {done ? (
                 step.doneLabel
               ) : (
@@ -75,7 +75,7 @@ export function StepRow({ step, active }: { step: AgentStep; active: boolean }) 
         </AnimatePresence>
         <motion.div
           animate={{ opacity: done ? 1 : 0 }}
-          className="mt-0.5 truncate text-[10px] text-foreground/50"
+          className="mt-0.5 truncate text-[10px] why-ink-muted"
           initial={false}
           transition={{ duration: 0.3 }}
         >
@@ -100,7 +100,7 @@ export function AgentStats({
   return (
     <div className="flex divide-x divide-border/60">
       <div className="min-w-0 flex-1 px-3.5 py-4">
-        <div className="flex items-center gap-1 text-[10px] text-foreground/50">
+        <div className="flex items-center gap-1 text-[10px] why-ink-muted">
           <Inbox aria-hidden="true" className="size-2.5 shrink-0" />
           New inquiries
         </div>
@@ -110,7 +110,7 @@ export function AgentStats({
         </div>
       </div>
       <div className="min-w-0 flex-1 px-3.5 py-4">
-        <div className="flex items-center gap-1 text-[10px] text-foreground/50">
+        <div className="flex items-center gap-1 text-[10px] why-ink-muted">
           <Clock3 aria-hidden="true" className="size-2.5 shrink-0" />
           Reply time
         </div>
@@ -125,7 +125,7 @@ export function AgentStats({
         </div>
       </div>
       <div className="min-w-0 flex-1 px-3.5 py-4">
-        <div className="flex items-center gap-1 text-[10px] text-foreground/50">
+        <div className="flex items-center gap-1 text-[10px] why-ink-muted">
           <FileText aria-hidden="true" className="size-2.5 shrink-0" />
           Ready to quote
         </div>
