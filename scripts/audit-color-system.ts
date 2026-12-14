@@ -212,6 +212,8 @@ const EXEMPT_FILES: Readonly<Record<string, string>> = {
     "preview of the actual email HTML, which is always light",
   "features/settings/schemas.ts":
     "hex validation examples in user-facing schema messages",
+  "features/settings/schemas-email-templates.ts":
+    "hex validation examples in user-facing schema messages",
   "lib/pdf/report.ts":
     "PDF palette; PDFs are print surfaces and do not resolve app tokens",
 };

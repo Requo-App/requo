@@ -18,15 +18,13 @@ import { withCircuitBreaker } from "@/lib/db/circuit-breaker";
 
 import type {
   BusinessRecordView,
-} from "@/features/businesses/lifecycle";
+} from "@/lib/db/business-record";
 import {
   getBusinessRecordState,
   getBusinessViewCondition,
-} from "@/features/businesses/lifecycle";
+} from "@/lib/db/business-record";
 import type { PlanTier } from "@/lib/plans/plans";
-import {
-  isValidActiveBusinessSlug,
-} from "@/features/businesses/routes";
+import { isValidActiveBusinessSlug } from "@/lib/business-slug";
 import { db } from "@/lib/db/client";
 import {
   services,

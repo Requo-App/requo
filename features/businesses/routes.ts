@@ -1,16 +1,6 @@
 export const activeBusinessSlugCookieName = "requo-active-business";
 
-const ACTIVE_BUSINESS_SLUG_PATTERN = /^[a-z0-9-]{1,120}$/;
-
-export function isValidActiveBusinessSlug(value: unknown): value is string {
-  return (
-    typeof value === "string" &&
-    ACTIVE_BUSINESS_SLUG_PATTERN.test(value) &&
-    value !== "-" &&
-    !value.startsWith("-") &&
-    !value.endsWith("-")
-  );
-}
+export { isValidActiveBusinessSlug } from "@/lib/business-slug";
 
 export function getActiveBusinessCookieAttributes(): {
   httpOnly: true;

@@ -53,7 +53,7 @@ export function DashboardSidebarHeader({
         <div
           className={cn(
             "flex w-full items-center gap-2",
-            collapsed ? "flex-col justify-center" : "h-14",
+            collapsed ? "flex-col justify-center" : "min-h-11",
           )}
         >
           <div
