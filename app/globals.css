@@ -3619,10 +3619,7 @@
     }
   }
 
-  /* Footer: hairline shelf, flat headings, animated link underlines. */
-  .marketing-footer {
-    border-top: 1px solid var(--marketing-hairline);
-  }
+  /* Footer: flat headings, animated link underlines, no top shelf. */
 
   .marketing-footer-heading {
     color: var(--marketing-muted);
