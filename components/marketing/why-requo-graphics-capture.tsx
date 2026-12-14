@@ -78,7 +78,7 @@ export function CaptureGraphic() {
   return (
     <div aria-hidden="true" className="relative h-[22rem] text-xs" ref={rootRef} translate="no">
       <div className="why-graphic-fade-top absolute -top-7 right-0 bottom-0 left-2 pt-7 pr-6 pl-4">
-        <div className="relative h-full space-y-2.5 overflow-hidden rounded-xl bg-illustration p-3 text-[10px] leading-4 shadow-md ring-1 ring-border-illustration">
+        <div className="relative h-full space-y-2.5 overflow-hidden rounded-xl why-surface-panel p-3 text-[10px] leading-4 shadow-md ring-1 ring-border/60">
           <div className="why-graphic-skeleton space-y-1.5">
             <div className="truncate font-semibold text-[11px] why-ink-strong">
               {job.pageTitle}
@@ -131,7 +131,7 @@ export function CaptureGraphic() {
         </div>
       </div>
 
-      <div className="why-graphic-fade-front absolute -right-4 -bottom-4 z-10 w-[88%] pt-8 pl-8">
+      <div className="why-graphic-fade-front absolute right-0 bottom-0 z-10 w-[88%]">
         <div className="rounded-2xl why-surface-soft p-1 shadow-xl ring-1 ring-border/60">
           <div className="flex items-center gap-2 px-2.5 pt-1.5 pb-2.5 text-[10px]">
             <span className="flex size-3.5 items-center justify-center">
