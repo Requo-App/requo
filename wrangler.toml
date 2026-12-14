@@ -1,0 +1,27 @@
+# Cloudflare Workers deployment (OpenNext). Secrets are set with
+# `wrangler secret bulk` from prod.env at deploy time — never commit values.
+name = "requo"
+main = ".open-next/worker.js"
+compatibility_date = "2025-05-05"
+compatibility_flags = ["nodejs_compat", "global_fetch_strictly_public"]
+
+[assets]
+directory = ".open-next/assets"
+binding = "ASSETS"
+
+[vars]
+REQUO_DEPLOYMENT_MODE = "cloud"
+BETTER_AUTH_URL = "https://requo.app"
+NEXT_PUBLIC_APP_URL = "https://requo.app"
+POLAR_SERVER = "production"
+
+# Daily /api/cron/* jobs (formerly vercel.json crons). Handlers authenticate
+# with CRON_SECRET, provided as a Worker secret.
+[triggers]
+crons = [
+  "0 1 * * *",
+  "0 2 * * *",
+  "0 3 * * *",
+  "0 4 * * *",
+  "0 5 * * *",
+]
