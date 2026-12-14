@@ -3528,10 +3528,9 @@
   }
 
   /*
-   * Closing CTA: one flat panel everywhere. The surface steps one card above
-   * the page in dark, keeps the same page fill in light, and separates with a
-   * single hairline. No shadow, gradient, glow, texture, kicker, checklist, or
-   * reassurance line.
+   * Closing CTA: text and actions only, no panel. The stack keeps generous
+   * block padding so it never crowds the footer hairline. No card, shadow,
+   * gradient, glow, texture, kicker, checklist, or reassurance line.
    */
   .marketing-cta-shell {
     width: 100%;
@@ -3559,22 +3558,19 @@
   }
 
   .marketing-cta-panel {
-    padding: 4rem 1.25rem;
-    border: 1px solid var(--border);
-    border-radius: var(--marketing-radius-lg);
-    background: var(--card);
+    padding: 3rem 0;
     text-align: center;
   }
 
   @media (min-width: 640px) {
     .marketing-cta-panel {
-      padding: 5rem 2rem;
+      padding: 4rem 0;
     }
   }
 
   @media (min-width: 1024px) {
     .marketing-cta-panel {
-      padding: 6rem 2rem;
+      padding: 5rem 0;
     }
   }
 
