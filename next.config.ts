@@ -186,7 +186,11 @@ const nextConfig: NextConfig = {
   // Playwright drives PDF/PNG export on Node runtimes only; keep it (and its
   // chromium-bidi transitives) out of every bundle, Workers included. The
   // Workers export path will use Browser Rendering instead.
-  serverExternalPackages: ["@playwright/test", "playwright-core"],
+  serverExternalPackages: [
+    "@playwright/test",
+    "playwright-core",
+    "chromium-bidi",
+  ],
   // Partial Prefetching: each visible <Link> prefetches its destination's
   // App Shell (static + cached content) instead of a full per-link render.
   // <Link prefetch={true}> additionally resolves per-link runtime data

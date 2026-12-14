@@ -17,7 +17,9 @@ export async function renderHtmlPageElementToPng({
   // Dynamic import: @playwright/test is externalized (serverExternalPackages)
   // so bundlers for non-Node runtimes never resolve its chromium-bidi deps.
   // On Workers this path is replaced by Browser Rendering (follow-up).
-  const { chromium } = await import("@playwright/test");
+  const { chromium } = await import(
+    /* webpackIgnore: true */ "@playwright/test"
+  );
 
   const browser = await chromium.launch();
 
