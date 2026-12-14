@@ -36,6 +36,10 @@ vi.mock("@/lib/env", () => ({
   env: { GEMINI_API_KEY: "synthetic-test-key" },
   isGeminiConfigured: true,
 }));
+vi.mock("@/lib/config/ai", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/config/ai")>();
+  return { ...actual, isAiProviderConfigured: () => true };
+});
 
 import { EMBEDDING_DIMENSIONS, EMBEDDING_MODEL_ID } from "@/lib/ai/embedding-constants";
 import { generateEmbedding, generateEmbeddings } from "@/lib/ai/embeddings";
