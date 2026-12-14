@@ -6,7 +6,7 @@ import { chunkKnowledgeText } from "@/features/knowledge/chunking";
 import { extractKnowledgeText } from "@/features/knowledge/extraction";
 import { invalidateKnowledgeCache } from "@/features/knowledge/knowledge-cache";
 import { KNOWLEDGE_FILE_MAX_BYTES } from "@/features/knowledge/types";
-import { generateEmbeddings } from "@/lib/ai/embeddings";
+import { generateEmbeddings, getEmbeddingSettings } from "@/lib/ai/embeddings";
 import { sanitizeKnowledgeContent } from "@/lib/ai/input-sanitizer";
 import { getObjectStorage } from "@/lib/storage";
 import { db } from "@/lib/db/client";
@@ -187,6 +187,12 @@ export async function processKnowledgeFile({
             content: chunk.content,
             contentHash: chunk.contentHash,
             embedding: embeddings[index] ?? null,
+            embeddingModel: embeddings[index]
+              ? getEmbeddingSettings().model
+              : null,
+            embeddingDimensions: embeddings[index]
+              ? getEmbeddingSettings().dimensions
+              : null,
             tokenEstimate: chunk.tokenEstimate,
           })),
         );

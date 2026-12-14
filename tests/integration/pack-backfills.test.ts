@@ -2,7 +2,7 @@ import { execFile } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { promisify } from "node:util";
 import { Pool } from "pg";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vite-plus/test";
 
 import { derivePerFilePrefix } from "../support/prefix";
 
@@ -25,21 +25,26 @@ const tables = [
 const executeFile = promisify(execFile);
 
 function runBackfill(name: "assignments" | "recipes") {
-  return executeFile(process.execPath, [
-    "--conditions=react-server", "--import", "tsx", `scripts/backfill-pack-${name}.ts`,
-  ], {
-    env: { ...process.env, DATABASE_URL: databaseUrl.toString() },
-    timeout: 15_000,
-  });
+  return executeFile(
+    process.execPath,
+    ["--conditions=react-server", "--import", "tsx", `scripts/backfill-pack-${name}.ts`],
+    {
+      env: { ...process.env, DATABASE_URL: databaseUrl.toString() },
+      timeout: 15_000,
+    },
+  );
 }
 
 async function seedBusinesses(count: number) {
-  await pool.query(`
+  await pool.query(
+    `
     INSERT INTO businesses (id, owner_user_id, name, slug, business_type)
     SELECT $1 || i, $1 || 'owner', 'Backfill test', 'pack-backfill-' || i,
       CASE WHEN i % 2 = 0 THEN 'general_project_services' ELSE 'photo_video_production' END
     FROM generate_series(1, $2::integer) AS i
-  `, [`${prefix}_`, count]);
+  `,
+    [`${prefix}_`, count],
+  );
 }
 
 describe("pack backfill scripts", () => {
@@ -68,8 +73,12 @@ describe("pack backfill scripts", () => {
     await seedBusinesses(501);
     await runBackfill("assignments");
 
-    const assignments = await pool.query("SELECT * FROM business_pack_assignments ORDER BY business_id");
-    const history = await pool.query("SELECT * FROM business_pack_assignment_history ORDER BY business_id");
+    const assignments = await pool.query(
+      "SELECT * FROM business_pack_assignments ORDER BY business_id",
+    );
+    const history = await pool.query(
+      "SELECT * FROM business_pack_assignment_history ORDER BY business_id",
+    );
     expect(assignments.rows).toHaveLength(501);
     expect(history.rows).toHaveLength(501);
     for (let index = 0; index < assignments.rows.length; index += 1) {
@@ -92,24 +101,31 @@ describe("pack backfill scripts", () => {
     }
 
     await runBackfill("assignments");
-    expect((await pool.query("SELECT * FROM business_pack_assignments ORDER BY business_id")).rows)
-      .toEqual(assignments.rows);
-    expect((await pool.query("SELECT * FROM business_pack_assignment_history ORDER BY business_id")).rows)
-      .toEqual(history.rows);
+    expect(
+      (await pool.query("SELECT * FROM business_pack_assignments ORDER BY business_id")).rows,
+    ).toEqual(assignments.rows);
+    expect(
+      (await pool.query("SELECT * FROM business_pack_assignment_history ORDER BY business_id"))
+        .rows,
+    ).toEqual(history.rows);
   });
 
   it.each(["business_pack_assignments", "business_pack_assignment_history"])(
     "leaves neither insert committed when %s fails",
     async (table) => {
       await seedBusinesses(2);
-      await pool.query(`ALTER TABLE ${table} ADD CONSTRAINT reject_backfill CHECK (source <> 'seed')`);
+      await pool.query(
+        `ALTER TABLE ${table} ADD CONSTRAINT reject_backfill CHECK (source <> 'seed')`,
+      );
       try {
         await expect(runBackfill("assignments")).rejects.toMatchObject({
           code: 1,
           stderr: expect.stringContaining("reject_backfill"),
         });
         expect((await pool.query("SELECT * FROM business_pack_assignments")).rows).toEqual([]);
-        expect((await pool.query("SELECT * FROM business_pack_assignment_history")).rows).toEqual([]);
+        expect((await pool.query("SELECT * FROM business_pack_assignment_history")).rows).toEqual(
+          [],
+        );
       } finally {
         await pool.query(`ALTER TABLE ${table} DROP CONSTRAINT reject_backfill`);
       }
@@ -120,16 +136,22 @@ describe("pack backfill scripts", () => {
     await seedBusinesses(604);
     // More than one batch of null assignments, followed by 201 packed rows,
     // one packed business with an existing recipe, and 201 unassigned rows.
-    await pool.query(`
+    await pool.query(
+      `
       INSERT INTO business_pack_assignments (id, business_id, pack, source)
       SELECT $1 || 'assignment_' || i, $1 || i,
         CASE WHEN i <= 201 THEN NULL ELSE 'photo_video'::public.behavior_pack END, 'seed'
       FROM generate_series(1, 403) AS i
-    `, [`${prefix}_`]);
-    await pool.query(`
+    `,
+      [`${prefix}_`],
+    );
+    await pool.query(
+      `
       INSERT INTO pack_recipes (id, business_id, pack, kind, version, active, config)
       VALUES ($1 || 'existing', $1 || '403', 'photo_video', 'intake', 2, true, '{"custom":true}')
-    `, [`${prefix}_`]);
+    `,
+      [`${prefix}_`],
+    );
     const existing = (await pool.query("SELECT * FROM pack_recipes")).rows[0];
 
     await runBackfill("recipes");

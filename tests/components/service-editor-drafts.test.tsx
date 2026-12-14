@@ -1,6 +1,6 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, expect, it, vi } from "vite-plus/test";
 
 vi.mock("next/navigation", () => ({
   useSearchParams: () => new URLSearchParams(),
@@ -74,11 +74,15 @@ it("preserves unsaved page edits when publication changes, then refreshes saved 
   await user.clear(name);
   await user.type(name, "Unsaved service name");
 
-  rerender(<ServiceEditorTabs {...props} settings={{ ...settings, publicInquiryEnabled: false }} />);
+  rerender(
+    <ServiceEditorTabs {...props} settings={{ ...settings, publicInquiryEnabled: false }} />,
+  );
 
   expect(screen.getByRole("textbox", { name: "Service name" })).toHaveValue("Unsaved service name");
 
-  rerender(<ServiceEditorTabs {...props} settings={{ ...settings, serviceName: "Saved service name" }} />);
+  rerender(
+    <ServiceEditorTabs {...props} settings={{ ...settings, serviceName: "Saved service name" }} />,
+  );
 
   expect(screen.getByRole("textbox", { name: "Service name" })).toHaveValue("Saved service name");
 });

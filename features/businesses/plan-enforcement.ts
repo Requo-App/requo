@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull } from "drizzle-orm";
 
 import { hasPaidBusinessSubscriptionSql } from "@/lib/billing/entitlement-sql";
 import { getEntitlementPolicy } from "@/lib/deployment";
@@ -13,8 +13,6 @@ import { getUsageLimit } from "@/lib/plans/usage-limits";
 type DatabaseClient =
   | typeof db
   | Parameters<Parameters<typeof db.transaction>[0]>[0];
-
-const planEnforcementLockNamespace = 712_445_913;
 
 type ActiveBusinessSummary = {
   id: string;
@@ -44,15 +42,6 @@ function getActiveBusinessCondition(ownerUserId: string) {
     isNull(businesses.deletedAt),
     isNull(businesses.archivedAt),
     isNull(businesses.lockedAt),
-  );
-}
-
-async function lockPlanEnforcementForUser(
-  client: DatabaseClient,
-  ownerUserId: string,
-) {
-  await client.execute(
-    sql`select pg_advisory_xact_lock(${planEnforcementLockNamespace}, hashtext(${ownerUserId}))`,
   );
 }
 
@@ -192,81 +181,6 @@ export async function listLockCandidatesForDowngrade({
   };
 }
 
-export async function unlockBusinessIfAllowed({
-  businessId,
-  ownerUserId,
-  actorUserId = null,
-  client = db,
-}: {
-  businessId: string;
-  ownerUserId: string;
-  actorUserId?: string | null;
-  client?: DatabaseClient;
-}) {
-  // A business with its own paid subscription can always be unlocked.
-  const [paidRow] = await client
-    .select({ id: businessSubscriptions.businessId })
-    .from(businessSubscriptions)
-    .where(
-      and(
-        eq(businessSubscriptions.businessId, businessId),
-        hasPaidBusinessSubscriptionSql(),
-      ),
-    )
-    .limit(1);
-
-  if (getEntitlementPolicy() === "plans" && !paidRow) {
-    // Free business: unlocking it consumes the owner's one Free slot.
-    // The locked business is not active, so any other active Free business
-    // already occupies the slot.
-    const freeBusinesses = await listActiveFreeBusinessesForOwner(
-      ownerUserId,
-      client,
-    );
-
-    if (freeBusinesses.length >= 1) {
-      return {
-        ok: false as const,
-        reason: "active_business_limit_reached" as const,
-      };
-    }
-  }
-
-  const now = new Date();
-  const [updatedBusiness] = await client
-    .update(businesses)
-    .set({
-      lockedAt: null,
-      lockedBy: null,
-      lockedReason: null,
-      updatedAt: now,
-    })
-    .where(
-      and(
-        eq(businesses.id, businessId),
-        eq(businesses.ownerUserId, ownerUserId),
-        isNull(businesses.deletedAt),
-        isNull(businesses.archivedAt),
-      ),
-    )
-    .returning({
-      id: businesses.id,
-    });
-
-  if (!updatedBusiness) {
-    return {
-      ok: false as const,
-      reason: "not_found" as const,
-    };
-  }
-
-  return {
-    ok: true as const,
-    businessId: updatedBusiness.id,
-    actorUserId,
-  };
-}
-
 /**
  * Enforces the one-Free-business-per-owner rule on a plan change.
  *
@@ -277,55 +191,4 @@ export async function unlockBusinessIfAllowed({
  *
  * Returns the ids of the active Free businesses blocking the downgrade.
  */
-export async function enforceActiveBusinessLimitOnPlanChange({
-  ownerUserId,
-  newPlan,
-  keepBusinessId = null,
-  actorUserId = null,
-  client,
-}: {
-  ownerUserId: string;
-  newPlan: PlanTier;
-  keepBusinessId?: string | null;
-  actorUserId?: string | null;
-  client?: DatabaseClient;
-}) {
-  void actorUserId;
-
-  const runEnforcement = async (tx: DatabaseClient) => {
-    await lockPlanEnforcementForUser(tx, ownerUserId);
-
-    const activeBusinessLimit = getActiveBusinessLimit(newPlan);
-
-    if (newPlan !== "free" || activeBusinessLimit === null) {
-      return {
-        activeBusinessLimit,
-        keptBusinessId: keepBusinessId ?? null,
-        lockedBusinessIds: [] as string[],
-        blockingFreeBusinessIds: [] as string[],
-      };
-    }
-
-    const freeBusinesses = await listActiveFreeBusinessesForOwner(
-      ownerUserId,
-      tx,
-    );
-    const blockers = freeBusinesses.filter(
-      (business) => business.id !== keepBusinessId,
-    );
-
-    return {
-      activeBusinessLimit,
-      keptBusinessId: keepBusinessId ?? null,
-      lockedBusinessIds: [] as string[],
-      blockingFreeBusinessIds: blockers.map((business) => business.id),
-    };
-  };
-
-  if (client) {
-    return runEnforcement(client);
-  }
-
-  return db.transaction(async (tx) => runEnforcement(tx));
-}
 

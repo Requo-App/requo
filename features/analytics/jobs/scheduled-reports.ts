@@ -4,6 +4,7 @@ import { and, eq, isNull, sql } from "drizzle-orm";
 
 import { renderAnalyticsScheduledReportEmail } from "@/emails/templates/analytics-scheduled-report";
 import { resolveEffectivePlanFromSubscriptionFields } from "@/lib/billing/subscription-service";
+import { getIdentity } from "@/lib/config/identity";
 import { db } from "@/lib/db/client";
 import {
   analyticsDailyRollups,
@@ -169,7 +170,10 @@ export async function sendAnalyticsScheduledReports(): Promise<AnalyticsSchedule
   let failed = 0;
   const errors: Array<{ reportId: string; error: string }> = [];
 
-  const appUrl = env.NEXT_PUBLIC_APP_URL || "https://app.requo.io";
+  const appUrl =
+    env.NEXT_PUBLIC_APP_URL ||
+    getIdentity().domain ||
+    "https://app.requo.io";
 
   for (const { report, business } of dueReports) {
     try {

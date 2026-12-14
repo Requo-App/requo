@@ -7,6 +7,8 @@ import {
   type PublicInquirySitemapEntry,
 } from "@/features/inquiries/queries";
 
+import { isMarketingEnabled } from "@/lib/config/features";
+import { getLegalMode } from "@/lib/config/identity";
 import { isBillingEnabled } from "@/lib/deployment";
 import { absoluteUrl } from "@/lib/seo/site";
 
@@ -282,9 +284,30 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
 
 
-  const pages = !isBillingEnabled()
-    ? staticPages.filter((page) => page.path !== "/pricing")
-    : staticPages;
+  let pages: Array<{
+    readonly changeFrequency: MetadataRoute.Sitemap[number]["changeFrequency"];
+    readonly path: string;
+    readonly priority: number;
+  }> = isMarketingEnabled()
+    ? [...staticPages]
+    : staticPages.filter((page) => page.path === "/");
+  if (!isBillingEnabled()) {
+    pages = pages.filter((page) => page.path !== "/pricing");
+  }
+  if (getLegalMode() === "external") {
+    const legalPaths = new Set([
+      "/privacy",
+      "/terms",
+      "/refund-policy",
+      "/security",
+      "/subprocessors",
+      "/legal/dpa",
+    ]);
+    pages = pages.filter((page) => !legalPaths.has(page.path));
+  }
+
+  // The help page is intentionally available in self-hosted installs too.
+  pages.push({ changeFrequency: "monthly", path: "/help", priority: 0.5 });
 
   const staticEntries: MetadataRoute.Sitemap = pages.map((page) => {
 

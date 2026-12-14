@@ -51,13 +51,6 @@ export function getQuoteDiscussionGuestSessionHash({
   return hashOpaqueToken(token);
 }
 
-export async function readQuoteDiscussionGuestSessionHash(quoteToken: string) {
-  const cookieStore = await cookies();
-  const cookieValue = cookieStore.get(quoteDiscussionGuestCookieName)?.value;
-
-  return getQuoteDiscussionGuestSessionHash({ quoteToken, cookieValue });
-}
-
 /**
  * Returns the existing session hash, or creates and sets a new HttpOnly,
  * SameSite=Lax cookie scoped to the public quote routes.

@@ -412,29 +412,14 @@ export async function withCircuitBreaker<T>(
  * Returns the current circuit breaker state.
  * Useful for health checks or dashboard status indicators.
  */
-export function getCircuitState(): CircuitState {
-  return currentState;
-}
 
 /**
  * Returns the number of queued write operations.
  */
-export function getQueuedWriteCount(): number {
-  return writeQueue.length;
-}
 
 /**
  * Checks if a thrown error is a circuit breaker error.
  */
-export function isCircuitBreakerError(
-  error: unknown,
-): error is Error & { circuitBreakerError: CircuitBreakerError } {
-  return (
-    error instanceof Error &&
-    "circuitBreakerError" in error &&
-    typeof (error as Record<string, unknown>).circuitBreakerError === "object"
-  );
-}
 
 // ---------------------------------------------------------------------------
 // Testing utilities (not exported from barrel)
@@ -444,41 +429,18 @@ export function isCircuitBreakerError(
  * Resets the circuit breaker to its initial state. Used for testing only.
  * @internal
  */
-export function _resetCircuitBreaker(): void {
-  currentState = "closed";
-  failureTimestamps = [];
-  openedAt = null;
-  writeQueue = [];
-}
 
 /**
  * Returns internal state for testing. Used for testing only.
  * @internal
  */
-export function _getInternalState() {
-  return {
-    state: currentState,
-    failureTimestamps: [...failureTimestamps],
-    openedAt,
-    writeQueueLength: writeQueue.length,
-  };
-}
 
 /**
  * Manually set the circuit state for testing. Used for testing only.
  * @internal
  */
-export function _setCircuitState(state: CircuitState, opened?: number): void {
-  currentState = state;
-  if (opened !== undefined) {
-    openedAt = opened;
-  }
-}
 
 /**
  * Manually add failure timestamps for testing. Used for testing only.
  * @internal
  */
-export function _addFailureTimestamps(timestamps: number[]): void {
-  failureTimestamps.push(...timestamps);
-}

@@ -149,21 +149,3 @@ export async function writeAccountAuditLogsForUser(
   }
 }
 
-export async function writeAuditLogsForBusinesses(
-  businessIds: string[],
-  input: Omit<WriteAuditLogInput, "businessId">,
-) {
-  const { db } = await import("@/lib/db/client");
-  const uniqueIds = Array.from(new Set(businessIds.filter(Boolean)));
-
-  if (!uniqueIds.length) {
-    return;
-  }
-
-  for (const businessId of uniqueIds) {
-    await writeAuditLog(db, {
-      ...input,
-      businessId,
-    });
-  }
-}

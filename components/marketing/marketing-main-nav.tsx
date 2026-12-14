@@ -6,198 +6,41 @@ import {
   useRef,
   useState,
   type PointerEvent as ReactPointerEvent,
-  type ReactNode,
 } from "react";
-import {
-  BarChart3,
-  BellRing,
-  ChevronDown,
-  FileSignature,
-  FileText,
-  Inbox,
-  Receipt,
-  Sparkles,
-} from "lucide-react";
-import { NavigationMenu as NavigationMenuPrimitive } from "radix-ui";
 
-import { resourceLinks } from "@/components/marketing/marketing-data";
 import {
   MarketingMenuList,
-  type MarketingMenuItem,
 } from "@/components/marketing/marketing-menu-link";
-import {
-  solutionHref,
-  solutionLinks,
-} from "@/components/marketing/solutions-data";
 import {
   NavigationMenu,
   NavigationMenuContent,
   NavigationMenuItem,
   NavigationMenuList,
 } from "@/components/ui/navigation-menu";
-import { cn } from "@/lib/utils";
+import {
+  companyItems,
+  productItems,
+  resourceItems,
+  solutionItems,
+} from "./marketing-main-nav-data";
+import {
+  NavTrigger,
+  PanelFooter,
+  SolutionPromo,
+  type MenuValue,
+} from "./marketing-main-nav-panels";
 
-const defaultTriggerClass = "public-page-header-link";
+export {
+  productLinks,
+  resourceDetails,
+} from "./marketing-main-nav-data";
 
-export const productLinks = [
-  {
-    href: "/features/inquiries",
-    label: "Inquiry",
-    description: "Capture requests from forms, email, and DMs.",
-    icon: Inbox,
-  },
-  {
-    href: "/features/quotes",
-    label: "Quote",
-    description: "Send scoped quotes customers can accept.",
-    icon: FileSignature,
-  },
-  {
-    href: "/features/follow-ups",
-    label: "Follow-up",
-    description: "Nudge open quotes before they go cold.",
-    icon: BellRing,
-  },
-  {
-    href: "/features/ai",
-    label: "AI",
-    description: "Drafts grounded in your pricing and past work.",
-    icon: Sparkles,
-  },
-  {
-    href: "/features/invoices",
-    label: "Invoice",
-    description: "Convert accepted quotes and track payments.",
-    icon: Receipt,
-  },
-  {
-    href: "/features/analytics",
-    label: "Analytics",
-    description: "See where opportunities get stuck.",
-    icon: BarChart3,
-  },
-] as const;
-
-export const resourceDetails: Record<string, { description: string; icon: typeof FileText }> = {
-  "/about": {
-    description: "What Requo is and who it fits.",
-    icon: FileText,
-  },
-  "/security": {
-    description: "How Requo protects your data.",
-    icon: FileText,
-  },
-  "/privacy": {
-    description: "How Requo collects and protects data.",
-    icon: FileText,
-  },
-  "/terms": {
-    description: "The rules for using Requo.",
-    icon: FileSignature,
-  },
-  "/refund-policy": {
-    description: "Cancellations and refund eligibility.",
-    icon: Receipt,
-  },
-};
-
-const productItems: MarketingMenuItem[] = productLinks.map((link) => ({
-  href: link.href,
-  icon: link.icon,
-  title: link.label,
-  description: link.description,
-}));
-
-const solutionItems: MarketingMenuItem[] = solutionLinks.map((solution) => ({
-  href: solutionHref(solution.slug),
-  icon: solution.icon,
-  title: solution.title,
-  description: solution.description,
-}));
-
-const resourceItems: MarketingMenuItem[] = resourceLinks.map((link) => {
-  const details = resourceDetails[link.href] ?? {
-    description: "",
-    icon: FileText,
-  };
-
-  return {
-    href: link.href,
-    icon: details.icon,
-    title: link.label,
-    description: details.description,
-  };
-});
-
-/**
- * Primitive trigger (not the shadcn wrapper): the wrapper always appends
- * its own chevron, which breaks `asChild` composition (`Children.only`).
- * Same Radix state machine, identical UI.
- */
-function NavTrigger({
-  triggerClassName,
-  children,
-  open,
-  onArrowDown,
-  onRequestClose,
-}: {
-  triggerClassName?: string;
-  children: ReactNode;
-  open: boolean;
-  /** Returns true when it opened the menu and handled the key itself. */
-  onArrowDown?: () => boolean;
-  onRequestClose?: () => void;
-}) {
-  return (
-    <NavigationMenuPrimitive.Trigger asChild>
-      <button
-        className={cn(defaultTriggerClass, "gap-1", triggerClassName, "group")}
-        onClick={() => {
-          if (open) {
-            onRequestClose?.();
-          }
-        }}
-        onKeyDown={(event) => {
-          if (
-            event.key !== "ArrowDown" ||
-            event.altKey ||
-            event.ctrlKey ||
-            event.metaKey ||
-            event.shiftKey
-          ) {
-            return;
-          }
-
-          // Leave the key to Radix when this trigger is already open so its
-          // own focus-first-item handling runs.
-          if (onArrowDown?.()) {
-            event.preventDefault();
-          }
-        }}
-        type="button"
-      >
-        {children}
-        <span className="nav-underline" aria-hidden="true" />
-        <ChevronDown
-          aria-hidden="true"
-          className="motion-icon-swap size-3 opacity-50 group-data-[state=open]:rotate-180"
-        />
-      </button>
-    </NavigationMenuPrimitive.Trigger>
-  );
-}
-
-type MenuValue = "product" | "solutions" | "resources";
-
-/**
- * Single navigation root for Product / Solutions / Resources so the shared
- * viewport card persists and morphs when moving between triggers instead of
- * unmounting and remounting per menu.
- */
 export function MarketingMainNav({
   triggerClassName,
+  onOpenChange,
 }: {
   triggerClassName?: string;
+  onOpenChange?: (open: boolean) => void;
 }) {
   const [value, setValue] = useState("");
   const panelRefs = useRef<Partial<Record<MenuValue, HTMLDivElement | null>>>(
@@ -235,9 +78,9 @@ export function MarketingMainNav({
 
   /*
    * Radix's internal 150ms hover-close fires even while the pointer is still
-   * crossing the 6px gap between a trigger and the panel, which closed the
-   * menu mid-traverse. Keep the menu open while the pointer is anywhere inside
-   * the nav (trigger, gap, or panel) and close from the root's pointer-leave
+   * crossing the gap between a trigger and the panel, which closed the menu
+   * mid-traverse. Keep the menu open while the pointer is anywhere inside the
+   * nav (trigger, gap, or panel) and close from the root's pointer-leave
    * instead, with the same 150ms delay.
    */
   const pointerInsideRef = useRef(false);
@@ -251,6 +94,10 @@ export function MarketingMainNav({
   }, []);
 
   useEffect(() => clearCloseTimer, [clearCloseTimer]);
+
+  useEffect(() => {
+    onOpenChange?.(value !== "");
+  }, [onOpenChange, value]);
 
   const handleValueChange = useCallback((next: string) => {
     if (next === "" && pointerInsideRef.current) {
@@ -341,13 +188,19 @@ export function MarketingMainNav({
           >
             Product
           </NavTrigger>
-          <NavigationMenuContent className="w-[42rem] max-w-[calc(100vw-2rem)] p-2 md:w-[42rem]">
-            <div className="marketing-nav-content" ref={setPanelRef("product")}>
-              <MarketingMenuList
-                className="grid grid-cols-2 gap-0.5"
-                items={productItems}
-                onNavigate={closeMenu}
-              />
+          <NavigationMenuContent className="w-[42.5rem] max-w-[calc(100vw-2rem)] px-1 pt-1 pb-1.5 md:w-[42.5rem]">
+            <div className="relative" ref={setPanelRef("product")}>
+              <div className="marketing-nav-card">
+                <span className="marketing-nav-label">Product</span>
+                <MarketingMenuList
+                  className="grid grid-cols-2"
+                  items={productItems}
+                  onNavigate={closeMenu}
+                />
+              </div>
+              <PanelFooter href="/features/ai" linkLabel="view all integrations">
+                Connect Requo to ChatGPT, Claude, API, MCP and Slack
+              </PanelFooter>
             </div>
           </NavigationMenuContent>
         </NavigationMenuItem>
@@ -361,16 +214,23 @@ export function MarketingMainNav({
           >
             Solutions
           </NavTrigger>
-          <NavigationMenuContent className="w-[42rem] max-w-[calc(100vw-2rem)] p-2 md:w-[42rem]">
+          <NavigationMenuContent className="w-[42.5rem] max-w-[calc(100vw-2rem)] px-1 pt-1 pb-1.5 md:w-[42.5rem]">
             <div
-              className="marketing-nav-content"
+              className="grid grid-cols-[minmax(18rem,1fr)_18rem] gap-1"
               ref={setPanelRef("solutions")}
             >
-              <MarketingMenuList
-                className="grid grid-cols-2 gap-0.5"
-                items={solutionItems}
-                onNavigate={closeMenu}
-              />
+              <div className="marketing-nav-card">
+                <span className="marketing-nav-label">Solutions</span>
+                <MarketingMenuList
+                  className="grid"
+                  items={solutionItems}
+                  onNavigate={closeMenu}
+                />
+              </div>
+              <div className="flex flex-col gap-1">
+                <SolutionPromo title="See how service teams win with Requo" />
+                <SolutionPromo title="From first inquiry to accepted quote" />
+              </div>
             </div>
           </NavigationMenuContent>
         </NavigationMenuItem>
@@ -384,16 +244,33 @@ export function MarketingMainNav({
           >
             Resources
           </NavTrigger>
-          <NavigationMenuContent className="w-[21rem] max-w-[calc(100vw-2rem)] p-2 md:w-[21rem]">
-            <div
-              className="marketing-nav-content"
-              ref={setPanelRef("resources")}
-            >
-              <MarketingMenuList
-                className="flex flex-col gap-0.5"
-                items={resourceItems}
-                onNavigate={closeMenu}
-              />
+          <NavigationMenuContent className="w-[56.5rem] max-w-[calc(100vw-2rem)] px-1 pt-1 pb-1.5 md:w-[56.5rem]">
+            <div className="relative" ref={setPanelRef("resources")}>
+              <div className="marketing-nav-card grid grid-cols-3">
+                <div className="col-span-2">
+                  <span className="marketing-nav-label">Resources</span>
+                  <MarketingMenuList
+                    className="grid grid-cols-2"
+                    items={resourceItems}
+                    onNavigate={closeMenu}
+                  />
+                </div>
+                <div>
+                  <span className="marketing-nav-label">Company</span>
+                  <MarketingMenuList
+                    className="grid"
+                    items={companyItems}
+                    onNavigate={closeMenu}
+                  />
+                </div>
+              </div>
+              <PanelFooter
+                dot
+                href="/guides/inquiry-to-accepted-quote"
+                linkLabel="view live sessions"
+              >
+                Join our live sessions on AI search and GEO with the Requo team
+              </PanelFooter>
             </div>
           </NavigationMenuContent>
         </NavigationMenuItem>
@@ -401,3 +278,4 @@ export function MarketingMainNav({
     </NavigationMenu>
   );
 }
+

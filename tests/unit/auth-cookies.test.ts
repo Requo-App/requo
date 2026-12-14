@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 const state = vi.hoisted(() => {
   const store = new Map<string, string>();
@@ -31,8 +31,7 @@ const state = vi.hoisted(() => {
 
 vi.mock("next/headers", () => ({
   cookies: async () => ({
-    getAll: () =>
-      Array.from(state.store, ([name, value]) => ({ name, value })),
+    getAll: () => Array.from(state.store, ([name, value]) => ({ name, value })),
     set: (name: string, value: string, options: Record<string, unknown>) => {
       state.store.set(name, value);
       state.setCalls.push({ name, value, options });

@@ -1,4 +1,4 @@
-#!/usr/bin/env tsx
+#!/usr/bin/env vpx
 /**
  * Audit: metadata title/description uniqueness on static public pages
  *
@@ -18,15 +18,7 @@
 
 import path from "node:path";
 
-import {
-  exitIfOffenders,
-  lineOf,
-  readText,
-  relPath,
-  ROOT,
-  walk,
-  type Offender,
-} from "./audit-lib";
+import { exitIfOffenders, lineOf, readText, relPath, ROOT, walk, type Offender } from "./audit-lib";
 
 const TARGET_DIRS = [
   path.join(ROOT, "app", "(marketing)"),

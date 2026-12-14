@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 const mocks = vi.hoisted(() => {
   const outboxRow = {
@@ -29,9 +29,7 @@ import { emailOutbox } from "@/lib/db/schema";
 import { sendEmailWithFallback } from "@/lib/email/send-email";
 
 function logEntries(spy: { mock: { calls: unknown[][] } }) {
-  return spy.mock.calls.map(
-    ([line]) => JSON.parse(String(line)) as Record<string, unknown>,
-  );
+  return spy.mock.calls.map(([line]) => JSON.parse(String(line)) as Record<string, unknown>);
 }
 
 const input = {
@@ -91,12 +89,8 @@ describe("email send logging", () => {
     });
 
     const entries = logEntries(info);
-    const started = entries.find(
-      (entry) => entry.event === "email.provider.attempt_started",
-    );
-    const accepted = entries.find(
-      (entry) => entry.event === "email.provider.accepted",
-    );
+    const started = entries.find((entry) => entry.event === "email.provider.attempt_started");
+    const accepted = entries.find((entry) => entry.event === "email.provider.accepted");
 
     expect(started).toMatchObject({
       emailOutboxId: "outbox-1",
@@ -135,9 +129,7 @@ describe("email send logging", () => {
       providerMessageId: "msg-1",
     });
 
-    const skipped = logEntries(info).find(
-      (entry) => entry.event === "email.send.skipped_sent",
-    );
+    const skipped = logEntries(info).find((entry) => entry.event === "email.send.skipped_sent");
 
     expect(skipped).toMatchObject({
       emailOutboxId: "outbox-1",

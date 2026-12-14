@@ -1,9 +1,6 @@
 import type {
   EmailBlockType,
-  EmailTemplateBlock,
 } from "@/features/settings/email-templates";
-
-export type { EmailBlockType, EmailTemplateBlock };
 
 export type BlockMeta = {
   label: string;

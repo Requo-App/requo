@@ -1,5 +1,30 @@
 import type { StatusTone } from "@/components/shared/status-badge";
 import { newEntityId } from "@/lib/ids";
+import { getDefaultContactChannel } from "@/lib/contact-method";
+import {
+  getCachedDateTimeFormat,
+  getCachedCurrencyFormat,
+  formatIsoCalendarDate,
+} from "@/lib/intl-format";
+
+import {
+  getTodayUtcDateString,
+  getTodayDateStringInTimezone,
+  addCalendarDays,
+  zonedDateTimeToUtc,
+  getBusinessDayStartInstant,
+  getDateInputValue,
+  getLocalDateString,
+} from "@/lib/calendar";
+
+export {
+  getTodayDateStringInTimezone,
+  addCalendarDays,
+  zonedDateTimeToUtc,
+  getBusinessDayStartInstant,
+  getDateInputValue,
+  getLocalDateString,
+  };
 import type {
   FollowUpCategory,
   FollowUpChannel,
@@ -99,159 +124,6 @@ export function createActivityId() {
   return newEntityId();
 }
 
-export function getTodayUtcDateString(now = new Date()) {
-  return now.toISOString().slice(0, 10);
-}
-
-/**
- * Get today's date string in a specific timezone (IANA format).
- * Falls back to UTC if the timezone is invalid.
- */
-export function getTodayDateStringInTimezone(timezone: string, now = new Date()) {
-  try {
-    const formatter = new Intl.DateTimeFormat("en-CA", {
-      timeZone: timezone,
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit",
-    });
-
-    return formatter.format(now);
-  } catch {
-    return now.toISOString().slice(0, 10);
-  }
-}
-
-/** Add calendar days to a YYYY-MM-DD date, independent of timezone and DST. */
-export function addCalendarDays(date: string, days: number): string {
-  const result = new Date(`${date}T00:00:00.000Z`);
-  result.setUTCDate(result.getUTCDate() + days);
-  return result.toISOString().slice(0, 10);
-}
-
-/**
- * Offset (in ms) between UTC and the given IANA timezone at `instant`.
- *
- * Positive for zones east of Greenwich (`Asia/Tokyo` → +9h), negative west.
- */
-function getTimezoneOffsetMs(instant: Date, timezone: string): number {
-  const parts = new Intl.DateTimeFormat("en-US", {
-    timeZone: timezone,
-    hour12: false,
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-  }).formatToParts(instant);
-
-  const values: Partial<Record<Intl.DateTimeFormatPartTypes, number>> = {};
-
-  for (const part of parts) {
-    if (part.type === "literal") {
-      continue;
-    }
-
-    const numeric = Number(part.value);
-
-    if (!Number.isNaN(numeric)) {
-      values[part.type] = numeric;
-    }
-  }
-
-  // Some ICU builds render midnight as hour 24.
-  const hour = values.hour === 24 ? 0 : (values.hour ?? 0);
-  const asUtc = Date.UTC(
-    values.year ?? 1970,
-    (values.month ?? 1) - 1,
-    values.day ?? 1,
-    hour,
-    values.minute ?? 0,
-    values.second ?? 0,
-  );
-
-  return asUtc - instant.getTime();
-}
-
-/** Local wall-clock time of `instant` in `timezone`, read back as a UTC ms value. */
-function getWallClockMs(instant: Date, timezone: string): number {
-  const offset = getTimezoneOffsetMs(instant, timezone);
-
-  return instant.getTime() + offset;
-}
-
-/**
- * Convert a business-local calendar date + wall-clock time into the UTC
- * instant it refers to.
- *
- * The naive "9 AM local = 9:00 − offset" shortcut breaks for every zone east
- * of UTC+9: the local morning falls on the *previous* UTC day, so the stored
- * instant lands on the wrong calendar date. This resolves the wall clock
- * against the zone instead, and handles DST gaps (spring forward) and
- * overlaps (fall back) the way `ZonedDateTime` does.
- */
-export function zonedDateTimeToUtc(
-  date: string,
-  time: string,
-  timezone: string,
-): Date {
-  const [year, month, day] = date.split("-").map(Number);
-  const [hour, minute] = time.split(":").map(Number);
-
-  if (
-    !year ||
-    !month ||
-    !day ||
-    Number.isNaN(hour) ||
-    Number.isNaN(minute)
-  ) {
-    return new Date(`${date}T12:00:00.000Z`);
-  }
-
-  const targetWallMs = Date.UTC(year, month - 1, day, hour, minute, 0);
-
-  let offsets: number[];
-
-  try {
-    // Probe around the target so a DST transition inside the probe window
-    // still yields the offset that actually applies.
-    const probes = [
-      targetWallMs,
-      targetWallMs - 12 * 60 * 60 * 1000,
-      targetWallMs + 12 * 60 * 60 * 1000,
-    ];
-
-    offsets = [...new Set(probes.map((probe) => getTimezoneOffsetMs(new Date(probe), timezone)))];
-  } catch {
-    return new Date(`${date}T12:00:00.000Z`);
-  }
-
-  for (const offset of offsets) {
-    const candidate = new Date(targetWallMs - offset);
-
-    if (getWallClockMs(candidate, timezone) === targetWallMs) {
-      return candidate;
-    }
-  }
-
-  // The wall clock does not exist (DST spring-forward gap). Keep the earliest
-  // candidate so the follow-up lands on the same calendar day.
-  return new Date(targetWallMs - offsets[0]);
-}
-
-/**
- * The UTC instant of 00:00 on the given calendar date in the business
- * timezone. Used as the inclusive/exclusive bound for "today" and "tomorrow"
- * in list and overview queries.
- */
-export function getBusinessDayStartInstant(
-  date: string,
-  timezone: string,
-): Date {
-  return zonedDateTimeToUtc(date, "00:00", timezone);
-}
-
 export function getQuickFollowUpDueDate(
   option: "tomorrow" | "3d" | "7d",
   now = new Date(),
@@ -316,23 +188,6 @@ export function parseFollowUpDateTimeInput(
   return zonedDateTimeToUtc(date, `${hour}:${minute}`, timezone);
 }
 
-/**
- * Calendar date of an instant, rendered in the given timezone. Without a
- * timezone the UTC date is used, which keeps server and client output
- * identical for records that carry no business context.
- */
-export function getDateInputValue(value: Date | string, timezone?: string) {
-  if (typeof value === "string") {
-    return value.slice(0, 10);
-  }
-
-  if (timezone) {
-    return getLocalDateString(value, timezone);
-  }
-
-  return value.toISOString().slice(0, 10);
-}
-
 export function getFollowUpDueBucket(
   input: {
     status: FollowUpStatus;
@@ -383,6 +238,29 @@ export function getFollowUpDueBucketLabel(bucket: FollowUpDueBucket) {
   return followUpDueBucketLabels[bucket];
 }
 
+const followUpDateUtcFormatter = new Intl.DateTimeFormat("en-US", {
+  day: "numeric",
+  month: "short",
+  timeZone: "UTC",
+  year: "numeric",
+});
+
+const followUpDateFormatters = new Map<string, Intl.DateTimeFormat>();
+
+function getFollowUpDateFormatter(timezone: string): Intl.DateTimeFormat {
+  const cached = followUpDateFormatters.get(timezone);
+  if (cached) return cached;
+
+  const formatter = new Intl.DateTimeFormat("en-US", {
+    day: "numeric",
+    month: "short",
+    timeZone: timezone,
+    year: "numeric",
+  });
+  followUpDateFormatters.set(timezone, formatter);
+  return formatter;
+}
+
 /**
  * Human-readable date for a follow-up instant.
  *
@@ -395,60 +273,27 @@ export function formatFollowUpDate(value: Date | string, timezone?: string) {
     // A bare `YYYY-MM-DD` string is a calendar date, not an instant, so it
     // is rendered in UTC. Converting it into the target zone first would
     // shift it a day backwards for every negative offset.
+    const calendarDate = formatIsoCalendarDate(value.slice(0, 10));
+    if (calendarDate) return calendarDate;
+
     const date = new Date(`${value.slice(0, 10)}T00:00:00.000Z`);
 
     if (Number.isNaN(date.getTime())) {
       return "Set a date";
     }
 
-    return new Intl.DateTimeFormat("en-US", {
-      day: "numeric",
-      month: "short",
-      timeZone: "UTC",
-      year: "numeric",
-    }).format(date);
+    return followUpDateUtcFormatter.format(date);
   }
 
   if (Number.isNaN(value.getTime())) {
     return "Set a date";
   }
 
-  return new Intl.DateTimeFormat("en-US", {
-    day: "numeric",
-    month: "short",
-    timeZone: timezone || "UTC",
-    year: "numeric",
-  }).format(value);
+  return getFollowUpDateFormatter(timezone || "UTC").format(value);
 }
 
 export function getDefaultFollowUpChannel(contactMethod?: string | null) {
-  const normalized = contactMethod?.toLowerCase().trim();
-
-  if (normalized === "email") {
-    return "email" satisfies FollowUpChannel;
-  }
-
-  if (normalized === "phone" || normalized === "call") {
-    return "phone" satisfies FollowUpChannel;
-  }
-
-  if (normalized === "sms" || normalized === "text") {
-    return "sms" satisfies FollowUpChannel;
-  }
-
-  if (normalized === "whatsapp") {
-    return "whatsapp" satisfies FollowUpChannel;
-  }
-
-  if (normalized === "messenger" || normalized === "facebook") {
-    return "messenger" satisfies FollowUpChannel;
-  }
-
-  if (normalized === "instagram") {
-    return "instagram" satisfies FollowUpChannel;
-  }
-
-  return "other" satisfies FollowUpChannel;
+  return getDefaultContactChannel(contactMethod);
 }
 
 export function buildFollowUpSuggestedMessage(input: {
@@ -499,7 +344,7 @@ export function getNextRecurrenceDueDate(
   const nextDate = addCalendarDays(localDate, days);
 
   // Rebuild the same wall-clock time on the new calendar date.
-  const parts = new Intl.DateTimeFormat("en-GB", {
+  const parts = getCachedDateTimeFormat("en-GB", {
     timeZone: timezone,
     hour: "2-digit",
     minute: "2-digit",
@@ -526,25 +371,6 @@ export function shouldRecur(input: {
   }
 
   return true;
-}
-
-/**
- * Get today's date string in the given IANA timezone.
- */
-export function getLocalDateString(now: Date, timezone: string): string {
-  try {
-    const formatter = new Intl.DateTimeFormat("en-CA", {
-      timeZone: timezone,
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit",
-    });
-
-    return formatter.format(now);
-  } catch {
-    // Fallback to UTC if timezone is invalid
-    return getTodayUtcDateString(now);
-  }
 }
 
 function daysBetween(from: Date, to: Date) {
@@ -636,11 +462,8 @@ export function formatQuoteAmount(
   }
 
   try {
-    return new Intl.NumberFormat("en-US", {
-      style: "currency",
-      currency: currency || "USD",
+    return getCachedCurrencyFormat("en-US", currency || "USD", {
       minimumFractionDigits: 0,
-      maximumFractionDigits: 0,
     }).format(totalInCents / 100);
   } catch {
     return `${(totalInCents / 100).toFixed(0)}`;

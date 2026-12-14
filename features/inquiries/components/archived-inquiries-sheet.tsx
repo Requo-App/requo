@@ -27,7 +27,7 @@ import {
 import { Spinner } from "@/components/ui/spinner";
 import { FilterPills } from "@/components/shared/filter-pills";
 import { InquiryStatusBadge } from "@/features/inquiries/components/inquiry-status-badge";
-import { bulkUnarchiveInquiriesAction } from "@/features/inquiries/actions";
+import { bulkUnarchiveInquiriesAction } from "@/features/inquiries/actions-bulk";
 import type {
   DashboardInquiryListItem,
   InquiryRecordActionState,

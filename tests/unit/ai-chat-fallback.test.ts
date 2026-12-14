@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 const mocks = vi.hoisted(() => ({
   selectModels: vi.fn(),
@@ -30,10 +30,7 @@ vi.mock("@/lib/env", () => ({
 }));
 
 import { resolveChatFallbackModel } from "@/lib/ai/chat-fallback";
-import {
-  NO_CAPACITY_MESSAGE,
-  NO_PROVIDER_MESSAGE,
-} from "@/lib/ai/routing-errors";
+import { NO_CAPACITY_MESSAGE, NO_PROVIDER_MESSAGE } from "@/lib/ai/routing-errors";
 
 beforeEach(() => {
   mocks.selectModels.mockReset();

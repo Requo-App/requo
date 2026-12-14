@@ -10,6 +10,7 @@ import {
 import { csvResponse, requireExportContext } from "@/lib/api/exports";
 import { slugParamSchema } from "@/lib/api/params";
 import { buildCsv } from "@/lib/csv";
+import { getAnalyticsHistoryMonths } from "@/lib/config/limits";
 import { hasFeatureAccess } from "@/lib/plans";
 
 const exportBodySchema = z.object({
@@ -85,6 +86,7 @@ export async function POST(
   const meta = await getAnalyticsBusinessMeta(business.id);
   const window = resolveAnalyticsWindow({
     plan: effectivePlan,
+    planHistoryMonths: getAnalyticsHistoryMonths(effectivePlan),
     range: "custom",
     from: since,
     to: until,

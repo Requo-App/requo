@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import {
   publicQuoteResponseSchema,
@@ -165,12 +165,8 @@ describe("quote validation schemas", () => {
       }).success,
     ).toBe(true);
     expect(quotePublicTokenSchema.safeParse("abc").success).toBe(false);
-    expect(
-      quotePublicTokenSchema.safeParse("public_token-123456").success,
-    ).toBe(true);
-    expect(quotePublicTokenSchema.safeParse("bad token value").success).toBe(
-      false,
-    );
+    expect(quotePublicTokenSchema.safeParse("public_token-123456").success).toBe(true);
+    expect(quotePublicTokenSchema.safeParse("bad token value").success).toBe(false);
   });
 
   it("requires the quote version so a customer accepts the version they saw", () => {

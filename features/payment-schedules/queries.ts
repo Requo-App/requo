@@ -115,18 +115,3 @@ export async function getLatestApprovedScheduleForQuote(input: {
   return { ...schedule, items };
 }
 
-export async function listSchedulesForQuote(input: {
-  businessId: string;
-  quoteId: string;
-}) {
-  return db
-    .select()
-    .from(paymentSchedules)
-    .where(
-      and(
-        eq(paymentSchedules.businessId, input.businessId),
-        eq(paymentSchedules.quoteId, input.quoteId),
-      ),
-    )
-    .orderBy(asc(paymentSchedules.version));
-}

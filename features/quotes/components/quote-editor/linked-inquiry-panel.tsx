@@ -28,7 +28,7 @@ type LinkedInquiryPanelProps = {
 function getContactLabel(method: string) {
   const normalized = method.trim().toLowerCase();
 
-  if (normalized in inquiryContactMethodLabels) {
+  if (Object.hasOwn(inquiryContactMethodLabels, normalized)) {
     return inquiryContactMethodLabels[normalized as InquiryContactMethod];
   }
 

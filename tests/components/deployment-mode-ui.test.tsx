@@ -1,5 +1,5 @@
 import { render, screen } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 
 vi.mock("@/features/billing/start-checkout", () => ({
   startCheckout: vi.fn(),
@@ -9,13 +9,8 @@ import { DeploymentModeProvider } from "@/components/providers/deployment-mode-p
 import { UpgradeButton } from "@/features/billing/components/upgrade-button";
 import { FeatureGate } from "@/features/entitlements/components/feature-gate";
 
-function renderInMode(
-  mode: "cloud" | "self-hosted",
-  children: React.ReactNode,
-) {
-  return render(
-    <DeploymentModeProvider mode={mode}>{children}</DeploymentModeProvider>,
-  );
+function renderInMode(mode: "cloud" | "self-hosted", children: React.ReactNode) {
+  return render(<DeploymentModeProvider mode={mode}>{children}</DeploymentModeProvider>);
 }
 
 describe("deployment-aware billing UI", () => {
@@ -44,9 +39,7 @@ describe("deployment-aware billing UI", () => {
       />,
     );
 
-    expect(
-      screen.getByRole("button", { name: /upgrade plan/i }),
-    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /upgrade plan/i })).toBeInTheDocument();
   });
 
   it("renders Cloud-gated content in self-hosted mode", () => {

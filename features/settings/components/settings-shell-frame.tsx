@@ -5,23 +5,9 @@ import { usePathname } from "next/navigation";
 import { type ReactNode, useMemo, useState, useTransition } from "react";
 import {
   ArrowLeft,
-  Astroid,
-  Bell,
-  BookOpen,
-  Building2,
-  FileText,
   Home as HomeIcon,
-  LifeBuoy,
   LogOut,
-  Mail,
-  Palette,
-  Receipt,
-  ScrollText,
-  Tag,
-  User,
-  Users,
 } from "lucide-react";
-import type { LucideIcon } from "lucide-react";
 
 import { authClient } from "@/lib/auth/client";
 import { getDisplayFirstName } from "@/features/account/name";
@@ -60,22 +46,6 @@ import { MobileFullscreenNav } from "@/components/shell/mobile-fullscreen-nav";
 import { MobileGlobalSearch } from "@/components/shell/mobile-global-search";
 import { MobileTopBar } from "@/components/shell/mobile-top-bar";
 import type { SettingsNavigationGroup } from "@/features/settings/navigation";
-
-export const settingsIcons: Record<string, LucideIcon> = {
-  user: User,
-  palette: Palette,
-  bell: Bell,
-  building: Building2,
-  astroid: Astroid,
-  users: Users,
-  receipt: Receipt,
-  "file-text": FileText,
-  mail: Mail,
-  tag: Tag,
-  book: BookOpen,
-  "life-buoy": LifeBuoy,
-  scroll: ScrollText,
-};
 
 export type SettingsUserData = {
   id: string;

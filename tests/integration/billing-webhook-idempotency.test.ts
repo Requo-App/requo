@@ -1,4 +1,4 @@
-import { afterAll, describe, expect, it, vi } from "vitest";
+import { afterAll, describe, expect, it, vi } from "vite-plus/test";
 import { eq, like } from "drizzle-orm";
 
 /**
@@ -50,9 +50,7 @@ async function eventRows(providerEventId: string) {
 
 describe("recordWebhookEvent concurrency", () => {
   afterAll(async () => {
-    await testDb
-      .delete(billingEvents)
-      .where(like(billingEvents.providerEventId, `${PREFIX}%`));
+    await testDb.delete(billingEvents).where(like(billingEvents.providerEventId, `${PREFIX}%`));
     await testDb
       .delete(paymentAttempts)
       .where(like(paymentAttempts.providerPaymentId, `${PREFIX}%`));

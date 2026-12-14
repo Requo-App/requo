@@ -4,13 +4,14 @@ import { MailCheck } from "lucide-react";
 import Link from "next/link";
 
 import { AuthShell } from "@/components/shell/auth-shell";
+import { getProductName } from "@/lib/config/identity";
 import { createNoIndexMetadata } from "@/lib/seo/site";
 import { AuthFormSkeleton } from "@/features/auth/components/auth-form-skeleton";
 import { getAuthPathWithNext } from "@/lib/auth/redirects";
 import { Button } from "@/components/ui/button";
 
 export const metadata: Metadata = createNoIndexMetadata({
-  description: "Check your email inbox to verify your Requo account.",
+  description: `Check your email inbox to verify your ${getProductName()} account.`,
   title: "Check your email",
 });
 

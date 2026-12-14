@@ -1,4 +1,4 @@
-#!/usr/bin/env tsx
+#!/usr/bin/env vpx
 /**
  * Audit: the colour system stays neutral, legible, and token-backed.
  *
@@ -212,6 +212,8 @@ const EXEMPT_FILES: Readonly<Record<string, string>> = {
     "preview of the actual email HTML, which is always light",
   "features/settings/schemas.ts":
     "hex validation examples in user-facing schema messages",
+  "features/settings/schemas-email-templates.ts":
+    "hex validation examples in user-facing schema messages",
   "lib/pdf/report.ts":
     "PDF palette; PDFs are print surfaces and do not resolve app tokens",
 };
@@ -248,6 +250,14 @@ const EXEMPT_LITERALS: Readonly<Record<string, readonly string[]>> = {
     "#e5e7eb",
     "#9ca3af",
   ],
+  "features/support/actions/contact-support.ts": [
+    // HTML email body; mail clients do not resolve CSS custom properties.
+    "#6b7280",
+    "#2563eb",
+    "#f6f6f7",
+    "#e5e7eb",
+    "#9ca3af",
+  ],
   "features/settings/components/email-template-builder/block-content.tsx": [
     // Email builder defaults; the stored template carries literal hex colours.
     "#008060",
@@ -266,8 +276,9 @@ const EXEMPT_LITERALS: Readonly<Record<string, readonly string[]>> = {
     "#fbbc04",
     "#ea4335",
   ],
-  "features/settings/components/services-list.tsx": [
-    // Canvas-drawn service thumbnail; a static light preview, not live UI.
+  "features/settings/components/services-list-share-dialog.tsx": [
+    // Canvas-drawn QR share card; fixed light-surface colours keep the
+    // code scannable in both themes, not live UI.
     "rgba(0, 0, 0, 0.08)",
     "#ffffff",
     "#f3f4f6",

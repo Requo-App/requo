@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 // Redis is configured, but every script hangs: the layer must treat a timeout
 // as an ambiguous commit, not fall back to an independent in-process hold.

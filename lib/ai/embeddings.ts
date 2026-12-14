@@ -3,8 +3,9 @@ import "server-only";
 import { createHash } from "crypto";
 
 import { embed, embedMany } from "ai";
-import type { EmbeddingModelV3 } from "@ai-sdk/provider";
+import type { EmbeddingModelV3, SharedV3ProviderOptions } from "@ai-sdk/provider";
 import { createGoogleGenerativeAI } from "@ai-sdk/google";
+import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
 
 import { cacheLayer } from "@/lib/ai/cache-layer";
 import {
@@ -13,19 +14,12 @@ import {
   recordModelUsage,
 } from "@/lib/ai/capacity-selector";
 import {
-  EMBEDDING_CACHE_TTL_SECONDS,
-  EMBEDDING_DIMENSIONS,
-  EMBEDDING_MAX_ATTEMPTS_READ,
-  EMBEDDING_MAX_ATTEMPTS_WRITE,
-  EMBEDDING_MODEL,
-  EMBEDDING_MODEL_ID,
-} from "@/lib/ai/embedding-constants";
-import {
   AiProviderError,
   isTransientProviderError,
   wrapProviderError,
 } from "@/lib/ai/errors";
-import { env, isGeminiConfigured } from "@/lib/env";
+import { env } from "@/lib/env";
+import { getEmbeddingsConfig, getProviderById, isAiProviderConfigured } from "@/lib/config/ai";
 
 /**
  * Embedding service for knowledge retrieval.
@@ -42,14 +36,33 @@ import { env, isGeminiConfigured } from "@/lib/env";
  * back to lexical immediately.
  */
 
-export {
-  EMBEDDING_CACHE_TTL_SECONDS,
-  EMBEDDING_DIMENSIONS,
-  EMBEDDING_MAX_ATTEMPTS_READ,
-  EMBEDDING_MAX_ATTEMPTS_WRITE,
-  EMBEDDING_MODEL,
-  EMBEDDING_MODEL_ID,
-};
+/**
+ * Resolved embedding settings. The exported constants below are kept for
+ * compatibility and reflect the checked-in defaults; new code should read the
+ * resolved values so operator overrides apply.
+ */
+const embeddingConfig = getEmbeddingsConfig();
+const RESOLVED_EMBEDDING_MODEL = embeddingConfig.model;
+const RESOLVED_EMBEDDING_MODEL_ID =
+  `${embeddingConfig.providerId}:${embeddingConfig.model}` as const;
+const RESOLVED_EMBEDDING_DIMENSIONS = embeddingConfig.dimensions;
+const RESOLVED_CACHE_TTL = embeddingConfig.cacheTtlSeconds;
+const RESOLVED_MAX_ATTEMPTS_WRITE = embeddingConfig.maxAttemptsWrite;
+const RESOLVED_MAX_ATTEMPTS_READ = embeddingConfig.maxAttemptsRead;
+
+export function getEmbeddingSettings() {
+  return {
+    model: RESOLVED_EMBEDDING_MODEL,
+    modelId: RESOLVED_EMBEDDING_MODEL_ID,
+    dimensions: RESOLVED_EMBEDDING_DIMENSIONS,
+    cacheTtlSeconds: RESOLVED_CACHE_TTL,
+    maxAttemptsWrite: RESOLVED_MAX_ATTEMPTS_WRITE,
+    maxAttemptsRead: RESOLVED_MAX_ATTEMPTS_READ,
+    providerId: embeddingConfig.providerId,
+  };
+}
+
+export { RESOLVED_MAX_ATTEMPTS_READ as EMBEDDING_MAX_ATTEMPTS_READ };
 
 const EMBEDDING_CACHE_PREFIX = "embed:";
 const MAX_EMBEDDING_INPUT_LENGTH = 20_000;
@@ -63,14 +76,22 @@ const MAX_BACKOFF_MS = 5_000;
  * discards the vector, and every call degrades to lexical retrieval while
  * looking like a provider outage.
  */
-const EMBEDDING_PROVIDER_OPTIONS = {
-  google: { outputDimensionality: EMBEDDING_DIMENSIONS },
-} as const;
+function embeddingProviderOptions(): SharedV3ProviderOptions {
+  if (embeddingConfig.providerId === "google") {
+    return {
+      google: { outputDimensionality: RESOLVED_EMBEDDING_DIMENSIONS },
+    } as SharedV3ProviderOptions;
+  }
+  // OpenAI-compatible embedding APIs accept `dimensions` where supported.
+  return {
+    [embeddingConfig.providerId]: { dimensions: RESOLVED_EMBEDDING_DIMENSIONS },
+  } as SharedV3ProviderOptions;
+}
 
 export type EmbeddingOptions = {
   /**
    * Total provider attempts, including the first. Defaults to the ingestion
-   * budget; the retrieval path passes `EMBEDDING_MAX_ATTEMPTS_READ`.
+   * budget; the retrieval path passes `RESOLVED_MAX_ATTEMPTS_READ`.
    */
   maxAttempts?: number;
 };
@@ -94,16 +115,29 @@ function normalizeInput(text: string): string {
 }
 
 function getEmbeddingModel(): EmbeddingModelV3 | null {
-  if (!isGeminiConfigured) {
+  const providerId = embeddingConfig.providerId;
+  if (!isAiProviderConfigured(providerId)) {
     return null;
   }
 
   try {
-    const provider = createGoogleGenerativeAI({
-      apiKey: env.GEMINI_API_KEY,
-    });
+    if (providerId === "google") {
+      const google = createGoogleGenerativeAI({ apiKey: env.GEMINI_API_KEY });
+      return google.embeddingModel(RESOLVED_EMBEDDING_MODEL);
+    }
 
-    return provider.embeddingModel(EMBEDDING_MODEL);
+    const configured = getProviderById(providerId);
+    if (!configured?.baseUrl) return null;
+    const apiKey = configured.apiKeyEnv
+      ? process.env[configured.apiKeyEnv]?.trim()
+      : undefined;
+    const compatible = createOpenAICompatible({
+      name: providerId,
+      baseURL: configured.baseUrl,
+      ...(apiKey ? { apiKey } : {}),
+      ...(configured.headers ? { headers: configured.headers } : {}),
+    });
+    return compatible.textEmbeddingModel(RESOLVED_EMBEDDING_MODEL);
   } catch {
     return null;
   }
@@ -113,10 +147,10 @@ async function recordEmbeddingUsage(
   usage: { tokens?: number } | undefined,
 ): Promise<void> {
   try {
-    await recordModelUsage(EMBEDDING_MODEL_ID);
+    await recordModelUsage(RESOLVED_EMBEDDING_MODEL_ID);
     const tokens = Math.max(0, usage?.tokens ?? 0);
     if (tokens > 0) {
-      await recordModelTokenUsageDetailed(EMBEDDING_MODEL_ID, {
+      await recordModelTokenUsageDetailed(RESOLVED_EMBEDDING_MODEL_ID, {
         inputTokens: tokens,
         outputTokens: 0,
       });
@@ -130,7 +164,7 @@ async function markEmbeddingExhausted(error: unknown): Promise<void> {
   try {
     // This path has no caller cancellation: an abort is the provider call's
     // own timeout, so it should cool the model like any other transient gap.
-    await markModelExhausted(EMBEDDING_MODEL_ID, error, {
+    await markModelExhausted(RESOLVED_EMBEDDING_MODEL_ID, error, {
       turnAborted: false,
     });
   } catch {
@@ -161,7 +195,7 @@ async function withEmbeddingRetry<T>(
   // comparison below always false and retry forever.
   const attempts = Number.isFinite(maxAttempts)
     ? Math.max(1, Math.floor(maxAttempts))
-    : EMBEDDING_MAX_ATTEMPTS_WRITE;
+    : RESOLVED_MAX_ATTEMPTS_WRITE;
 
   for (let attemptIndex = 1; ; attemptIndex++) {
     try {
@@ -170,7 +204,7 @@ async function withEmbeddingRetry<T>(
       const wrapped =
         error instanceof AiProviderError
           ? error
-          : wrapProviderError("gemini", error);
+          : wrapProviderError(embeddingConfig.providerId, error);
 
       if (attemptIndex >= attempts || !isTransientProviderError(error)) {
         throw wrapped;
@@ -209,7 +243,7 @@ export async function generateEmbedding(
   // Content-hash cache (24h): identical text returns the stored embedding.
   try {
     const cached = await cacheLayer.get<number[]>(cacheKeyFor(normalized));
-    if (cached && Array.isArray(cached) && cached.length === EMBEDDING_DIMENSIONS) {
+    if (cached && Array.isArray(cached) && cached.length === RESOLVED_EMBEDDING_DIMENSIONS) {
       return cached;
     }
   } catch {
@@ -225,17 +259,17 @@ export async function generateEmbedding(
   try {
     const { embedding, usage } = await withEmbeddingRetry(
       "embed",
-      options.maxAttempts ?? EMBEDDING_MAX_ATTEMPTS_WRITE,
+      options.maxAttempts ?? RESOLVED_MAX_ATTEMPTS_WRITE,
       () =>
         embed({
           model,
           value: normalized,
-          providerOptions: EMBEDDING_PROVIDER_OPTIONS,
+          providerOptions: embeddingProviderOptions(),
         }),
     );
     await recordEmbeddingUsage(usage);
 
-    if (!Array.isArray(embedding) || embedding.length !== EMBEDDING_DIMENSIONS) {
+    if (!Array.isArray(embedding) || embedding.length !== RESOLVED_EMBEDDING_DIMENSIONS) {
       console.warn(
         `[embeddings] Unexpected embedding dimension (got ${Array.isArray(embedding) ? embedding.length : "none"}).`,
       );
@@ -246,7 +280,7 @@ export async function generateEmbedding(
       await cacheLayer.set<number[]>(
         cacheKeyFor(normalized),
         embedding,
-        EMBEDDING_CACHE_TTL_SECONDS,
+        RESOLVED_CACHE_TTL,
       );
     } catch {
       // Cache write failure is non-fatal.
@@ -289,7 +323,7 @@ export async function generateEmbeddings(
         if (
           cached &&
           Array.isArray(cached) &&
-          cached.length === EMBEDDING_DIMENSIONS
+          cached.length === RESOLVED_EMBEDDING_DIMENSIONS
         ) {
           return cached;
         }
@@ -316,7 +350,7 @@ export async function generateEmbeddings(
   if (missingTexts.length > 0) {
     generated = await generateEmbeddingBatch(
       missingTexts,
-      options.maxAttempts ?? EMBEDDING_MAX_ATTEMPTS_WRITE,
+      options.maxAttempts ?? RESOLVED_MAX_ATTEMPTS_WRITE,
     );
   }
 
@@ -361,7 +395,7 @@ async function generateEmbeddingBatch(
             model,
             values: slice,
             maxParallelCalls: 5,
-            providerOptions: EMBEDDING_PROVIDER_OPTIONS,
+            providerOptions: embeddingProviderOptions(),
           }),
       );
       await recordEmbeddingUsage(usage);
@@ -370,7 +404,7 @@ async function generateEmbeddingBatch(
         const embedding = embeddings[index];
         const valid =
           Array.isArray(embedding) &&
-          embedding.length === EMBEDDING_DIMENSIONS;
+          embedding.length === RESOLVED_EMBEDDING_DIMENSIONS;
 
         if (!valid) {
           results.push(null);
@@ -381,7 +415,7 @@ async function generateEmbeddingBatch(
           await cacheLayer.set<number[]>(
             cacheKeyFor(slice[index]),
             embedding,
-            EMBEDDING_CACHE_TTL_SECONDS,
+            RESOLVED_CACHE_TTL,
           );
         } catch {
           // Cache write failure is non-fatal.
@@ -393,7 +427,7 @@ async function generateEmbeddingBatch(
       const wrapped =
         error instanceof AiProviderError
           ? error
-          : wrapProviderError("gemini", error);
+          : wrapProviderError(embeddingConfig.providerId, error);
       await markEmbeddingExhausted(wrapped);
 
       // A whole slice landing here means those rows persist as `null` and stay

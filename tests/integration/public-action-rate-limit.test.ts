@@ -1,4 +1,4 @@
-import { afterAll, describe, expect, it, vi } from "vitest";
+import { afterAll, describe, expect, it, vi } from "vite-plus/test";
 import { and, eq, gte } from "drizzle-orm";
 
 /**
@@ -26,8 +26,7 @@ const userAgent = { current: "test-agent/1" };
 
 vi.mock("next/headers", () => ({
   headers: vi.fn(async () => ({
-    get: (name: string) =>
-      name === "user-agent" ? userAgent.current : "203.0.113.10",
+    get: (name: string) => (name === "user-agent" ? userAgent.current : "203.0.113.10"),
   })),
 }));
 
@@ -52,10 +51,7 @@ describe("public action rate limit", () => {
     await testDb
       .delete(publicActionEvents)
       .where(
-        and(
-          eq(publicActionEvents.action, action),
-          gte(publicActionEvents.createdAt, runStart),
-        ),
+        and(eq(publicActionEvents.action, action), gte(publicActionEvents.createdAt, runStart)),
       );
     await closeTestDb();
   }, 30_000);

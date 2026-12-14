@@ -1,4 +1,4 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect } from "vite-plus/test";
 
 import {
   addCalendarDays,
@@ -32,25 +32,20 @@ describe("features/follow-ups/utils — due date parsing", () => {
     ["Pacific/Kiritimati", "2026-01-15", "2026-01-15 09:00"],
   ];
 
-  it.each(cases)(
-    "anchors 9 AM on the requested day in %s",
-    (timezone, date, expected) => {
-      const instant = parseFollowUpDueDateInput(date, timezone);
-      const local = new Intl.DateTimeFormat("en-CA", {
-        timeZone: timezone,
-        year: "numeric",
-        month: "2-digit",
-        day: "2-digit",
-        hour: "2-digit",
-        minute: "2-digit",
-        hour12: false,
-      }).format(instant);
+  it.each(cases)("anchors 9 AM on the requested day in %s", (timezone, date, expected) => {
+    const instant = parseFollowUpDueDateInput(date, timezone);
+    const local = new Intl.DateTimeFormat("en-CA", {
+      timeZone: timezone,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: false,
+    }).format(instant);
 
-      expect(local.replace(",", "").replace(" ", " ")).toBe(
-        expected.replace(" ", " "),
-      );
-    },
-  );
+    expect(local.replace(",", "").replace(" ", " ")).toBe(expected.replace(" ", " "));
+  });
 
   it("keeps the calendar day for zones east of UTC+9", () => {
     const instant = parseFollowUpDueDateInput("2026-01-15", "Australia/Sydney");
@@ -61,15 +56,13 @@ describe("features/follow-ups/utils — due date parsing", () => {
   });
 
   it("falls back to noon UTC without a timezone", () => {
-    expect(parseFollowUpDueDateInput("2026-01-15").toISOString()).toBe(
-      "2026-01-15T12:00:00.000Z",
-    );
+    expect(parseFollowUpDueDateInput("2026-01-15").toISOString()).toBe("2026-01-15T12:00:00.000Z");
   });
 
   it("falls back to noon UTC for an invalid timezone", () => {
-    expect(
-      parseFollowUpDueDateInput("2026-01-15", "Not/AZone").toISOString(),
-    ).toBe("2026-01-15T12:00:00.000Z");
+    expect(parseFollowUpDueDateInput("2026-01-15", "Not/AZone").toISOString()).toBe(
+      "2026-01-15T12:00:00.000Z",
+    );
   });
 });
 
@@ -81,15 +74,21 @@ describe("features/follow-ups/utils — zonedDateTimeToUtc", () => {
   });
 
   it("moves a wall clock across the spring-forward gap", () => {
-    // 02:30 does not exist on 2026-03-08 in New York; the result must still
-    // land on the same calendar day.
-    const instant = zonedDateTimeToUtc("2026-03-08", "02:30", "America/New_York");
+    // 02:30 does not exist on these dates. Both zones must resolve it the
+    // same way — forward to 03:30 local — rather than shifting forward in
+    // one zone and backward in the other depending on the UTC offset.
+    const newYork = zonedDateTimeToUtc("2026-03-08", "02:30", "America/New_York");
+    const berlin = zonedDateTimeToUtc("2026-03-29", "02:30", "Europe/Berlin");
+
+    expect(newYork.toISOString()).toBe("2026-03-08T07:30:00.000Z");
+    expect(berlin.toISOString()).toBe("2026-03-29T01:30:00.000Z");
+
     const localDate = new Intl.DateTimeFormat("en-CA", {
       timeZone: "America/New_York",
       year: "numeric",
       month: "2-digit",
       day: "2-digit",
-    }).format(instant);
+    }).format(newYork);
 
     expect(localDate).toBe("2026-03-08");
   });
@@ -119,47 +118,47 @@ describe("features/follow-ups/utils — due buckets", () => {
     // but a different local day.
     const dueAt = parseFollowUpDueDateInput("2026-01-16", "Australia/Sydney");
 
-    expect(
-      getFollowUpDueBucket({ status: "pending", dueAt }, now, "Australia/Sydney"),
-    ).toBe("upcoming");
+    expect(getFollowUpDueBucket({ status: "pending", dueAt }, now, "Australia/Sydney")).toBe(
+      "upcoming",
+    );
   });
 
   it("marks a local-today due date as due today", () => {
     const dueAt = parseFollowUpDueDateInput("2026-01-15", "Australia/Sydney");
 
-    expect(
-      getFollowUpDueBucket({ status: "pending", dueAt }, now, "Australia/Sydney"),
-    ).toBe("today");
+    expect(getFollowUpDueBucket({ status: "pending", dueAt }, now, "Australia/Sydney")).toBe(
+      "today",
+    );
   });
 
   it("marks a past local day as overdue", () => {
     const dueAt = parseFollowUpDueDateInput("2026-01-14", "Australia/Sydney");
 
-    expect(
-      getFollowUpDueBucket({ status: "pending", dueAt }, now, "Australia/Sydney"),
-    ).toBe("overdue");
+    expect(getFollowUpDueBucket({ status: "pending", dueAt }, now, "Australia/Sydney")).toBe(
+      "overdue",
+    );
   });
 
   it("treats finished work as done regardless of the date", () => {
     const dueAt = parseFollowUpDueDateInput("2026-01-01", "Australia/Sydney");
 
-    expect(
-      getFollowUpDueBucket({ status: "completed", dueAt }, now, "Australia/Sydney"),
-    ).toBe("done");
-    expect(
-      getFollowUpDueBucket({ status: "skipped", dueAt }, now, "Australia/Sydney"),
-    ).toBe("done");
+    expect(getFollowUpDueBucket({ status: "completed", dueAt }, now, "Australia/Sydney")).toBe(
+      "done",
+    );
+    expect(getFollowUpDueBucket({ status: "skipped", dueAt }, now, "Australia/Sydney")).toBe(
+      "done",
+    );
   });
 });
 
 describe("features/follow-ups/utils — calendar helpers", () => {
   it("builds the UTC instant of business-local midnight", () => {
-    expect(
-      getBusinessDayStartInstant("2026-01-15", "Australia/Sydney").toISOString(),
-    ).toBe("2026-01-14T13:00:00.000Z");
-    expect(
-      getBusinessDayStartInstant("2026-01-15", "America/New_York").toISOString(),
-    ).toBe("2026-01-15T05:00:00.000Z");
+    expect(getBusinessDayStartInstant("2026-01-15", "Australia/Sydney").toISOString()).toBe(
+      "2026-01-14T13:00:00.000Z",
+    );
+    expect(getBusinessDayStartInstant("2026-01-15", "America/New_York").toISOString()).toBe(
+      "2026-01-15T05:00:00.000Z",
+    );
   });
 
   it("adds calendar days without crossing a DST boundary", () => {
@@ -172,12 +171,8 @@ describe("features/follow-ups/utils — calendar helpers", () => {
     const now = new Date("2026-01-15T22:00:00.000Z");
 
     // 2026-01-15 23:00 in Sydney is already the 16th locally.
-    expect(getQuickFollowUpDueDate("tomorrow", now, "Australia/Sydney")).toBe(
-      "2026-01-17",
-    );
-    expect(getQuickFollowUpDueDate("3d", now, "Australia/Sydney")).toBe(
-      "2026-01-19",
-    );
+    expect(getQuickFollowUpDueDate("tomorrow", now, "Australia/Sydney")).toBe("2026-01-17");
+    expect(getQuickFollowUpDueDate("3d", now, "Australia/Sydney")).toBe("2026-01-19");
   });
 
   it("reads today in the business timezone", () => {
@@ -188,10 +183,7 @@ describe("features/follow-ups/utils — calendar helpers", () => {
   });
 
   it("parses a naive business-local date and time", () => {
-    const instant = parseFollowUpDateTimeInput(
-      "2026-01-16T09:00",
-      "Australia/Sydney",
-    );
+    const instant = parseFollowUpDateTimeInput("2026-01-16T09:00", "Australia/Sydney");
 
     expect(instant.toISOString()).toBe("2026-01-15T22:00:00.000Z");
   });
@@ -206,44 +198,38 @@ describe("features/follow-ups/utils — calendar helpers", () => {
   it("formats a bare calendar date without shifting it", () => {
     // A `YYYY-MM-DD` string is a calendar date, not an instant, so it must
     // not roll back a day in a negative-offset zone.
-    expect(formatFollowUpDate("2026-01-15", "America/New_York")).toBe(
-      "Jan 15, 2026",
-    );
+    expect(formatFollowUpDate("2026-01-15", "America/New_York")).toBe("Jan 15, 2026");
     expect(formatFollowUpDate("2026-01-15", "UTC")).toBe("Jan 15, 2026");
-    expect(formatFollowUpDate("2026-01-15", "Australia/Sydney")).toBe(
-      "Jan 15, 2026",
-    );
+    expect(formatFollowUpDate("2026-01-15", "Australia/Sydney")).toBe("Jan 15, 2026");
   });
 });
 
 describe("features/follow-ups/utils — recurrence", () => {
   it("stops repeating without a pattern", () => {
-    expect(
-      shouldRecur({ recurrence: "none", recurrenceCount: 0, recurrenceLimit: null }),
-    ).toBe(false);
+    expect(shouldRecur({ recurrence: "none", recurrenceCount: 0, recurrenceLimit: null })).toBe(
+      false,
+    );
   });
 
   it("stops repeating once the limit is reached", () => {
-    expect(
-      shouldRecur({ recurrence: "weekly", recurrenceCount: 3, recurrenceLimit: 3 }),
-    ).toBe(false);
-    expect(
-      shouldRecur({ recurrence: "weekly", recurrenceCount: 2, recurrenceLimit: 3 }),
-    ).toBe(true);
+    expect(shouldRecur({ recurrence: "weekly", recurrenceCount: 3, recurrenceLimit: 3 })).toBe(
+      false,
+    );
+    expect(shouldRecur({ recurrence: "weekly", recurrenceCount: 2, recurrenceLimit: 3 })).toBe(
+      true,
+    );
   });
 
   it("repeats without a limit", () => {
-    expect(
-      shouldRecur({ recurrence: "weekly", recurrenceCount: 99, recurrenceLimit: null }),
-    ).toBe(true);
+    expect(shouldRecur({ recurrence: "weekly", recurrenceCount: 99, recurrenceLimit: null })).toBe(
+      true,
+    );
   });
 
   it("advances the due date by the recurrence step", () => {
     const dueAt = new Date("2026-01-15T09:00:00.000Z");
 
-    expect(getNextRecurrenceDueDate(dueAt, "daily").toISOString()).toBe(
-      "2026-01-16T09:00:00.000Z",
-    );
+    expect(getNextRecurrenceDueDate(dueAt, "daily").toISOString()).toBe("2026-01-16T09:00:00.000Z");
     expect(getNextRecurrenceDueDate(dueAt, "every_3_days").toISOString()).toBe(
       "2026-01-18T09:00:00.000Z",
     );

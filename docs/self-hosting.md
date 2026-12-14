@@ -14,6 +14,17 @@ modes. The same public repository and the same application support both.
   includes the Requo product without a Requo Cloud account, subscription,
   pricing page, checkout, billing portal, or license check.
 
+## Configuration reference
+
+Deployment decisions (identity, AI, limits, features, integrations) are
+configured through environment variables and an optional mounted JSON file.
+See [configuration](self-hosting/configuration.md) for precedence, validation,
+and the full key reference; the focused guides cover
+[AI](self-hosting/ai.md), [branding](self-hosting/branding.md),
+[legal pages](self-hosting/legal.md),
+[marketing gating](self-hosting/marketing.md), and
+[operations](self-hosting/operations.md).
+
 The mode is selected with `REQUO_DEPLOYMENT_MODE`:
 
 ```env
@@ -79,7 +90,7 @@ Cloud credentials or infrastructure.
 | Web push (VAPID) | Optional | Browser push is disabled when the key pair is not configured. |
 | Cron scheduler | Required for timed jobs | Five route handlers under `/api/cron/*`; see [Scheduled work](#scheduled-work). |
 
-Google OAuth, Crisp support, Sentry browser reporting, Cloudflare Turnstile
+Google OAuth, Sentry browser reporting, Cloudflare Turnstile
 auth bot protection, and Vercel Analytics/Speed Insights are optional
 integrations. They are only active when their own environment variables or
 hosting platform enable them. They do not send data to Requo Cloud.

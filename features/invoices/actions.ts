@@ -178,19 +178,6 @@ export async function sendInvoiceAction(invoiceId: string, _prev: InvoiceActionS
   }
 }
 
-export async function markInvoiceSentAction(invoiceId: string, _prev: InvoiceActionState, _formData: FormData): Promise<InvoiceActionState> {
-  const access = await getOperationalBusinessActionContext();
-  if (!access.ok) return { error: access.error };
-  try {
-    const result = await markInvoiceSentForBusiness({ businessId: access.businessContext.business.id, invoiceId, actorUserId: access.user.id, sendMethod: "manual" });
-    if (!result) return { error: "Invoice not found." };
-    invalidate(access.businessContext.business.id, invoiceId);
-    return { success: result.changed ? "Invoice marked as sent." : "Invoice is already sent." };
-  } catch (error) {
-    return { error: getUserSafeErrorMessage(error, "Unable to update invoice.") };
-  }
-}
-
 export async function recordPaymentAction(invoiceId: string, _prev: PaymentActionState, formData: FormData): Promise<PaymentActionState> {
   const access = await getOperationalBusinessActionContext();
   if (!access.ok) return { error: access.error };

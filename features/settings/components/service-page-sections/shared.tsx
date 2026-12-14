@@ -8,23 +8,6 @@ import { FeatureGate } from "@/features/entitlements";
 import type { PlanTier } from "@/lib/plans/plans";
 import { cn } from "@/lib/utils";
 
-export function SectionHeading({
-  description,
-  title,
-}: {
-  description: string;
-  title: string;
-}) {
-  return (
-    <div className="flex flex-col gap-1.5">
-      <h2 className="font-heading text-lg font-semibold tracking-tight text-foreground">
-        {title}
-      </h2>
-      <p className="text-sm leading-6 text-muted-foreground">{description}</p>
-    </div>
-  );
-}
-
 export function DetailsPanel({
   children,
   description,

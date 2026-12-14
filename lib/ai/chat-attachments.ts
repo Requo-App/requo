@@ -1,7 +1,6 @@
 import "server-only";
 
 import {
-  CHAT_ATTACHMENT_ACCEPT,
   CHAT_ATTACHMENT_ACCEPT_EXTENSIONS,
   CHAT_ATTACHMENT_ACCEPT_MIME_TYPES,
   CHAT_ATTACHMENT_MAX_BYTES,
@@ -11,12 +10,7 @@ import { extractKnowledgeText } from "@/features/knowledge/extraction";
 import { sanitizeKnowledgeContent } from "@/lib/ai/input-sanitizer";
 import { getFileExtension, isAcceptedFileType } from "@/lib/files";
 
-export {
-  CHAT_ATTACHMENT_ACCEPT,
-  CHAT_ATTACHMENT_ACCEPT_EXTENSIONS,
-  CHAT_ATTACHMENT_ACCEPT_MIME_TYPES,
-  CHAT_ATTACHMENT_MAX_BYTES,
-};
+export { CHAT_ATTACHMENT_MAX_BYTES };
 
 /**
  * Ephemeral chat attachments (server side).

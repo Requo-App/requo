@@ -66,6 +66,3 @@ export const importerCommitQuoteLibrarySchema = z.object({
     ),
 });
 
-export type ImporterCommitQuoteLibraryInput = z.infer<
-  typeof importerCommitQuoteLibrarySchema
->;

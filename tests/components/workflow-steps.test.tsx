@@ -1,11 +1,5 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import {
-  act,
-  fireEvent,
-  render,
-  screen,
-  within,
-} from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { WorkflowSteps } from "@/components/marketing/workflow-steps";
@@ -135,28 +129,19 @@ describe("WorkflowSteps", () => {
 
     expect(firstTab).toHaveAttribute("aria-selected", "true");
     expect(firstTab).toHaveAttribute("tabindex", "0");
-    expect(tabOf(/Quote sent same day/)).toHaveAttribute(
-      "aria-selected",
-      "false",
-    );
+    expect(tabOf(/Quote sent same day/)).toHaveAttribute("aria-selected", "false");
     expect(tabOf(/Quote sent same day/)).toHaveAttribute("tabindex", "-1");
 
-    expect(screen.getByRole("tabpanel")).toHaveAccessibleName(
-      /Request comes in/,
-    );
+    expect(screen.getByRole("tabpanel")).toHaveAccessibleName(/Request comes in/);
 
     // Only the active step's description is exposed; the rest stay collapsed
     // in the tab list. Every description reserves the tallest copy's height,
     // so switching steps does not move the section.
     expect(
-      screen
-        .getByText(/Customer fills out your form/)
-        .closest("[data-workflow-description]"),
+      screen.getByText(/Customer fills out your form/).closest("[data-workflow-description]"),
     ).toHaveAttribute("aria-hidden", "false");
     expect(
-      screen
-        .getByText(/AI drafts line items/)
-        .closest("[data-workflow-description]"),
+      screen.getByText(/AI drafts line items/).closest("[data-workflow-description]"),
     ).toHaveAttribute("aria-hidden", "true");
 
     expect(activePreview().getByText("Sarah Jenkins")).toBeInTheDocument();
@@ -172,10 +157,7 @@ describe("WorkflowSteps", () => {
 
     await finishProgressBar(firstBar);
 
-    expect(tabOf(/Quote sent same day/)).toHaveAttribute(
-      "aria-selected",
-      "true",
-    );
+    expect(tabOf(/Quote sent same day/)).toHaveAttribute("aria-selected", "true");
     expect(activePreview().getByText("Send quote")).toBeInTheDocument();
   });
 
@@ -190,33 +172,21 @@ describe("WorkflowSteps", () => {
     await emitIntersection(0.1);
     await finishProgressBar(firstBar);
 
-    expect(tabOf(/Quote sent same day/)).toHaveAttribute(
-      "aria-selected",
-      "true",
-    );
+    expect(tabOf(/Quote sent same day/)).toHaveAttribute("aria-selected", "true");
   });
 
   it("runs the rail only while the tour is in view", async () => {
     render(<WorkflowSteps />);
 
-    expect(progressBarOf(/Request comes in/)).toHaveAttribute(
-      "data-workflow-progress",
-      "paused",
-    );
+    expect(progressBarOf(/Request comes in/)).toHaveAttribute("data-workflow-progress", "paused");
 
     await emitIntersection(1);
 
-    expect(progressBarOf(/Request comes in/)).toHaveAttribute(
-      "data-workflow-progress",
-      "running",
-    );
+    expect(progressBarOf(/Request comes in/)).toHaveAttribute("data-workflow-progress", "running");
 
     await emitIntersection(0.1);
 
-    expect(progressBarOf(/Request comes in/)).toHaveAttribute(
-      "data-workflow-progress",
-      "paused",
-    );
+    expect(progressBarOf(/Request comes in/)).toHaveAttribute("data-workflow-progress", "paused");
   });
 
   it("keeps the rail running while the visitor hovers or focuses inside the tour", async () => {
@@ -227,61 +197,37 @@ describe("WorkflowSteps", () => {
 
     const root = document.querySelector("[data-workflow-root]") as HTMLElement;
 
-    expect(progressBarOf(/Request comes in/)).toHaveAttribute(
-      "data-workflow-progress",
-      "running",
-    );
+    expect(progressBarOf(/Request comes in/)).toHaveAttribute("data-workflow-progress", "running");
 
     await user.hover(root);
-    expect(progressBarOf(/Request comes in/)).toHaveAttribute(
-      "data-workflow-progress",
-      "running",
-    );
+    expect(progressBarOf(/Request comes in/)).toHaveAttribute("data-workflow-progress", "running");
 
     await user.unhover(root);
-    expect(progressBarOf(/Request comes in/)).toHaveAttribute(
-      "data-workflow-progress",
-      "running",
-    );
+    expect(progressBarOf(/Request comes in/)).toHaveAttribute("data-workflow-progress", "running");
 
     await user.tab();
-    expect(progressBarOf(/Request comes in/)).toHaveAttribute(
-      "data-workflow-progress",
-      "running",
-    );
+    expect(progressBarOf(/Request comes in/)).toHaveAttribute("data-workflow-progress", "running");
 
     act(() => {
       (document.activeElement as HTMLElement).blur();
     });
 
-    expect(progressBarOf(/Request comes in/)).toHaveAttribute(
-      "data-workflow-progress",
-      "running",
-    );
+    expect(progressBarOf(/Request comes in/)).toHaveAttribute("data-workflow-progress", "running");
   });
 
   it("pauses the rail while the tab is hidden and resumes on return", async () => {
     render(<WorkflowSteps />);
     await emitIntersection(1);
 
-    expect(progressBarOf(/Request comes in/)).toHaveAttribute(
-      "data-workflow-progress",
-      "running",
-    );
+    expect(progressBarOf(/Request comes in/)).toHaveAttribute("data-workflow-progress", "running");
 
     await setDocumentVisibility("hidden");
 
-    expect(progressBarOf(/Request comes in/)).toHaveAttribute(
-      "data-workflow-progress",
-      "paused",
-    );
+    expect(progressBarOf(/Request comes in/)).toHaveAttribute("data-workflow-progress", "paused");
 
     await setDocumentVisibility("visible");
 
-    expect(progressBarOf(/Request comes in/)).toHaveAttribute(
-      "data-workflow-progress",
-      "running",
-    );
+    expect(progressBarOf(/Request comes in/)).toHaveAttribute("data-workflow-progress", "running");
   });
 
   it("shows the step a tab is clicked for", async () => {
@@ -291,13 +237,8 @@ describe("WorkflowSteps", () => {
 
     await user.click(tabOf(/Ready for what's next/));
 
-    expect(tabOf(/Ready for what's next/)).toHaveAttribute(
-      "aria-selected",
-      "true",
-    );
-    expect(
-      activePreview().getByText("Sarah accepted your quote"),
-    ).toBeInTheDocument();
+    expect(tabOf(/Ready for what's next/)).toHaveAttribute("aria-selected", "true");
+    expect(activePreview().getByText("Sarah accepted your quote")).toBeInTheDocument();
   });
 
   it("restarts the cycle at the step the visitor picks", async () => {
@@ -317,18 +258,14 @@ describe("WorkflowSteps", () => {
 
     // Picking a step does not stop the tour; the next step takes over.
     expect(tabOf(/Follow up/)).toHaveAttribute("aria-selected", "true");
-    expect(tabOf(/Quote sent same day/)).toHaveAttribute(
-      "aria-selected",
-      "false",
-    );
+    expect(tabOf(/Quote sent same day/)).toHaveAttribute("aria-selected", "false");
   });
 
   it.each(["click", "Home", "End"])(
     "restarts the rail when %s reselects the active step",
     async (selection) => {
       const user = userEvent.setup();
-      const stepName =
-        selection === "End" ? /Ready for what's next/ : /Request comes in/;
+      const stepName = selection === "End" ? /Ready for what's next/ : /Request comes in/;
 
       render(<WorkflowSteps />);
       await emitIntersection(1);
@@ -375,9 +312,7 @@ describe("WorkflowSteps", () => {
     // The rail freezes where it is instead of settling or handing on.
     expect(bar).toHaveAttribute("data-workflow-progress", "paused");
     expect(bar).toHaveStyle({ animationPlayState: "paused" });
-    expect(
-      screen.getByRole("button", { name: "Play tour" }),
-    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Play tour" })).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Play tour" }));
 
@@ -403,10 +338,7 @@ describe("WorkflowSteps", () => {
     await user.click(screen.getByRole("button", { name: "Play tour" }));
     await finishProgressBar(bar);
 
-    expect(tabOf(/Quote sent same day/)).toHaveAttribute(
-      "aria-selected",
-      "true",
-    );
+    expect(tabOf(/Quote sent same day/)).toHaveAttribute("aria-selected", "true");
   });
 
   it("moves between tabs with the keyboard", async () => {
@@ -418,31 +350,19 @@ describe("WorkflowSteps", () => {
 
     await user.keyboard("{ArrowDown}");
 
-    expect(tabOf(/Quote sent same day/)).toHaveAttribute(
-      "aria-selected",
-      "true",
-    );
+    expect(tabOf(/Quote sent same day/)).toHaveAttribute("aria-selected", "true");
     expect(document.activeElement).toBe(tabOf(/Quote sent same day/));
 
     await user.keyboard("{End}");
 
-    expect(tabOf(/Ready for what's next/)).toHaveAttribute(
-      "aria-selected",
-      "true",
-    );
+    expect(tabOf(/Ready for what's next/)).toHaveAttribute("aria-selected", "true");
     expect(document.activeElement).toBe(tabOf(/Ready for what's next/));
 
     await user.keyboard("{Home}");
 
-    expect(tabOf(/Request comes in/)).toHaveAttribute(
-      "aria-selected",
-      "true",
-    );
+    expect(tabOf(/Request comes in/)).toHaveAttribute("aria-selected", "true");
     expect(document.activeElement).toBe(tabOf(/Request comes in/));
-    expect(progressBarOf(/Request comes in/)).toHaveAttribute(
-      "data-workflow-progress",
-      "paused",
-    );
+    expect(progressBarOf(/Request comes in/)).toHaveAttribute("data-workflow-progress", "paused");
   });
 
   it.each([
@@ -450,28 +370,25 @@ describe("WorkflowSteps", () => {
     ["ArrowDown", /Quote sent same day/],
     ["ArrowLeft", /Ready for what's next/],
     ["ArrowUp", /Ready for what's next/],
-  ])(
-    "moves from the focused tab with %s after auto-advance",
-    async (key, nextStep) => {
-      const user = userEvent.setup();
+  ])("moves from the focused tab with %s after auto-advance", async (key, nextStep) => {
+    const user = userEvent.setup();
 
-      render(<WorkflowSteps />);
-      await emitIntersection(1);
+    render(<WorkflowSteps />);
+    await emitIntersection(1);
 
-      const firstTab = tabOf(/Request comes in/);
+    const firstTab = tabOf(/Request comes in/);
 
-      firstTab.focus();
-      await finishProgressBar(progressBarOf(/Request comes in/));
+    firstTab.focus();
+    await finishProgressBar(progressBarOf(/Request comes in/));
 
-      expect(tabOf(/Quote sent same day/)).toHaveAttribute("aria-selected", "true");
-      expect(firstTab).toHaveFocus();
+    expect(tabOf(/Quote sent same day/)).toHaveAttribute("aria-selected", "true");
+    expect(firstTab).toHaveFocus();
 
-      await user.keyboard(`{${key}}`);
+    await user.keyboard(`{${key}}`);
 
-      expect(tabOf(nextStep)).toHaveAttribute("aria-selected", "true");
-      expect(tabOf(nextStep)).toHaveFocus();
-    },
-  );
+    expect(tabOf(nextStep)).toHaveAttribute("aria-selected", "true");
+    expect(tabOf(nextStep)).toHaveFocus();
+  });
 
   it("wraps to the first step when the last step's rail fills", async () => {
     render(<WorkflowSteps />);
@@ -483,10 +400,7 @@ describe("WorkflowSteps", () => {
     await finishProgressBar(progressBarOf(/Follow up/));
     await finishProgressBar(progressBarOf(/Ready for what's next/));
 
-    expect(tabOf(/Request comes in/)).toHaveAttribute(
-      "aria-selected",
-      "true",
-    );
+    expect(tabOf(/Request comes in/)).toHaveAttribute("aria-selected", "true");
   });
 
   it("keeps the manual tour, with no cycle, under reduced motion", async () => {
@@ -513,9 +427,6 @@ describe("WorkflowSteps", () => {
 
     await finishProgressBar(bar);
 
-    expect(tabOf(/Request comes in/)).toHaveAttribute(
-      "aria-selected",
-      "true",
-    );
+    expect(tabOf(/Request comes in/)).toHaveAttribute("aria-selected", "true");
   });
 });

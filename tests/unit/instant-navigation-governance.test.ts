@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import {
   IN_SCOPE_ROUTES,
@@ -16,9 +16,7 @@ import { findInstantScopeDrift } from "../../scripts/instant-navigation/instant-
 
 const ROUTE = [...IN_SCOPE_ROUTES][0];
 
-function hatch(
-  overrides: Partial<EscapeHatchEntry> = {},
-): EscapeHatchEntry {
+function hatch(overrides: Partial<EscapeHatchEntry> = {}): EscapeHatchEntry {
   return {
     route: ROUTE,
     reason: "Tracked reason",
@@ -30,15 +28,9 @@ function hatch(
 
 describe("instant route export inspection", () => {
   it("reads a real export and ignores commented or non-exported config", () => {
-    expect(inspectInstantExport("export const metadata = {};").state).toBe(
-      "missing",
-    );
-    expect(
-      inspectInstantExport("// export const instant = true;\n").state,
-    ).toBe("missing");
-    expect(inspectInstantExport("const instant = true;\n").state).toBe(
-      "missing",
-    );
+    expect(inspectInstantExport("export const metadata = {};").state).toBe("missing");
+    expect(inspectInstantExport("// export const instant = true;\n").state).toBe("missing");
+    expect(inspectInstantExport("const instant = true;\n").state).toBe("missing");
     expect(inspectInstantExport("export const instant = true;")).toMatchObject({
       state: "enabled",
       line: 1,
@@ -64,18 +56,16 @@ describe("instant route export inspection", () => {
     }
 
     expect(
-      inspectInstantExport(
-        "export const instant = { level: 'warning' } as const;",
-      ).state,
+      inspectInstantExport("export const instant = { level: 'warning' } as const;").state,
     ).toBe("enabled");
   });
 
   it("finds legacy exports only when they are real exports", () => {
-    expect(findLegacyInstantExport("// export const unstable_instant = true;"))
-      .toBeNull();
-    expect(
-      findLegacyInstantExport("export const unstable_instant = true;"),
-    ).toMatchObject({ name: "unstable_instant", line: 1 });
+    expect(findLegacyInstantExport("// export const unstable_instant = true;")).toBeNull();
+    expect(findLegacyInstantExport("export const unstable_instant = true;")).toMatchObject({
+      name: "unstable_instant",
+      line: 1,
+    });
   });
 
   it.each([
@@ -106,16 +96,20 @@ describe("instant route export inspection", () => {
     "{ unstable_disableValidation: false, ...{ unstable_disableValidation: true } }",
     "{ ...unknown, unstable_disableValidation: true }",
   ])("detects effective disable flags through spreads: %s", (config) => {
-    expect(inspectInstantExport(`export const instant = ${config};`))
-      .toMatchObject({ state: "disabled", disabledBy: "unstable_disableValidation" });
+    expect(inspectInstantExport(`export const instant = ${config};`)).toMatchObject({
+      state: "disabled",
+      disabledBy: "unstable_disableValidation",
+    });
   });
 
   it("resolves local constant spreads without evaluating code", () => {
-    expect(inspectInstantExport(`
+    expect(
+      inspectInstantExport(`
       const base = { unstable_disableValidation: true } as const;
       const config = { ...base };
       export const instant = { ...config };
-    `)).toMatchObject({ state: "disabled", disabledBy: "unstable_disableValidation" });
+    `),
+    ).toMatchObject({ state: "disabled", disabledBy: "unstable_disableValidation" });
   });
 
   it.each([
@@ -123,8 +117,7 @@ describe("instant route export inspection", () => {
     "{ ...{ unstable_disableValidation: true }, unstable_disableValidation: false }",
     "{ unstable_disableValidation: true, ...{ unstable_disableValidation: false } }",
   ])("accepts spreads whose effective config enables validation: %s", (config) => {
-    expect(inspectInstantExport(`export const instant = ${config};`).state)
-      .toBe("enabled");
+    expect(inspectInstantExport(`export const instant = ${config};`).state).toBe("enabled");
   });
 
   it.each([
@@ -133,15 +126,16 @@ describe("instant route export inspection", () => {
     "{ unstable_disableValidation: true, ...unknown }",
     "{ ...unknown, unstable_disableValidation: false }",
   ])("does not assume unresolved spreads enable validation: %s", (config) => {
-    expect(inspectInstantExport(`export const instant = ${config};`).state)
-      .toBe("unknown");
+    expect(inspectInstantExport(`export const instant = ${config};`).state).toBe("unknown");
   });
 
   it("terminates when a local spread references itself", () => {
-    expect(inspectInstantExport(`
+    expect(
+      inspectInstantExport(`
       const config = { ...config };
       export const instant = { ...config };
-    `).state).toBe("unknown");
+    `).state,
+    ).toBe("unknown");
   });
 });
 
@@ -175,9 +169,7 @@ describe("instant navigation scope drift", () => {
 describe("escape-hatch registry audit", () => {
   it("accepts an empty or valid registry", () => {
     expect(auditEscapeHatchRegistry([], new Date("2026-10-25"))).toEqual([]);
-    expect(
-      auditEscapeHatchRegistry([hatch()], new Date("2026-10-25")),
-    ).toEqual([]);
+    expect(auditEscapeHatchRegistry([hatch()], new Date("2026-10-25"))).toEqual([]);
   });
 
   it("rejects duplicate route keys", () => {
@@ -186,9 +178,7 @@ describe("escape-hatch registry audit", () => {
       new Date("2026-10-25"),
     );
 
-    expect(errors).toEqual([
-      expect.stringContaining(`Duplicate escape-hatch entry for ${ROUTE}`),
-    ]);
+    expect(errors).toEqual([expect.stringContaining(`Duplicate escape-hatch entry for ${ROUTE}`)]);
   });
 
   it("validates dormant entries instead of only the selected entry", () => {
@@ -197,9 +187,7 @@ describe("escape-hatch registry audit", () => {
       new Date("2026-10-25"),
     );
 
-    expect(errors).toEqual([
-      expect.stringContaining("Invalid escape-hatch entry"),
-    ]);
+    expect(errors).toEqual([expect.stringContaining("Invalid escape-hatch entry")]);
   });
 
   it("fails an active entry whose review date has passed", () => {
@@ -208,9 +196,7 @@ describe("escape-hatch registry audit", () => {
       new Date("2026-10-25"),
     );
 
-    expect(errors).toEqual([
-      expect.stringContaining("passed its review date 2020-01-01"),
-    ]);
+    expect(errors).toEqual([expect.stringContaining("passed its review date 2020-01-01")]);
   });
 });
 
@@ -221,9 +207,7 @@ describe("instant navigation check wiring", () => {
     ) as { scripts: Record<string, string> };
 
     expect(packageJson.scripts["audit:instant-navigation"]).toBeDefined();
-    expect(
-      packageJson.scripts["audit:instant-navigation-coverage"],
-    ).toBeDefined();
+    expect(packageJson.scripts["audit:instant-navigation-coverage"]).toBeDefined();
 
     const seoChecks = packageJson.scripts["check:seo"].split(/\s+/);
     expect(seoChecks).toContain("audit:instant-navigation");

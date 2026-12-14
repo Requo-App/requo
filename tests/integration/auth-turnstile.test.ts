@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vite-plus/test";
 
 /**
  * Server-side enforcement for the optional Turnstile challenge.
@@ -30,13 +30,9 @@ const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
   throw new Error(`Unexpected fetch: ${String(input)}`);
 });
 
-let auth: typeof import("@/lib/auth/config")["auth"];
+let auth: (typeof import("@/lib/auth/config"))["auth"];
 
-function authRequest(
-  path: string,
-  body: Record<string, unknown>,
-  token?: string,
-) {
+function authRequest(path: string, body: Record<string, unknown>, token?: string) {
   return new Request(`${BASE_URL}/api/auth${path}`, {
     method: "POST",
     headers: {
@@ -81,14 +77,8 @@ describe("Turnstile auth enforcement", () => {
         password: "Password123!",
       },
     ],
-    [
-      "/sign-in/email",
-      { email: "owner@example.com", password: "Password123!" },
-    ],
-    [
-      "/request-password-reset",
-      { email: "owner@example.com", redirectTo: "/reset-password" },
-    ],
+    ["/sign-in/email", { email: "owner@example.com", password: "Password123!" }],
+    ["/request-password-reset", { email: "owner@example.com", redirectTo: "/reset-password" }],
   ])("rejects %s without a captcha token", async (path, body) => {
     fetchMock.mockClear();
 

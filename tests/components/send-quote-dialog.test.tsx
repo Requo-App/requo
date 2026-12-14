@@ -1,6 +1,6 @@
 import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 const deferredRefresh = vi.hoisted(() => ({
   scheduleRefresh: vi.fn(),
@@ -31,10 +31,7 @@ const quote = {
 };
 
 function renderDialog(
-  sendAction: (
-    state: QuoteSendActionState,
-    formData: FormData,
-  ) => Promise<QuoteSendActionState>,
+  sendAction: (state: QuoteSendActionState, formData: FormData) => Promise<QuoteSendActionState>,
 ) {
   return render(
     <SendQuoteDialog
@@ -66,9 +63,7 @@ describe("send quote dialog feedback", () => {
     const testUser = userEvent.setup();
     renderDialog(sendAction);
     await testUser.click(screen.getByRole("button", { name: "Send" }));
-    await testUser.click(
-      await screen.findByRole("button", { name: "Send now" }),
-    );
+    await testUser.click(await screen.findByRole("button", { name: "Send now" }));
 
     expect(await screen.findByText("Sending...")).toBeInTheDocument();
     expect(screen.queryByText("Quote sent")).not.toBeInTheDocument();
@@ -79,9 +74,7 @@ describe("send quote dialog feedback", () => {
       });
     });
 
-    expect(
-      await screen.findByRole("alert"),
-    ).toHaveTextContent("Quote not sent");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Quote not sent");
     expect(screen.getByRole("alert")).toHaveTextContent(
       'Required scope section "deliverables" is missing.',
     );
@@ -101,9 +94,7 @@ describe("send quote dialog feedback", () => {
     const testUser = userEvent.setup();
     renderDialog(sendAction);
     await testUser.click(screen.getByRole("button", { name: "Send" }));
-    await testUser.click(
-      await screen.findByRole("button", { name: "Send now" }),
-    );
+    await testUser.click(await screen.findByRole("button", { name: "Send now" }));
 
     expect(await screen.findByText("Sending...")).toBeInTheDocument();
     expect(screen.queryByText("Quote sent")).not.toBeInTheDocument();
@@ -114,9 +105,7 @@ describe("send quote dialog feedback", () => {
 
     expect(await screen.findByText("Quote sent")).toBeInTheDocument();
     await waitFor(() =>
-      expect(screen.getByRole("dialog")).toHaveTextContent(
-        "Quote sent to Taylor Nguyen.",
-      ),
+      expect(screen.getByRole("dialog")).toHaveTextContent("Quote sent to Taylor Nguyen."),
     );
   });
 
@@ -132,26 +121,20 @@ describe("send quote dialog feedback", () => {
     const testUser = userEvent.setup();
     renderDialog(sendAction);
     await testUser.click(screen.getByRole("button", { name: "Send" }));
-    await testUser.click(
-      await screen.findByRole("button", { name: "Send now" }),
-    );
+    await testUser.click(await screen.findByRole("button", { name: "Send now" }));
 
     expect(await screen.findByText("Sending...")).toBeInTheDocument();
 
     // Escape closes the dialog while the action is still in flight. The
     // quote detail must still refresh when the send resolves.
     await testUser.keyboard("{Escape}");
-    await waitFor(() =>
-      expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
-    );
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     expect(deferredRefresh.scheduleRefresh).not.toHaveBeenCalled();
 
     await act(async () => {
       resolveSend({ success: "Quote sent to Taylor Nguyen." });
     });
 
-    await waitFor(() =>
-      expect(deferredRefresh.scheduleRefresh).toHaveBeenCalledTimes(1),
-    );
+    await waitFor(() => expect(deferredRefresh.scheduleRefresh).toHaveBeenCalledTimes(1));
   });
 });

@@ -40,13 +40,18 @@ export function getAnalyticsTabHref(
     compare?: string | null;
   } = {},
 ): string {
-  return withQuery(`/${businessSlug}/analytics`, {
-    tab: tab === "overview" ? null : tab,
-    range: params.range && params.range !== "30d" ? params.range : null,
-    from: params.from,
-    to: params.to,
-    compare: params.compare === "0" ? "0" : null,
-  });
+  // Built directly instead of via withQuery: withQuery omits the value
+  // "all" (the status-filter sentinel), but "all" is a real range preset
+  // (the all-time window) and must survive into the href. Param order
+  // (tab, range, from, to, compare) matches the previous withQuery order.
+  const search = new URLSearchParams();
+  if (tab !== "overview") search.set("tab", tab);
+  if (params.range && params.range !== "30d") search.set("range", params.range);
+  if (params.from) search.set("from", params.from);
+  if (params.to) search.set("to", params.to);
+  if (params.compare === "0") search.set("compare", "0");
+  const query = search.toString();
+  return query ? `/${businessSlug}/analytics?${query}` : `/${businessSlug}/analytics`;
 }
 
 export function getInquiriesListHref(

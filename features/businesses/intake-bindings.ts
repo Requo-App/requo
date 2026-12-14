@@ -359,9 +359,6 @@ function extractCriticalFields(config: Record<string, unknown>) {
   return fields;
 }
 
-export { intakeBindingBehaviors };
-export type { IntakeBindingBehavior };
-
 const packFollowUpHints: Record<string, string> = {
   contractors_home_services: "Confirm site readiness (access, photos, dates) before the visit.",
   creative_marketing: "Consolidate feedback into one round before rescheduling.",

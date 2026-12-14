@@ -25,7 +25,7 @@ import { readdirSync } from "node:fs";
 import path from "node:path";
 
 import { like } from "drizzle-orm";
-import { afterAll, describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it } from "vite-plus/test";
 
 import {
   accountSubscriptions,
@@ -99,60 +99,53 @@ describe("integration residue check", () => {
     await closeTestDb();
   });
 
-  it(
-    "leaves no rows behind for any known test-file prefix",
-    async () => {
-      const prefixes = listKnownPrefixes();
-      expect(prefixes.length).toBeGreaterThan(0);
+  it("leaves no rows behind for any known test-file prefix", async () => {
+    const prefixes = listKnownPrefixes();
+    expect(prefixes.length).toBeGreaterThan(0);
 
-      const offenders: Offender[] = [];
+    const offenders: Offender[] = [];
 
-      for (const { name, table } of CLEANUP_TABLES) {
-        for (const prefix of prefixes) {
-          // `${prefix}%` is a deliberately loose LIKE pattern so that SQL
-          // `_` wildcard semantics cannot cause us to miss rows whose ids
-          // contain literal underscores. The JavaScript `startsWith` check
-          // below tightens the match back to a literal-prefix comparison.
-          const rows = await testDb
-            .select({ id: table.id })
-            .from(table)
-            .where(like(table.id, `${prefix}%`));
+    for (const { name, table } of CLEANUP_TABLES) {
+      for (const prefix of prefixes) {
+        // `${prefix}%` is a deliberately loose LIKE pattern so that SQL
+        // `_` wildcard semantics cannot cause us to miss rows whose ids
+        // contain literal underscores. The JavaScript `startsWith` check
+        // below tightens the match back to a literal-prefix comparison.
+        const rows = await testDb
+          .select({ id: table.id })
+          .from(table)
+          .where(like(table.id, `${prefix}%`));
 
-          const needle = `${prefix}_`;
-          const ids = rows
-            .map((row) => row.id)
-            .filter(
-              (id): id is string =>
-                typeof id === "string" && id.startsWith(needle),
-            );
+        const needle = `${prefix}_`;
+        const ids = rows
+          .map((row) => row.id)
+          .filter((id): id is string => typeof id === "string" && id.startsWith(needle));
 
-          if (ids.length > 0) {
-            offenders.push({
-              table: name,
-              prefix,
-              testFile: findTestFileForPrefix(prefix),
-              ids,
-            });
-          }
+        if (ids.length > 0) {
+          offenders.push({
+            table: name,
+            prefix,
+            testFile: findTestFileForPrefix(prefix),
+            ids,
+          });
         }
       }
+    }
 
-      if (offenders.length > 0) {
-        const lines = offenders
-          .map(
-            ({ table, prefix, testFile, ids }) =>
-              `  - testFile=${testFile} prefix=${prefix} table=${table} ids=[${ids.join(", ")}]`,
-          )
-          .join("\n");
-        throw new Error(
-          "Integration residue detected. The following rows were still present after " +
-            "the integration run finished, grouped by (offending Test_File, Per_File_Prefix, " +
-            "affected table). Each row should have been removed by its owning test's " +
-            "fixture teardown.\n" +
-            lines,
-        );
-      }
-    },
-    60_000,
-  );
+    if (offenders.length > 0) {
+      const lines = offenders
+        .map(
+          ({ table, prefix, testFile, ids }) =>
+            `  - testFile=${testFile} prefix=${prefix} table=${table} ids=[${ids.join(", ")}]`,
+        )
+        .join("\n");
+      throw new Error(
+        "Integration residue detected. The following rows were still present after " +
+          "the integration run finished, grouped by (offending Test_File, Per_File_Prefix, " +
+          "affected table). Each row should have been removed by its owning test's " +
+          "fixture teardown.\n" +
+          lines,
+      );
+    }
+  }, 60_000);
 });

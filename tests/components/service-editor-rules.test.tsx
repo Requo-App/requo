@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 import { render, screen } from "@testing-library/react";
 
 /**
@@ -34,9 +34,8 @@ import { ServiceDangerZone } from "@/features/settings/components/service-danger
 import { ServiceManageCard } from "@/features/settings/components/service-manage-card";
 import type { ServiceDangerActionState } from "@/features/settings/types";
 
-const noopAction = async (
-  state: ServiceDangerActionState,
-): Promise<ServiceDangerActionState> => state;
+const noopAction = async (state: ServiceDangerActionState): Promise<ServiceDangerActionState> =>
+  state;
 
 const noopFormsAction = async (state: {
   error?: string;
@@ -57,9 +56,7 @@ describe("service danger zone", () => {
       />,
     );
 
-    expect(
-      screen.getByRole("button", { name: "Archive service" }),
-    ).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Archive service" })).toBeEnabled();
     expect(screen.getByRole("button", { name: "Delete service" })).toBeEnabled();
   });
 
@@ -76,13 +73,9 @@ describe("service danger zone", () => {
       />,
     );
 
+    expect(screen.getByRole("button", { name: "Archive service" })).toBeDisabled();
     expect(
-      screen.getByRole("button", { name: "Archive service" }),
-    ).toBeDisabled();
-    expect(
-      screen.getByText(
-        "Set another service as default before archiving this one.",
-      ),
+      screen.getByText("Set another service as default before archiving this one."),
     ).toBeInTheDocument();
   });
 
@@ -99,12 +92,8 @@ describe("service danger zone", () => {
       />,
     );
 
-    expect(
-      screen.getByRole("button", { name: "Archive service" }),
-    ).toBeDisabled();
-    expect(
-      screen.getByText("Keep at least one active service."),
-    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Archive service" })).toBeDisabled();
+    expect(screen.getByText("Keep at least one active service.")).toBeInTheDocument();
   });
 
   it("disables delete for a service that still has inquiries", () => {
@@ -141,9 +130,7 @@ describe("service danger zone", () => {
 
     expect(screen.getByRole("button", { name: "Delete service" })).toBeDisabled();
     expect(
-      screen.getByText(
-        "Create another service before deleting this one.",
-      ),
+      screen.getByText("Create another service before deleting this one."),
     ).toBeInTheDocument();
   });
 });
@@ -162,12 +149,8 @@ describe("service publishing card", () => {
       />,
     );
 
-    expect(
-      screen.getByText("Only the business owner can publish a service."),
-    ).toBeInTheDocument();
-    expect(
-      screen.queryByRole("button", { name: "Publish service" }),
-    ).not.toBeInTheDocument();
+    expect(screen.getByText("Only the business owner can publish a service.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Publish service" })).not.toBeInTheDocument();
   });
 
   it("offers publish to an owner", () => {
@@ -183,9 +166,7 @@ describe("service publishing card", () => {
       />,
     );
 
-    expect(
-      screen.getByRole("button", { name: "Publish service" }),
-    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Publish service" })).toBeInTheDocument();
   });
 
   it("refuses to offer set-as-default for an unpublished service", () => {
@@ -201,9 +182,7 @@ describe("service publishing card", () => {
       />,
     );
 
-    expect(
-      screen.queryByRole("button", { name: "Set as default" }),
-    ).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Set as default" })).not.toBeInTheDocument();
     expect(
       screen.getByText("Publish this service before making it the default."),
     ).toBeInTheDocument();
@@ -222,8 +201,6 @@ describe("service publishing card", () => {
       />,
     );
 
-    expect(
-      screen.getByRole("button", { name: "Set as default" }),
-    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Set as default" })).toBeInTheDocument();
   });
 });

@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vite-plus/test";
 import { eq } from "drizzle-orm";
 
 vi.mock("react", async (importOriginal) => {
@@ -17,8 +17,7 @@ vi.mock("@/lib/db/client", async () => {
 });
 
 vi.mock("@/features/knowledge/retrieval", async (importOriginal) => {
-  const actual =
-    await importOriginal<typeof import("@/features/knowledge/retrieval")>();
+  const actual = await importOriginal<typeof import("@/features/knowledge/retrieval")>();
 
   return {
     ...actual,
@@ -119,11 +118,7 @@ describe("agent tenant isolation", () => {
       name: string;
       description: string | null;
       contact: string | null;
-    }>(
-      getBusinessInfoTool,
-      {},
-      { experimental_context: contextA },
-    );
+    }>(getBusinessInfoTool, {}, { experimental_context: contextA });
 
     expect(result).toEqual({
       name: "Workflow Business",
@@ -205,11 +200,7 @@ describe("agent tenant isolation", () => {
       found: boolean;
       results?: Array<{ content: string; relevance: number; source: string }>;
       message?: string;
-    }>(
-      searchKnowledgeTool,
-      { query: "How much is signage?" },
-      { experimental_context: contextA },
-    );
+    }>(searchKnowledgeTool, { query: "How much is signage?" }, { experimental_context: contextA });
 
     expect(retrieveBusinessKnowledge).toHaveBeenCalledWith({
       businessId: ids.businessId,
@@ -243,11 +234,7 @@ describe("agent tenant isolation", () => {
     const otherResult = await runAgentTool<{
       found: boolean;
       message?: string;
-    }>(
-      searchKnowledgeTool,
-      { query: "How much is signage?" },
-      { experimental_context: contextB },
-    );
+    }>(searchKnowledgeTool, { query: "How much is signage?" }, { experimental_context: contextB });
 
     expect(retrieveBusinessKnowledge).toHaveBeenLastCalledWith({
       businessId: ids.otherBusinessId,

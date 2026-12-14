@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 
 vi.mock("@/lib/db/client", () => ({ db: {} }));
 vi.mock("@/lib/billing/subscription-service", () => ({}));
@@ -24,12 +24,19 @@ describe("isUniqueViolation", () => {
     expect(isUniqueViolation({ cause: error })).toBe(false);
   });
 
-  it.each([null, undefined, "23505", 23505, false, {}, { code: 23505 }, { code: "23503" }, { cause: "23505" }])(
-    "rejects invalid or unrelated errors: %j",
-    (error) => {
-      expect(isUniqueViolation(error)).toBe(false);
-    },
-  );
+  it.each([
+    null,
+    undefined,
+    "23505",
+    23505,
+    false,
+    {},
+    { code: 23505 },
+    { code: "23503" },
+    { cause: "23505" },
+  ])("rejects invalid or unrelated errors: %j", (error) => {
+    expect(isUniqueViolation(error)).toBe(false);
+  });
 
   it("terminates for cyclic causes", () => {
     const error: { cause?: unknown } = {};

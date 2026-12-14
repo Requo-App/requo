@@ -75,16 +75,3 @@ export function getDisplayFirstName(input: {
   return input.fallback ?? "";
 }
 
-export function getInitialsFromNames(
-  firstName: string,
-  lastName: string,
-  fallbackFullName?: string,
-): string {
-  const joined = joinFullName(firstName, lastName) || (fallbackFullName ?? "");
-  return joined
-    .split(" ")
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((segment) => segment[0]?.toUpperCase())
-    .join("");
-}

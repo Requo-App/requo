@@ -26,20 +26,7 @@ export type StatusTone =
   | "highlight"
   | "attention";
 
-export const statusTones: readonly StatusTone[] = [
-  "neutral",
-  "info",
-  "success",
-  "warning",
-  "danger",
-  "progress",
-  "active",
-  "highlight",
-  "attention",
-] as const;
-
 /** Tones backed by a global token; these must not carry raw palette classes. */
-export const tokenBackedStatusTones: readonly StatusTone[] = statusTones;
 
 /**
  * The one tone -> class map.

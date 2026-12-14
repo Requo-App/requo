@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import {
   getProTrialEndsAt,
@@ -23,9 +23,7 @@ function trial(endsAt: Date | null, status: "trialing" = "trialing") {
 
 describe("Pro trial resolution", () => {
   it("ends exactly PRO_TRIAL_DAYS after the start date", () => {
-    expect(getProTrialEndsAt(now).getTime()).toBe(
-      now.getTime() + PRO_TRIAL_DAYS * dayMs,
-    );
+    expect(getProTrialEndsAt(now).getTime()).toBe(now.getTime() + PRO_TRIAL_DAYS * dayMs);
   });
 
   it("grants Pro during the trial window", () => {

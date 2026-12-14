@@ -13,6 +13,7 @@ import { db } from "@/lib/db/client";
 import { businesses, quotes } from "@/lib/db/schema";
 import { and, eq } from "drizzle-orm";
 import { sendQuoteSchema } from "../schemas";
+import { getCachedNumberFormat } from "@/lib/intl-format";
 import {
   evaluateQuoteSendGates,
   markQuoteSentForBusiness,
@@ -122,7 +123,7 @@ export const sendQuoteTool = tool<SendQuoteInput, SendQuoteOutput>({
         expectedUpdatedAt: quote.updatedAt.toISOString(),
         expectedTotalInCents: quote.totalInCents,
       };
-      const totalLabel = new Intl.NumberFormat("en-US", {
+      const totalLabel = getCachedNumberFormat("en-US", {
         style: "currency",
         currency: quote.currency || "USD",
       }).format(quote.totalInCents / 100);

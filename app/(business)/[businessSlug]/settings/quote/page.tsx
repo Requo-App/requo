@@ -15,7 +15,7 @@ import {
   updateQuoteLibraryEntryAction,
 } from "@/features/quotes/quote-library-actions";
 import { getQuoteLibraryForBusiness } from "@/features/quotes/quote-library-queries";
-import { updateBusinessQuoteSettingsAction } from "@/features/settings/actions";
+import { updateBusinessQuoteSettingsAction } from "@/features/settings/actions-business";
 import { BusinessQuoteSettingsForm } from "@/features/settings/components/business-quote-settings-form";
 import { QuoteSettingsTabs } from "@/features/settings/components/quote-settings-tabs";
 import { QuoteTemplatesManager } from "@/features/settings/components/quote-templates-manager";

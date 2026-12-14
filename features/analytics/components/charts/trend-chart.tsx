@@ -1,32 +1,15 @@
 "use client";
 
-import { useId, useMemo, useState } from "react";
-import {
-  Area,
-  CartesianGrid,
-  ComposedChart,
-  Line,
-  XAxis,
-  YAxis,
-} from "recharts";
+import { useMemo, useState } from "react";
 
-import {
-  ChartContainer,
-  ChartTooltip,
-  type ChartConfig,
-} from "@/components/ui/chart";
-import { usePrefersReducedMotion } from "@/hooks/use-prefers-reduced-motion";
-import {
-  formatMoney,
-  formatNumber,
-  formatPercent,
-} from "@/features/analytics/format";
+import { formatMoney, formatNumber, formatPercent } from "@/features/analytics/format";
 import { cn } from "@/lib/utils";
 
 import { EmptyState } from "../primitives/empty-state";
 import { ANALYTICS_PLOT_HEIGHT } from "../primitives/plot-frame";
-import { AnalyticsTooltip, type AnalyticsTooltipSeries } from "./analytics-tooltip";
+import type { AnalyticsTooltipSeries } from "./analytics-tooltip";
 import { ChartSeriesToggles } from "./chart-series-legend";
+import { SvgChart, type SvgChartDatum, type SvgChartSeries } from "./svg-chart";
 
 export type TrendPoint = {
   label: string;
@@ -90,8 +73,6 @@ export function TrendChart({
   currency?: string;
   className?: string;
 }) {
-  const reduceMotion = usePrefersReducedMotion();
-  const gradientId = useId().replace(/:/g, "");
   const [hidden, setHidden] = useState<string[]>([]);
 
   const visibleSeries = useMemo(
@@ -99,10 +80,10 @@ export function TrendChart({
     [series, hidden],
   );
 
-  const data = useMemo(
+  const data: SvgChartDatum[] = useMemo(
     () =>
       points.map((point) => {
-        const datum: Record<string, number | string | null> = { label: point.label };
+        const datum: SvgChartDatum = { label: point.label };
         for (const entry of series) {
           const value = point[entry.key];
           datum[entry.key] = typeof value === "number" ? value : null;
@@ -127,29 +108,27 @@ export function TrendChart({
     [data, series],
   );
 
-  const config: ChartConfig = {};
-  for (const entry of series) {
-    config[entry.key] = { label: entry.label, color: entry.color };
-    if (showCompare && entry.priorKey) {
-      config[entry.priorKey] = {
+  const chartSeries: SvgChartSeries[] = visibleSeries.map((entry, index) => ({
+    key: entry.key,
+    label: entry.label,
+    color: entry.color,
+    kind: index === 0 ? "area" : "line",
+  }));
+
+  if (showCompare) {
+    for (const entry of visibleSeries) {
+      if (!entry.priorKey) continue;
+      chartSeries.push({
+        key: entry.priorKey,
         label: entry.priorLabel ?? `${entry.label} (previous)`,
-        color: entry.color,
-      };
+        color: "var(--muted-foreground)",
+        kind: "line",
+        dashed: true,
+      });
     }
   }
 
-  // At most six x-labels, evenly spaced across the window.
-  const xTicks = useMemo(() => {
-    const maxLabels = 6;
-    if (points.length <= maxLabels) return points.map((point) => point.label);
-    const step = (points.length - 1) / (maxLabels - 1);
-    return Array.from({ length: maxLabels }, (_, index) => {
-      const point = points[Math.round(index * step)];
-      return point?.label ?? "";
-    });
-  }, [points]);
-
-  const tooltipSeries: AnalyticsTooltipSeries[] = series.map((entry) => ({
+  const tooltipSeries: AnalyticsTooltipSeries[] = visibleSeries.map((entry) => ({
     key: entry.key,
     label: entry.label,
     color: entry.color,
@@ -164,122 +143,15 @@ export function TrendChart({
 
   return (
     <div className={cn("flex min-w-0 flex-1 flex-col gap-3", className)}>
-      <ChartContainer
-        config={config}
-        className="aspect-auto w-full flex-1"
-        style={{ minHeight: height }}
-        role="img"
-        aria-label={ariaLabel}
-        tabIndex={-1}
-      >
-        <ComposedChart data={data} margin={{ top: 8, right: 12, bottom: 0, left: 0 }}>
-          <defs>
-            <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="var(--chart-series-1)" stopOpacity={0.12} />
-              <stop offset="100%" stopColor="var(--chart-series-1)" stopOpacity={0} />
-            </linearGradient>
-          </defs>
-
-          <CartesianGrid
-            vertical={false}
-            stroke="var(--chart-grid)"
-            strokeWidth={1}
-          />
-          <XAxis
-            dataKey="label"
-            ticks={xTicks}
-            tickLine={false}
-            axisLine={false}
-            minTickGap={28}
-            interval="preserveStartEnd"
-            height={22}
-          />
-          <YAxis
-            tickLine={false}
-            axisLine={false}
-            width={56}
-            allowDecimals={false}
-            tickCount={4}
-            domain={[
-              0,
-              (dataMax: number) => (dataMax > 0 ? Math.ceil(dataMax * 1.1) : 1),
-            ]}
-          />
-          <ChartTooltip
-            cursor={{ stroke: "var(--border)", strokeWidth: 1 }}
-            content={<AnalyticsTooltip series={tooltipSeries} />}
-          />
-
-          {visibleSeries.map((entry, index) =>
-            index === 0 ? (
-              <Area
-                key={entry.key}
-                type="linear"
-                dataKey={entry.key}
-                name={entry.label}
-                stroke={entry.color}
-                strokeWidth={2}
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                fill={`url(#${gradientId})`}
-                dot={false}
-                activeDot={{
-                  r: 3.5,
-                  strokeWidth: 2,
-                  stroke: "var(--card)",
-                  fill: entry.color,
-                }}
-                connectNulls
-                isAnimationActive={!reduceMotion}
-                animationDuration={240}
-              />
-            ) : (
-              <Line
-                key={entry.key}
-                type="linear"
-                dataKey={entry.key}
-                name={entry.label}
-                stroke={entry.color}
-                strokeWidth={2}
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                dot={false}
-                activeDot={{
-                  r: 3.5,
-                  strokeWidth: 2,
-                  stroke: "var(--card)",
-                  fill: entry.color,
-                }}
-                connectNulls
-                isAnimationActive={!reduceMotion}
-                animationDuration={240}
-              />
-            ),
-          )}
-
-          {showCompare
-            ? visibleSeries
-                .filter((entry) => entry.priorKey)
-                .map((entry) => (
-                  <Line
-                    key={`${entry.key}Prior`}
-                    type="linear"
-                    dataKey={entry.priorKey}
-                    name={entry.priorLabel ?? `${entry.label} (previous)`}
-                    stroke="var(--muted-foreground)"
-                    strokeWidth={1}
-                    strokeDasharray="4 4"
-                    strokeOpacity={0.4}
-                    dot={false}
-                    activeDot={false}
-                    connectNulls
-                    isAnimationActive={!reduceMotion}
-                    animationDuration={240}
-                  />
-                ))
-            : null}
-        </ComposedChart>
-      </ChartContainer>
+      <SvgChart
+        data={data}
+        series={chartSeries}
+        ariaLabel={ariaLabel}
+        height={height}
+        integerTicks
+        yTickFormat={(value) => formatNumber(value)}
+        tooltipSeries={tooltipSeries}
+      />
 
       {series.length > 1 ? (
         <ChartSeriesToggles

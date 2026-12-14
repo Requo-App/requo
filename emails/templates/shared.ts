@@ -1,7 +1,11 @@
+import { getProductName } from "@/lib/config/identity";
+
+const productName = getProductName();
+
 export const emailBrand = {
-  appName: "Requo",
-  domain: process.env.EMAIL_DOMAIN?.trim() || "test.requo.app",
-  logoText: "Requo",
+  appName: productName,
+  domain: process.env.EMAIL_DOMAIN?.trim() || "example.com",
+  logoText: productName,
   primaryColor: "#008060",
   primaryTextColor: "#f4fffb",
   backgroundColor: "#f7f9f7",

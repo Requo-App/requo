@@ -33,21 +33,6 @@ export function persistUiScalePreference(
   );
 }
 
-export function clearPersistedUiScalePreference({
-  cookieKey = uiScaleCookieKey,
-  storageKey = uiScaleStorageKey,
-}: UiScalePersistenceOptions = {}) {
-  if (typeof window === "undefined") {
-    return;
-  }
-
-  try {
-    window.localStorage.removeItem(storageKey);
-  } catch {}
-
-  document.cookie = serializeUiScaleCookie(cookieKey, "", 0);
-}
-
 export function readPersistedUiScalePreference({
   cookieKey = uiScaleCookieKey,
   storageKey = uiScaleStorageKey,

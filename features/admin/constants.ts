@@ -169,4 +169,3 @@ export const ADMIN_PASSWORD_CONFIRM_TTL_SECONDS = 5 * 60;
  * Impersonation session duration passed to the Better Auth admin plugin
  * (seconds). Kept here so UI copy and the plugin config stay in sync.
  */
-export const ADMIN_IMPERSONATION_SESSION_DURATION_SECONDS = 60 * 60;

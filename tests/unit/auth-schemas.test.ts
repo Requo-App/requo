@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import {
   forgotPasswordSchema,
@@ -38,12 +38,8 @@ describe("features/auth/schemas", () => {
   });
 
   it("validates email-only input for magic links", () => {
-    expect(
-      magicLinkEmailSchema.safeParse({ email: "owner@example.com" }).success,
-    ).toBe(true);
-    expect(magicLinkEmailSchema.safeParse({ email: "bad" }).success).toBe(
-      false,
-    );
+    expect(magicLinkEmailSchema.safeParse({ email: "owner@example.com" }).success).toBe(true);
+    expect(magicLinkEmailSchema.safeParse({ email: "bad" }).success).toBe(false);
   });
 
   it("requires names on signup", () => {
@@ -55,9 +51,7 @@ describe("features/auth/schemas", () => {
     });
     expect(result.success).toBe(false);
     if (result.success) return;
-    expect(result.error.flatten().fieldErrors.firstName?.[0]).toBe(
-      "Enter your first name.",
-    );
+    expect(result.error.flatten().fieldErrors.firstName?.[0]).toBe("Enter your first name.");
   });
 
   it("accepts a matching password reset", () => {
@@ -77,9 +71,7 @@ describe("features/auth/schemas", () => {
     });
     expect(result.success).toBe(false);
     if (result.success) return;
-    expect(result.error.flatten().fieldErrors.confirmPassword?.[0]).toBe(
-      "Passwords must match.",
-    );
+    expect(result.error.flatten().fieldErrors.confirmPassword?.[0]).toBe("Passwords must match.");
   });
 
   it("rejects an empty reset token", () => {
@@ -90,15 +82,11 @@ describe("features/auth/schemas", () => {
     });
     expect(result.success).toBe(false);
     if (result.success) return;
-    expect(result.error.flatten().fieldErrors.token?.[0]).toBe(
-      "Reset token is required.",
-    );
+    expect(result.error.flatten().fieldErrors.token?.[0]).toBe("Reset token is required.");
   });
 
   it("validates forgot-password email input", () => {
-    expect(
-      forgotPasswordSchema.safeParse({ email: "owner@example.com" }).success,
-    ).toBe(true);
+    expect(forgotPasswordSchema.safeParse({ email: "owner@example.com" }).success).toBe(true);
     expect(forgotPasswordSchema.safeParse({ email: "" }).success).toBe(false);
   });
 });

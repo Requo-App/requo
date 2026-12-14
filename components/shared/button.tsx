@@ -1,5 +1,4 @@
 import type {
-  AnchorHTMLAttributes,
   ButtonHTMLAttributes,
   ComponentType,
   ReactNode,
@@ -52,17 +51,6 @@ export interface ButtonProps
   trailingIcon?: IconComponent;
   children?: ReactNode;
   ref?: Ref<HTMLButtonElement>;
-}
-
-export interface ButtonLinkProps
-  extends Omit<AnchorHTMLAttributes<HTMLAnchorElement>, "children"> {
-  variant?: ButtonVariant;
-  size?: ButtonSize;
-  iconOnly?: boolean;
-  leadingIcon?: IconComponent;
-  trailingIcon?: IconComponent;
-  children?: ReactNode;
-  ref?: Ref<HTMLAnchorElement>;
 }
 
 const buttonBase = [
@@ -188,40 +176,5 @@ export function Button({
 }
 
 /** Anchor counterpart to Button for navigational actions. */
-export function ButtonLink({
-  variant = "primary",
-  size = "medium",
-  iconOnly = false,
-  leadingIcon: Leading,
-  trailingIcon: Trailing,
-  children,
-  className,
-  ref,
-  ...props
-}: ButtonLinkProps) {
-  return (
-    <a
-      ref={ref}
-      className={cn(buttonVariants({ variant, size, iconOnly }), className)}
-      {...props}
-    >
-      {Leading ? <Leading className={buttonIconClasses[size]} aria-hidden /> : null}
-      {!iconOnly && children !== undefined && children !== null && (
-        <span className={buttonLabelClasses[size]}>{children}</span>
-      )}
-      {!iconOnly && Trailing ? (
-        <Trailing className={buttonIconClasses[size]} aria-hidden />
-      ) : null}
-    </a>
-  );
-}
 
 /** Style maps, exported for advanced composition and the dev Design Tuner. */
-export const buttonStyles = {
-  base: buttonBase,
-  size: buttonSizeClasses,
-  iconOnlySize: buttonIconOnlySizeClasses,
-  icon: buttonIconClasses,
-  label: buttonLabelClasses,
-  variant: buttonVariantClasses,
-};

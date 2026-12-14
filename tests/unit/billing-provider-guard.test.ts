@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 
 vi.mock("@/lib/env", () => ({
   env: {
@@ -7,10 +7,7 @@ vi.mock("@/lib/env", () => ({
   },
 }));
 
-import {
-  getBillingDriver,
-  isBillingProviderEnabled,
-} from "@/lib/deployment";
+import { getBillingDriver, isBillingProviderEnabled } from "@/lib/deployment";
 
 describe("billing provider selection", () => {
   it("only enables the provider selected by the billing driver", () => {

@@ -112,12 +112,3 @@ export interface ToolExecutionContext {
 /**
  * Tool metadata for authorization and gating
  */
-export interface ToolMetadata {
-  name: string;
-  description: string;
-  requiresConfirmation: boolean;
-  riskLevel: "low" | "high";
-  requiredPlan?: "pro" | "business";
-  requiredFeature?: string;
-  requiresPermission?: string;
-}

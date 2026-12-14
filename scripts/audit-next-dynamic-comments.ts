@@ -1,4 +1,4 @@
-#!/usr/bin/env tsx
+#!/usr/bin/env vpx
 /**
  * Audit: `next/dynamic` with `ssr: false` requires a comment
  *

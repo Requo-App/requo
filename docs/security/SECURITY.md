@@ -134,6 +134,16 @@ root [`SECURITY.md`](../../SECURITY.md).
   emits inline RSC flight scripts that cannot be hashed on static pages. A
   nonce would force dynamic rendering, disable PPR/CDN caching, and change the
   public SEO surface. Do not add nonces to public pages to tighten this policy.
+- Third-party CSP origins are conditional on their integrations: Turnstile only
+  when its site key is set, and
+  Vercel scripts only when analytics is enabled. Self-hosted operators may add
+  validated origins through `REQUO_CSP_SCRIPT_SRC`, `REQUO_CSP_CONNECT_SRC`,
+  `REQUO_CSP_FRAME_SRC`, `REQUO_CSP_STYLE_SRC`, and `REQUO_CSP_IMG_SRC`. Only
+  absolute `https:` origins are accepted (`wss:` for connect); wildcards,
+  `data:`, and `unsafe-eval` are rejected at startup. Have a security review
+  performed before adding a new origin. Config files must be readable but not
+  writable by the web process; secrets are referenced by environment-variable
+  name only and never stored in config.
 - The policy allows `script-src 'self' 'unsafe-inline'` and
   `style-src 'self' 'unsafe-inline'` because of those inline flight scripts and
   Next's inline CSS. This is a known residual XSS mitigation gap, not an
@@ -146,8 +156,7 @@ root [`SECURITY.md`](../../SECURITY.md).
 
 - Third-party origins are allowlisted only when the integration is configured,
   except for the fixed Turnstile origin below:
-  Crisp (`client.crisp.chat` / `client.relay.crisp.chat`, plus `blob:` workers
-  only when `CRISP_WEBSITE_ID` is configured), Supabase REST and
+  Supabase REST and
   Realtime origins derived from `NEXT_PUBLIC_SUPABASE_URL`, the S3 upload
   origin(s) derived from `S3_ENDPOINT`/`S3_BUCKET`/`S3_REGION` when the S3
   storage driver is selected, and the Sentry ingest origin derived from

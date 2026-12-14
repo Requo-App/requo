@@ -32,6 +32,7 @@ import { getAnalyticsBusinessMeta } from "@/features/analytics/queries";
 import { getBusinessHomePath } from "@/features/businesses/routes";
 import type { UpgradeActionProps } from "@/features/entitlements/types";
 import { getAppShellContext } from "@/lib/app-shell/context";
+import { getAnalyticsHistoryMonths } from "@/lib/config/limits";
 import { canViewBusinessAnalytics } from "@/lib/business-members";
 import { hasFeatureAccess } from "@/lib/plans";
 import { createNoIndexMetadata } from "@/lib/seo/site";
@@ -115,6 +116,7 @@ async function AnalyticsToolbarRegion({ params, searchParams }: AnalyticsPagePro
   const to = firstValue(resolvedSearchParams.to);
   const window = resolveAnalyticsWindow({
     plan,
+    planHistoryMonths: getAnalyticsHistoryMonths(plan),
     range: firstValue(resolvedSearchParams.range),
     from,
     to,
@@ -176,6 +178,7 @@ async function AnalyticsContentRegion({ params, searchParams }: AnalyticsPagePro
   const compare = firstValue(resolvedSearchParams.compare);
   const window = resolveAnalyticsWindow({
     plan,
+    planHistoryMonths: getAnalyticsHistoryMonths(plan),
     range: firstValue(resolvedSearchParams.range),
     from: firstValue(resolvedSearchParams.from),
     to: firstValue(resolvedSearchParams.to),

@@ -22,7 +22,6 @@ import { getBusinessPackCacheTags } from "@/lib/cache/business-tags";
 import { db } from "@/lib/db/client";
 import {
   packRecipes,
-  type PackRecipe,
   type PackRecipeKind,
 } from "@/lib/db/schema";
 import { packRecipeKinds } from "@/lib/db/schema/pack-recipes";
@@ -350,5 +349,4 @@ export async function activateRecipeVersionForBusiness(input: {
   }
 }
 
-export type { PackRecipe };
 export { packRecipeKinds };

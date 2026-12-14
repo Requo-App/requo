@@ -1,5 +1,3 @@
-import { CrispChatWidgetServer } from "@/components/integrations/crisp/crisp-chat-widget-server";
-
 export default function MarketingLayout({
   children,
 }: {
@@ -8,7 +6,6 @@ export default function MarketingLayout({
   return (
     <div className="font-scope-geist relative isolate min-h-screen bg-background">
       {children}
-      <CrispChatWidgetServer />
     </div>
   );
 }

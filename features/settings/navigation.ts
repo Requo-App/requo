@@ -100,13 +100,6 @@ export function getUnifiedSettingsNavigation(
   ];
 }
 
-export function getDefaultBusinessSettingsSection(role: BusinessMemberRole) {
-  if (canManageBusinessAdministration(role)) {
-    return "general" as const;
-  }
-
-  return "notifications" as const;
-}
 
 export function getDefaultBusinessSettingsPath(
   slug: string,

@@ -1,4 +1,4 @@
-#!/usr/bin/env tsx
+#!/usr/bin/env vpx
 /**
  * Audit: instant-navigation progressive data loading.
  *
@@ -36,27 +36,11 @@ import { access } from "node:fs/promises";
 import path from "node:path";
 
 import { escapeHatchRegistry } from "../lib/instant-navigation/escape-hatch-registry";
-import {
-  IN_SCOPE_ROUTES,
-  validateEscapeHatch,
-} from "../lib/instant-navigation/escape-hatches";
-import {
-  exitIfOffenders,
-  lineOf,
-  readText,
-  relPath,
-  ROOT,
-  walk,
-  type Offender,
-} from "./audit-lib";
+import { IN_SCOPE_ROUTES, validateEscapeHatch } from "../lib/instant-navigation/escape-hatches";
+import { exitIfOffenders, lineOf, readText, relPath, ROOT, walk, type Offender } from "./audit-lib";
 import { auditEscapeHatchRegistry } from "./instant-navigation/escape-hatch-audit";
-import {
-  findLegacyInstantExport,
-  inspectInstantExport,
-} from "./instant-navigation/instant-export";
-import {
-  findInstantScopeDrift,
-} from "./instant-navigation/instant-scope";
+import { findLegacyInstantExport, inspectInstantExport } from "./instant-navigation/instant-export";
+import { findInstantScopeDrift } from "./instant-navigation/instant-scope";
 
 const APP_DIR = path.join(ROOT, "app");
 const REGISTRY_FILE = "lib/instant-navigation/escape-hatch-registry.ts";
@@ -91,10 +75,7 @@ async function main(): Promise<void> {
   const offenders: Offender[] = [];
 
   // Rule 1: no legacy exports anywhere under app/.
-  const appFiles = await walk(
-    APP_DIR,
-    (_abs, rel) => rel.endsWith(".tsx") || rel.endsWith(".ts"),
-  );
+  const appFiles = await walk(APP_DIR, (_abs, rel) => rel.endsWith(".tsx") || rel.endsWith(".ts"));
   for (const file of appFiles) {
     const source = await readText(file);
     const legacy = findLegacyInstantExport(source, relPath(file));
@@ -110,18 +91,14 @@ async function main(): Promise<void> {
 
   // Rule 2 (scope completeness): every page that declares `instant` must be
   // in the rollout scope, or the per-route rules below never see it.
-  const pageFiles = await walk(APP_DIR, (_abs, rel) =>
-    rel.endsWith("page.tsx"),
-  );
+  const pageFiles = await walk(APP_DIR, (_abs, rel) => rel.endsWith("page.tsx"));
   for (const file of pageFiles) {
     const source = await readText(file);
     const inspection = inspectInstantExport(source, relPath(file));
 
     if (inspection.state === "missing") continue;
 
-    const drift = findInstantScopeDrift([
-      { route: relPath(file), inspection },
-    ]);
+    const drift = findInstantScopeDrift([{ route: relPath(file), inspection }]);
     for (const message of drift) {
       offenders.push({
         file: relPath(file),
@@ -152,11 +129,7 @@ async function main(): Promise<void> {
     if (inspection.state !== "enabled") {
       const idx = source.search(/export\s+default\b/);
       const line =
-        inspection.state !== "missing"
-          ? inspection.line
-          : idx === -1
-            ? 1
-            : lineOf(source, idx);
+        inspection.state !== "missing" ? inspection.line : idx === -1 ? 1 : lineOf(source, idx);
       offenders.push({
         file: route,
         line,
@@ -193,10 +166,7 @@ async function main(): Promise<void> {
 
   // Governance: validate the whole escape-hatch registry, not just the first
   // active entry selected for a route.
-  for (const message of auditEscapeHatchRegistry(
-    escapeHatchRegistry,
-    new Date(),
-  )) {
+  for (const message of auditEscapeHatchRegistry(escapeHatchRegistry, new Date())) {
     offenders.push({ file: REGISTRY_FILE, line: 1, message });
   }
 

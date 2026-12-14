@@ -1,4 +1,4 @@
-import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { eq } from "drizzle-orm";
 
 vi.mock("@/lib/ai/embeddings", () => ({
@@ -40,21 +40,14 @@ vi.mock("next/cache", () => ({
   updateTag: vi.fn(),
 }));
 
-import {
-  deleteKnowledgeEntry,
-  updateKnowledgeEntry,
-} from "@/features/knowledge/mutations";
+import { deleteKnowledgeEntry, updateKnowledgeEntry } from "@/features/knowledge/mutations";
 import {
   deleteKnowledgeFileForBusiness,
   knowledgeFileFailureReasons,
   processKnowledgeFile,
 } from "@/features/knowledge/processing";
 import { listBusinessKnowledgeFiles } from "@/features/knowledge/queries";
-import {
-  businessKnowledgeChunks,
-  businessKnowledgeFiles,
-  knowledgeEntries,
-} from "@/lib/db/schema";
+import { businessKnowledgeChunks, businessKnowledgeFiles, knowledgeEntries } from "@/lib/db/schema";
 
 import { closeTestDb, testDb } from "@/tests/support/db";
 import {

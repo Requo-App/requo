@@ -33,4 +33,3 @@ export const assistantTools = {
   send_quote: sendQuoteTool,
 };
 
-export type AssistantTools = typeof assistantTools;

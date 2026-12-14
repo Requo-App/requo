@@ -12,10 +12,13 @@ export function getCachedPageWindow(currentPage: number, totalPages: number) {
     return Array.from({ length: totalPages }, (_, index) => index + 1);
   }
 
-  const pages = new Set<number>([currentPage]);
+  // Callers clamp today; clamp here too so the window never contains a
+  // page outside [1, totalPages] (page 0 / negatives / beyond-the-end).
+  const clampedPage = Math.min(Math.max(currentPage, 1), totalPages);
+  const pages = new Set<number>([clampedPage]);
 
   for (let offset = 1; offset <= BACKWARD_PAGE_CACHE_WINDOW; offset += 1) {
-    const page = currentPage - offset;
+    const page = clampedPage - offset;
 
     if (page >= 1) {
       pages.add(page);
@@ -23,7 +26,7 @@ export function getCachedPageWindow(currentPage: number, totalPages: number) {
   }
 
   for (let offset = 1; offset <= FORWARD_PAGE_CACHE_WINDOW; offset += 1) {
-    const page = currentPage + offset;
+    const page = clampedPage + offset;
 
     if (page <= totalPages) {
       pages.add(page);

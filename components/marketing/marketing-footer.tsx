@@ -2,6 +2,7 @@ import Link from "next/link";
 
 import { BrandMark } from "@/components/shared/brand-mark";
 import { legalPages } from "@/features/legal/legal-pages";
+import { getHelpCenterUrl } from "@/lib/config/identity";
 import { isBillingEnabled } from "@/lib/deployment";
 
 function XIcon({ className }: { className?: string }) {
@@ -59,6 +60,8 @@ type FooterColumn = {
   links: FooterLink[];
 };
 
+const helpCenterUrl = getHelpCenterUrl();
+
 const footerColumns: FooterColumn[] = [
   {
     title: "Platform",
@@ -91,8 +94,12 @@ const footerColumns: FooterColumn[] = [
       { label: "Why Requo", href: "/#why-requo" },
       { label: "How it works", href: "/#workflow" },
       { label: "FAQ", href: "/#faq" },
+      { label: "Help & support", href: "/help" },
       { label: "Pricing", href: "/pricing" },
       { label: "About", href: "/about" },
+      ...(helpCenterUrl
+        ? [{ label: "Documentation", href: helpCenterUrl, external: true }]
+        : []),
     ],
   },
   {

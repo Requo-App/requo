@@ -52,7 +52,6 @@ export const emailOutboxStatusEnum = pgEnum("email_outbox_status", [
 ]);
 
 export const emailAttemptStatuses = ["success", "failed"] as const;
-export type EmailAttemptStatus = (typeof emailAttemptStatuses)[number];
 
 export const emailAttemptStatusEnum = pgEnum("email_attempt_status", [
   ...emailAttemptStatuses,

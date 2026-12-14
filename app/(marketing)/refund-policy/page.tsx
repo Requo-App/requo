@@ -8,6 +8,9 @@ import {
   buildBreadcrumbsForPathname,
   getBreadcrumbListStructuredData,
 } from "@/lib/seo/structured-data";
+import { enforceLegalRoute } from "@/lib/config/gating";
+import { LegalExternalLink } from "@/features/legal/components/legal-external-link";
+import { LegalNotConfigured } from "@/features/legal/components/legal-not-configured";
 
 export const metadata: Metadata = createPageMetadata({
   description:
@@ -16,7 +19,18 @@ export const metadata: Metadata = createPageMetadata({
   title: "Refund Policy",
 });
 
-export default async function RefundPage() {
+export default function RefundPage() {
+  const legalBehavior = enforceLegalRoute("privacy");
+  if (legalBehavior.kind === "not-configured") {
+    return <LegalNotConfigured title="Refund Policy" />;
+  }
+  if (legalBehavior.kind === "external") {
+    return <LegalExternalLink title="Refund Policy" url={legalBehavior.url} />;
+  }
+  return <CachedRefundPage  />;
+}
+
+async function CachedRefundPage() {
   "use cache";
   cacheLife("hours");
 

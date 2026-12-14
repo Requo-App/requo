@@ -2,12 +2,8 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { AppRouterContext } from "next/dist/shared/lib/app-router-context.shared-runtime";
 import { PathnameContext } from "next/dist/shared/lib/hooks-client-context.shared-runtime";
 import { notFound } from "next/navigation";
-import {
-  Component,
-  type ComponentProps,
-  type ReactNode,
-} from "react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { Component, type ComponentProps, type ReactNode } from "react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import {
   RegionErrorBoundary,
@@ -21,10 +17,7 @@ import {
  * when the user navigates to another record.
  */
 
-class OuterBoundary extends Component<
-  { children: ReactNode },
-  { error: unknown }
-> {
+class OuterBoundary extends Component<{ children: ReactNode }, { error: unknown }> {
   state = { error: null as unknown };
 
   static getDerivedStateFromError(error: unknown) {
@@ -117,9 +110,7 @@ describe("RegionErrorBoundary", () => {
 
     render(
       <AppRouterContext.Provider
-        value={{ refresh } as unknown as ComponentProps<
-          typeof AppRouterContext.Provider
-        >["value"]}
+        value={{ refresh } as unknown as ComponentProps<typeof AppRouterContext.Provider>["value"]}
       >
         <RegionErrorBoundary fallback={<Fallback />}>
           <Boom />

@@ -197,6 +197,49 @@ sites; in-app/push equivalents remain authoritative.
 - Subscribe the webhook to subscription.* and order.* events (see `docs/setup/billing.md` for the full list). Refunds happen in the Polar customer portal; refund.* events fall through as `ignored` post-refactor.
 - Read `docs/setup/billing.md` before enabling live checkout. The "Production cutover" section there documents the full sandbox→production switch step by step, including pre-cutover checks, env replacement order, post-deploy verification, and the rollback path.
 
+## Response Compression (Brotli)
+
+Decision (2026-12-10): brotli terminates at the serving edge, never in
+app code. `next start` only gzip-compresses, and brotli measured
+54-68% smaller than gzip on the oversized SSR HTML of `/`, `/pricing`,
+and `/login` (WSL production build, loopback; bodies integrity-verified
+by decompression — see `docs/engineering/property-invariants.md`).
+TTFB was unchanged within noise: the win is transfer bytes on real
+networks, not server time.
+
+- **Vercel (production path):** compression terminates at the Vercel
+  edge. Do not run `scripts/brotli-proxy.mjs` there — it is a
+  self-host proxy and does not apply to Vercel serving. `/pricing`
+  carries `Cache-Control: public, s-maxage=60` (see `next.config.ts`)
+  so the edge may cache it; `/login` stays `private, no-store` by
+  explicit policy (session-dependent shell) and is never shared-cached.
+  Owner verification after deploy (not run from the dev environment):
+  `curl -sI -H 'Accept-Encoding: br' https://<your-domain>/pricing`
+  and confirm a brotli (or at minimum gzip) `Content-Encoding`, and
+  repeat against `/` and `/login` expecting no shared-cache hit on
+  `/login`.
+- **Self-host (non-Vercel):** run the included caching proxy in front
+  of the origin and expose only the proxy port:
+
+  ```bash
+  npm run build
+  npm run start:app        # origin, default :3000
+  PORT=3101 ORIGIN=http://127.0.0.1:3000 npm run start:proxy
+  ```
+
+  The proxy (`scripts/brotli-proxy.mjs`, unit-tested in
+  `tests/unit/brotli-proxy.test.ts`) brotli-compresses publicly
+  cacheable responses once per URL+country (60s TTL, 256 entries /
+  64MB bound) and hard-bypasses Cookie/Authorization requests,
+  non-GET, and `private`/`no-store`/`Set-Cookie` responses. Measured
+  in WSL (loopback): `/` 230,222B gzip → 107,924B brotli; `/pricing`
+  287,024B → 93,489B (cache hits ~2ms locally); `/login` bypassed
+  untouched. It forwards `x-vercel-ip-country`/`cf-ipcountry` to the
+  origin and keys its cache by country, so each country's display
+  currency on `/pricing` is cached separately.
+- Prefer a CDN/front proxy with brotli + cache where available; the
+  included proxy is the self-host fallback, sized for a single node.
+
 ## Rollout Order
 
 1. Provision the database and set `DATABASE_URL` plus `DATABASE_MIGRATION_URL`.

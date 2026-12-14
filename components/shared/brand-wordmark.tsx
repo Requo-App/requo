@@ -1,3 +1,6 @@
+"use client";
+
+import { useBrand } from "@/components/providers/brand-provider";
 import { cn } from "@/lib/utils";
 
 type BrandWordmarkProps = {
@@ -14,6 +17,8 @@ export function BrandWordmark({
   className,
   size = "default",
 }: BrandWordmarkProps) {
+  const { productName } = useBrand();
+
   return (
     <span
       className={cn(
@@ -22,7 +27,7 @@ export function BrandWordmark({
         className,
       )}
     >
-      Requo
+      {productName}
     </span>
   );
 }

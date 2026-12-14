@@ -5,7 +5,7 @@
  * be part of the measure — otherwise a business that leaves inquiries
  * unanswered reads as fast on this number.
  */
-import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { eq } from "drizzle-orm";
 
 vi.mock("@/lib/db/client", async () => {
@@ -74,11 +74,7 @@ describe("analytics first response", () => {
       createdAt: new Date("2026-02-10T05:00:00.000Z"),
     });
 
-    const metric = await getFirstResponseMetric(
-      ids.businessId,
-      windowStart,
-      windowEnd,
-    );
+    const metric = await getFirstResponseMetric(ids.businessId, windowStart, windowEnd);
 
     expect(metric.total).toBe(2);
     expect(metric.answered).toBe(1);
@@ -98,11 +94,7 @@ describe("analytics first response", () => {
       createdAt: new Date("2026-02-10T05:00:00.000Z"),
     });
 
-    const metric = await getFirstResponseMetric(
-      ids.businessId,
-      windowStart,
-      windowEnd,
-    );
+    const metric = await getFirstResponseMetric(ids.businessId, windowStart, windowEnd);
 
     expect(metric.total).toBe(2);
     expect(metric.answered).toBe(0);
@@ -121,11 +113,7 @@ describe("analytics first response", () => {
       createdAt: new Date("2026-02-10T05:00:00.000Z"),
     });
 
-    const metric = await getFirstResponseMetric(
-      ids.businessId,
-      windowStart,
-      windowEnd,
-    );
+    const metric = await getFirstResponseMetric(ids.businessId, windowStart, windowEnd);
 
     expect(metric.answered).toBe(0);
     expect(metric.total).toBe(2);

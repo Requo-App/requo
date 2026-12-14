@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import {
   aiDraftAllowanceLabels,
@@ -29,15 +29,9 @@ describe("plan catalog", () => {
   });
 
   it("uses the approved AI drafting allowance labels", () => {
-    expect(aiDraftAllowanceLabels.free).toBe(
-      "About 10 AI quote drafts per month",
-    );
-    expect(aiDraftAllowanceLabels.pro).toBe(
-      "About 50 AI quote drafts per month",
-    );
-    expect(aiDraftAllowanceLabels.business).toBe(
-      "About 165 AI quote drafts per month",
-    );
+    expect(aiDraftAllowanceLabels.free).toBe("About 10 AI quote drafts per month");
+    expect(aiDraftAllowanceLabels.pro).toBe("About 50 AI quote drafts per month");
+    expect(aiDraftAllowanceLabels.business).toBe("About 165 AI quote drafts per month");
     expect(aiDraftingClarification).toContain("varies by the action");
     expect(annualBillingPromoCopy).toBe("Two months free");
   });
@@ -57,17 +51,11 @@ describe("plan catalog", () => {
     const team = pricingComparison[3].features;
 
     const liveForms = core.find((row) => row.label === "Live services");
-    expect(liveForms?.free).toBe(
-      getUsageLimit("free", "liveServicesPerBusiness"),
-    );
-    expect(liveForms?.pro).toBe(
-      getUsageLimit("pro", "liveServicesPerBusiness"),
-    );
+    expect(liveForms?.free).toBe(getUsageLimit("free", "liveServicesPerBusiness"));
+    expect(liveForms?.pro).toBe(getUsageLimit("pro", "liveServicesPerBusiness"));
     expect(liveForms?.business).toBe("Unlimited");
 
-    const sends = time.find(
-      (row) => row.label === "Requo email sends per month",
-    );
+    const sends = time.find((row) => row.label === "Requo email sends per month");
     expect(sends?.free).toBe(20);
     expect(sends?.business).toBe(500);
 

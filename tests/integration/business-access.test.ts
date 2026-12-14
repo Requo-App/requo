@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { eq } from "drizzle-orm";
 
 const authState = vi.hoisted(() => ({
@@ -198,9 +198,7 @@ describe("business access control", () => {
 
     authState.currentUserId = ids.outsiderUserId;
 
-    const outsiderContext = await getBusinessRequestContextForSlug(
-      ids.businessSlug,
-    );
+    const outsiderContext = await getBusinessRequestContextForSlug(ids.businessSlug);
 
     expect(outsiderContext).toBeNull();
   });
@@ -240,10 +238,7 @@ describe("business access control", () => {
     try {
       const [businessContext, archivedBusinessContext] = await Promise.all([
         getBusinessContextForMembershipSlug(ids.ownerUserId, ids.businessSlug),
-        getBusinessContextForMembershipSlug(
-          ids.ownerUserId,
-          ids.archivedBusinessSlug,
-        ),
+        getBusinessContextForMembershipSlug(ids.ownerUserId, ids.archivedBusinessSlug),
       ]);
 
       expect(businessContext?.business.plan).toBe("business");

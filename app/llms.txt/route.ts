@@ -2,71 +2,69 @@ import { NextResponse } from "next/server";
 
 import { getPlanPriceLabel } from "@/lib/billing/plans";
 import { planCatalog, proTrialSummary } from "@/lib/plans/catalog";
+import { getIdentity } from "@/lib/config/identity";
+import { isMarketingEnabled } from "@/lib/config/features";
 import { isBillingEnabled } from "@/lib/deployment";
 import { planTiers } from "@/lib/plans/plans";
 
-const planLines = planTiers
-  .map((plan) => {
-    const entry = planCatalog[plan];
-    const price =
-      plan === "free"
-        ? "Free for one business"
-        : `${getPlanPriceLabel(plan, "USD", "monthly")} or ${getPlanPriceLabel(
-            plan,
-            "USD",
-            "yearly",
-          )} per business in USD`;
+function buildLlmsContent() {
+  const identity = getIdentity();
+  const name = identity.productName;
 
-    return `- ${entry.label}: ${price}. ${entry.description} Includes: ${entry.highlights.join("; ")}.`;
-  })
-  .join("\n");
+  const planLines = planTiers
+    .map((plan) => {
+      const entry = planCatalog[plan];
+      const price =
+        plan === "free"
+          ? "Free for one business"
+          : `${getPlanPriceLabel(plan, "USD", "monthly")} or ${getPlanPriceLabel(
+              plan,
+              "USD",
+              "yearly",
+            )} per business in USD`;
 
-const llmsContent = `# Requo
+      return `- ${entry.label}: ${price}. ${entry.description} Includes: ${entry.highlights.join("; ")}.`;
+    })
+    .join("\n");
 
-Requo is inquiry, quote, and invoice management software for service businesses.
+  const pages = isMarketingEnabled()
+    ? `- Solutions, features, comparisons, guides, and about pages are available.\n`
+    : "";
+  const plans = isBillingEnabled()
+    ? `\n## Plans\n\n${proTrialSummary}. When the trial ends, the business returns to Free and its data stays available.\n${planLines}\n\nAnnual billing includes two months free. Paid subscriptions are billed per business in the fixed local currency shown at checkout.\n`
+    : "";
 
-## What Requo does
+  return `# ${name}
+
+${identity.description}
+
+## What ${name} does
 
 - Capture inquiries through public service pages, manual entry, or a customer-facing Agent.
 - Create professional quotes with a quote library, pricing entries, templates, and AI-assisted drafting.
 - Share quotes by public link or email and track viewed, accepted, rejected, expired, and voided status.
 - Convert an accepted quote into an invoice, send it, and record manual payments until it is paid.
-- Create follow-up reminders for inquiries and quotes; Pro and Business can send automatic follow-up emails.
-- Review conversion and workflow analytics, scheduled reports, and CSV exports.
-- Use the Assistant to search business data and perform supported inquiry and quote operations.
-
-## Plans
-
-${proTrialSummary}. When the trial ends, the business returns to Free and its data stays available.
-${planLines}
-
-Annual billing includes two months free. Paid subscriptions are billed per business in the fixed local currency shown at checkout. Local pricing is available in USD, PHP, GBP, CAD, AUD, EUR, NZD, SGD, AED, INR, and ZAR; other countries use USD. The checkout total includes or adds tax based on the billing country.
-
+- Review conversion and workflow analytics and CSV exports.
+${pages}${plans}
 ## Key pages
 
-- Home: /
-- Pricing: /pricing (machine-readable: /pricing.md)
-- Solutions hub: /solutions
-- Solutions: /solutions/contractors-home-services, /solutions/professional-it-services, /solutions/creative-marketing, /solutions/photo-video, /solutions/events-rentals, /solutions/custom-fabrication-signage
-- Features: /features/inquiries, /features/quotes, /features/follow-ups, /features/ai, /features/invoices, /features/analytics
-- About: /about
-- Compare: /compare/spreadsheets, /compare/job-management-software
-- Guide: /guides/inquiry-to-accepted-quote
-- Security: /security
-- Legal: /privacy, /terms, /refund-policy, /legal/dpa, /subprocessors
+- Sign in: /login
+- Create account: /signup
 - Public inquiry pages: /inquire/[slug]
 - Public customer Agent: /b/[slug]/chat
 `;
+}
 
 export function GET() {
-  if (!isBillingEnabled()) {
+  const identity = getIdentity();
+  if (!isBillingEnabled() || !isMarketingEnabled()) {
     return new NextResponse(
-      "# Requo\n\nThis is an independently operated Requo installation. Requo is inquiry, quote, and invoice management software for service businesses. Product documentation: https://github.com/marrrkkk/requo\n",
+      `# ${identity.productName}\n\n${identity.description}\n\nThis is an independently operated installation. Product documentation: https://github.com/marrrkkk/requo\n`,
       { headers: { "Content-Type": "text/plain; charset=utf-8" } },
     );
   }
 
-  return new NextResponse(llmsContent, {
+  return new NextResponse(buildLlmsContent(), {
     headers: { "Content-Type": "text/plain; charset=utf-8" },
   });
 }

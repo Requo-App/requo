@@ -295,20 +295,6 @@ export async function revokeAccountSessionAction(
   }
 }
 
-export async function revokeAllAccountSessionsAction() {
-  await requireUser();
-
-  try {
-    await auth.api.revokeSessions({
-      headers: await headers(),
-    });
-  } catch (error) {
-    console.error("Failed to revoke all sessions.", error);
-  }
-
-  redirect("/login");
-}
-
 export async function deleteAccountAction(
   prevState: AccountDeleteActionState = initialDeleteState,
   formData: FormData,

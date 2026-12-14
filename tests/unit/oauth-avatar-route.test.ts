@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 const mocks = vi.hoisted(() => ({
   fetchAvatar: vi.fn(),
@@ -10,8 +10,7 @@ vi.mock("@/lib/auth/session", () => ({
 }));
 
 vi.mock("@/features/account/oauth-avatar", async (importOriginal) => {
-  const actual =
-    await importOriginal<typeof import("@/features/account/oauth-avatar")>();
+  const actual = await importOriginal<typeof import("@/features/account/oauth-avatar")>();
 
   return { ...actual, fetchOAuthAvatar: mocks.fetchAvatar };
 });

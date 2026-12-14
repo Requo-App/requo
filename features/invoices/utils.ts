@@ -1,6 +1,7 @@
 import type { StatusTone } from "@/components/shared/status-badge";
 import { formatQuoteMoney, getTodayUtcDateString } from "@/features/quotes/utils";
 import type { InvoiceStatus, PaymentMethod } from "@/features/invoices/types";
+import { addCalendarDays } from "@/lib/calendar";
 
 export { formatQuoteMoney };
 
@@ -36,11 +37,8 @@ export function parseMoneyToCents(value: unknown): number {
   return Number.isSafeInteger(result) ? result : Number.NaN;
 }
 
-export function addDays(dateString: string, days: number) {
-  const date = new Date(`${dateString}T00:00:00.000Z`);
-  date.setUTCDate(date.getUTCDate() + days);
-  return date.toISOString().slice(0, 10);
-}
+/** Whole calendar days after `dateString` — identical logic lives in lib/calendar. */
+export const addDays = addCalendarDays;
 
 export function calculateInvoicePaymentState({
   totalInCents,

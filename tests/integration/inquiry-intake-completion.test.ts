@@ -1,4 +1,4 @@
-import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { and, eq, like } from "drizzle-orm";
 
 vi.mock("@/lib/db/client", async () => {
@@ -195,15 +195,8 @@ describe("historical inquiry intake completion", () => {
     const activities = await testDb
       .select({ type: activityLogs.type })
       .from(activityLogs)
-      .where(
-        and(
-          eq(activityLogs.businessId, businessId),
-          eq(activityLogs.inquiryId, inquiryId),
-        ),
-      );
-    expect(activities.map((row) => row.type)).toContain(
-      "inquiry.intake_completed",
-    );
+      .where(and(eq(activityLogs.businessId, businessId), eq(activityLogs.inquiryId, inquiryId)));
+    expect(activities.map((row) => row.type)).toContain("inquiry.intake_completed");
   }, 30_000);
 
   it("still matches snapshots written with the legacy critical-field id", async () => {
@@ -244,12 +237,8 @@ describe("historical inquiry intake completion", () => {
       updatedAt: now,
     });
 
-    expect(
-      await listCriticalIntakeGaps({ businessId, inquiryId }),
-    ).toEqual([]);
-    expect(
-      await evaluateIntakeReadiness({ businessId, inquiryId }),
-    ).toMatchObject({ ready: true });
+    expect(await listCriticalIntakeGaps({ businessId, inquiryId })).toEqual([]);
+    expect(await evaluateIntakeReadiness({ businessId, inquiryId })).toMatchObject({ ready: true });
   }, 30_000);
 
   it("does not update another business's inquiry", async () => {
@@ -289,10 +278,7 @@ describe("historical inquiry intake completion", () => {
       .select({ id: activityLogs.id })
       .from(activityLogs)
       .where(
-        and(
-          eq(activityLogs.businessId, second.businessId),
-          eq(activityLogs.inquiryId, inquiryId),
-        ),
+        and(eq(activityLogs.businessId, second.businessId), eq(activityLogs.inquiryId, inquiryId)),
       );
     expect(activities).toHaveLength(0);
   }, 30_000);

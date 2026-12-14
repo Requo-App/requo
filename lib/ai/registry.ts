@@ -6,124 +6,116 @@ import { createOpenRouter } from "@openrouter/ai-sdk-provider";
 import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
 import { createProviderRegistry } from "ai";
 
-import {
-  env,
-  isGroqConfigured,
-  isGeminiConfigured,
-  isOpenRouterConfigured,
-  isCloudflareAiConfigured,
-  isNvidiaNimConfigured,
-} from "@/lib/env";
-import {
-  getCustomProviderConfig,
-  isCustomAiConfigured,
-} from "@/lib/ai/custom-provider";
+import { getAiProviders, isAiProviderConfigured } from "@/lib/config/ai";
+import type { AiProvider } from "@/lib/config/schema";
 
 // ---------------------------------------------------------------------------
 // AI Provider Registry — Vercel AI SDK
 //
-// Central provider management following the official Vercel AI SDK pattern.
-// All providers are registered here and accessed via string IDs:
-//   registry.languageModel("groq:model-name")
-//
-// Providers are free-tier-first and wired in this order:
-//   Groq → Gemini → Cloudflare Workers AI → NVIDIA NIM → OpenRouter
-//
-// Self-hosted deployments may additionally register a `custom`
-// OpenAI-compatible endpoint. It is intentionally unavailable in Cloud mode.
-//
-// NVIDIA NIM is a deliberate production exception: its hosted endpoints are
-// documented for prototyping/development, but Requo production routing was
-// explicitly configured to include them. See `lib/ai/catalog.ts` and
-// `docs/setup/ai-provider-limits.md`.
-//
-// `lib/ai/catalog.ts` is the routing allowlist. Every identifier a routing
-// profile names must exist there, so adding a provider here without a
-// catalog entry cannot route traffic to a paid model.
+// Providers are built from resolved configuration (`config/ai.catalog.json`
+// plus overrides). Built-in SDK adapters are selected by provider kind;
+// `openai-compatible` covers OpenAI, Ollama, vLLM, LiteLLM, gateways, and
+// Cloudflare Workers AI. Legacy named exports (`groq`, `google`, ...) are kept
+// for callers that need a specific adapter instance.
 // ---------------------------------------------------------------------------
 
-// ── Provider instances (only created if configured) ───────────────────────
+type AnyProvider = ReturnType<typeof createGroq> | ReturnType<typeof createOpenAICompatible> | ReturnType<typeof createGoogleGenerativeAI> | ReturnType<typeof createOpenRouter>;
 
-const groq = isGroqConfigured
-  ? createGroq({ apiKey: env.GROQ_API_KEY })
-  : null;
+function readApiKey(provider: AiProvider): string | undefined {
+  if (!provider.apiKeyEnv) return undefined;
+  const value = process.env[provider.apiKeyEnv]?.trim();
+  return value || undefined;
+}
 
-const google = isGeminiConfigured
-  ? createGoogleGenerativeAI({ apiKey: env.GEMINI_API_KEY })
-  : null;
+function resolveHeaders(provider: AiProvider): Record<string, string> {
+  const headers: Record<string, string> = { ...provider.headers };
+  // Built-in adapters keep their historical Authorization header construction.
+  if (provider.id === "cloudflare") {
+    const token = process.env.CLOUDFLARE_API_TOKEN;
+    if (token) headers.Authorization = `Bearer ${token}`;
+  }
+  if (provider.id === "nvidia") {
+    const token = process.env.NVIDIA_NIM_API_KEY;
+    if (token) headers.Authorization = `Bearer ${token}`;
+  }
+  return headers;
+}
 
-const openrouter = isOpenRouterConfigured
-  ? createOpenRouter({ apiKey: process.env.OPENROUTER_API_KEY })
-  : null;
+function resolveBaseUrl(provider: AiProvider): string | undefined {
+  if (provider.baseUrl) return provider.baseUrl;
+  // Legacy AI_CUSTOM_* simple mode supplies the endpoint via env.
+  if (provider.id === "custom") {
+    const base = process.env.AI_CUSTOM_BASE_URL?.trim();
+    if (base) return base;
+  }
+  // Historical built-in Cloudflare URL (Account ID is supplied via env).
+  if (provider.id === "cloudflare") {
+    const accountId = process.env.CLOUDFLARE_ACCOUNT_ID;
+    if (accountId) {
+      return `https://api.cloudflare.com/client/v4/accounts/${accountId}/ai/v1`;
+    }
+  }
+  return undefined;
+}
 
-const cloudflare = isCloudflareAiConfigured
-  ? createOpenAICompatible({
-      name: "cloudflare",
-      baseURL: `https://api.cloudflare.com/client/v4/accounts/${env.CLOUDFLARE_ACCOUNT_ID}/ai/v1`,
-      headers: {
-        Authorization: `Bearer ${env.CLOUDFLARE_API_TOKEN}`,
-      },
-    })
-  : null;
+function buildAdapter(provider: AiProvider): AnyProvider | null {
+  const apiKey = readApiKey(provider);
+  switch (provider.kind) {
+    case "groq":
+      return apiKey ? createGroq({ apiKey }) : null;
+    case "google":
+      return apiKey ? createGoogleGenerativeAI({ apiKey }) : null;
+    case "openrouter":
+      return apiKey ? createOpenRouter({ apiKey }) : null;
+    case "openai-compatible": {
+      const baseURL = resolveBaseUrl(provider);
+      if (!baseURL) return null;
+      const headers = resolveHeaders(provider);
+      return createOpenAICompatible({
+        name: provider.id,
+        baseURL,
+        ...(apiKey ? { apiKey } : {}),
+        ...(Object.keys(headers).length > 0 ? { headers } : {}),
+      });
+    }
+    case "cloudflare": {
+      const baseURL = resolveBaseUrl(provider);
+      if (!baseURL) return null;
+      const headers = resolveHeaders(provider);
+      return createOpenAICompatible({
+        name: provider.id,
+        baseURL,
+        ...(headers.Authorization ? { headers } : {}),
+      });
+    }
+    default:
+      return null;
+  }
+}
 
-const nvidia = isNvidiaNimConfigured
-  ? createOpenAICompatible({
-      name: "nvidia",
-      baseURL: "https://integrate.api.nvidia.com/v1",
-      headers: {
-        Authorization: `Bearer ${env.NVIDIA_NIM_API_KEY}`,
-      },
-    })
-  : null;
+const adapters = new Map<string, AnyProvider>();
+for (const provider of getAiProviders()) {
+  if (isAiProviderConfigured(provider.id)) {
+    const adapter = buildAdapter(provider);
+    if (adapter) adapters.set(provider.id, adapter);
+  }
+}
 
-const customConfig = getCustomProviderConfig();
-const custom = customConfig
-  ? createOpenAICompatible({
-      name: "custom",
-      baseURL: customConfig.baseURL,
-      ...(customConfig.apiKey ? { apiKey: customConfig.apiKey } : {}),
-    })
-  : null;
-
-// ── Registry setup ────────────────────────────────────────────────────────
-
-/**
- * Build the registry with only configured providers.
- * Access models via: registry.languageModel("groq:openai/gpt-oss-120b")
- */
 function buildRegistry() {
-  const providers: Record<
-    string,
-    | ReturnType<typeof createGroq>
-    | ReturnType<typeof createGoogleGenerativeAI>
-    | ReturnType<typeof createOpenRouter>
-    | ReturnType<typeof createOpenAICompatible>
-  > = {};
-
-  if (groq) providers.groq = groq;
-  if (google) providers.google = google;
-  if (openrouter) providers.openrouter = openrouter;
-  if (cloudflare) providers.cloudflare = cloudflare;
-  if (nvidia) providers.nvidia = nvidia;
-  if (custom) providers.custom = custom;
-
+  const providers: Record<string, AnyProvider> = {};
+  for (const [id, adapter] of adapters) {
+    providers[id] = adapter;
+  }
   return createProviderRegistry(providers);
 }
 
 export const registry = buildRegistry();
 
-// ── Provider availability checks ──────────────────────────────────────────
-
-export { groq, google, openrouter, cloudflare, nvidia, custom };
+// Legacy named exports — resolved from configuration by id.
 
 /** Returns true if at least one AI provider is configured. */
 export function isAiConfigured(): boolean {
-  return (
-    isGroqConfigured ||
-    isGeminiConfigured ||
-    isOpenRouterConfigured ||
-    isCloudflareAiConfigured ||
-    isNvidiaNimConfigured ||
-    isCustomAiConfigured()
-  );
+  return adapters.size > 0;
 }
+
+/** Returns the ids of all registered (configured) providers. */

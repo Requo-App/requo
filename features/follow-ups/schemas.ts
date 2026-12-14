@@ -232,6 +232,3 @@ export type FollowUpCreateInput = z.infer<typeof followUpCreateSchema>;
 export type FollowUpEditInput = z.infer<typeof followUpEditSchema>;
 export type FollowUpRescheduleInput = z.infer<typeof followUpRescheduleSchema>;
 export type FollowUpReassignInput = z.infer<typeof followUpReassignSchema>;
-export type FollowUpCompleteInput = z.infer<typeof followUpCompleteSchema>;
-export type FollowUpSnoozeInput = z.infer<typeof followUpSnoozeSchema>;
-export type FollowUpBulkActionInput = z.infer<typeof followUpBulkActionSchema>;

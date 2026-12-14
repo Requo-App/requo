@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import {
   canBuyPlanWithPaymongo,
@@ -10,9 +10,7 @@ import {
 
 const now = new Date("2026-11-01T12:00:00.000Z");
 
-function subscription(
-  overrides: Partial<PaymongoSubscriptionLike> = {},
-): PaymongoSubscriptionLike {
+function subscription(overrides: Partial<PaymongoSubscriptionLike> = {}): PaymongoSubscriptionLike {
   return {
     status: "active",
     plan: "pro",
@@ -157,16 +155,12 @@ describe("isPaidPolarSubscription", () => {
   it.each(["active", "past_due", "paused", "pending"] as const)(
     "counts a %s Polar row as occupying billing",
     (status) => {
-      expect(
-        isPaidPolarSubscription(subscription({ status }), now),
-      ).toBe(true);
+      expect(isPaidPolarSubscription(subscription({ status }), now)).toBe(true);
     },
   );
 
   it("counts a canceled Polar row only until its paid period ends", () => {
-    expect(
-      isPaidPolarSubscription(subscription({ status: "canceled" }), now),
-    ).toBe(true);
+    expect(isPaidPolarSubscription(subscription({ status: "canceled" }), now)).toBe(true);
 
     expect(
       isPaidPolarSubscription(
@@ -180,12 +174,7 @@ describe("isPaidPolarSubscription", () => {
   });
 
   it("ignores a PayMongo row and a missing row", () => {
-    expect(
-      isPaidPolarSubscription(
-        subscription({ billingProvider: "paymongo" }),
-        now,
-      ),
-    ).toBe(false);
+    expect(isPaidPolarSubscription(subscription({ billingProvider: "paymongo" }), now)).toBe(false);
     expect(isPaidPolarSubscription(null, now)).toBe(false);
   });
 });
@@ -203,13 +192,9 @@ describe("isActivePrepaidSubscription", () => {
       ),
     ).toBe(false);
 
-    expect(
-      isActivePrepaidSubscription({ ...active, plan: "free" }, now),
-    ).toBe(false);
+    expect(isActivePrepaidSubscription({ ...active, plan: "free" }, now)).toBe(false);
 
-    expect(
-      isActivePrepaidSubscription({ ...active, status: "past_due" }, now),
-    ).toBe(false);
+    expect(isActivePrepaidSubscription({ ...active, status: "past_due" }, now)).toBe(false);
   });
 });
 

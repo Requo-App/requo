@@ -6,10 +6,7 @@ import { S3ObjectStorage } from "./s3";
 import { SupabaseObjectStorage } from "./supabase";
 import type { ObjectStorage, StorageDriver } from "./types";
 
-export type { ObjectStorage, StorageDriver } from "./types";
 export { toArrayBuffer } from "./types";
-export { storageBuckets } from "./buckets";
-export type { LogicalStorageBucket } from "./buckets";
 
 let resolved: ObjectStorage | null = null;
 

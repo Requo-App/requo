@@ -18,12 +18,13 @@ import { cn } from "@/lib/utils";
 const integrationIcons: Record<string, LucideIcon> = {
   Database: Server,
   "Better Auth": KeyRound,
-  Supabase: Cloud,
+  Realtime: Cloud,
+  "Object storage": Cloud,
   Email: Mail,
   AI: Sparkles,
   Inngest: Workflow,
   "Redis cache": Cloud,
-  "Billing (Polar)": CreditCard,
+  Billing: CreditCard,
   "Push (VAPID)": BellRing,
   "Admin access": KeyRound,
 };

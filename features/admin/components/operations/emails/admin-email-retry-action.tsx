@@ -7,7 +7,7 @@ import { toast } from "@/components/shared/notify";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { ConfirmPasswordDialog } from "@/features/admin/components/confirm-password-dialog";
-import { retryEmailAction } from "@/features/admin/mutations";
+import { retryEmailAction } from "@/features/admin/mutations-emails";
 import { useDeferredRefresh } from "@/hooks/use-deferred-refresh";
 
 type AdminEmailRetryActionProps = {

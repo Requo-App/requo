@@ -199,38 +199,6 @@ function planScope(plan: PlanTier) {
 // Public functions
 // ---------------------------------------------------------------------------
 
-/**
- * Checks whether an AI request is allowed based on:
- * 1. Cooldown (3-second minimum between same user + task type, best-effort)
- * 2. Monthly weighted usage quota (business-level, scoped to the current plan)
- *
- * The quota is read from the authoritative `ai_usage_events` rows rather than
- * a cache: a cached total is not safe to compare against a hard allowance.
- * Callers that dispatch a provider should use `reserveUsage`, which performs
- * the check and the reservation (including concurrent requests) under one
- * per-business database lock.
- *
- * Returns `{ allowed: true }` or `{ allowed: false, reason, message }`.
- */
-export async function checkUsageLimit(
-  input: UsageLimitCheck,
-): Promise<UsageLimitResult> {
-  const { userId, businessId, taskType, plan } = input;
-
-  const cooldown = await checkCooldown(userId, taskType);
-  if (cooldown) return cooldown;
-
-  // --- Quota check (database authority) ---
-  const limit = PLAN_LIMITS[plan];
-  const businessUsage = await getBusinessUsageTotal(businessId, plan);
-
-  if (businessUsage >= limit) {
-    return buildQuotaExceededResult(plan);
-  }
-
-  return { allowed: true };
-}
-
 async function checkCooldown(
   userId: string,
   taskType: AiTaskType,
@@ -340,25 +308,6 @@ async function finalizeUsageReservation(
 }
 
 /** The authoritative monthly weighted usage for a business under a plan. */
-async function getBusinessUsageTotal(
-  businessId: string,
-  plan: PlanTier,
-): Promise<number> {
-  const monthStart = getStartOfCurrentMonthUTC();
-
-  const [usageRow] = await db
-    .select({ businessTotal: sum(aiUsageEvents.weight) })
-    .from(aiUsageEvents)
-    .where(
-      and(
-        eq(aiUsageEvents.businessId, businessId),
-        gte(aiUsageEvents.createdAt, monthStart),
-        planScope(plan),
-      ),
-    );
-
-  return Number(usageRow?.businessTotal ?? 0);
-}
 
 /**
  * Records a usage event in the database. Call this after a successful AI

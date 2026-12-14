@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 
 import { AuthShell } from "@/components/shell/auth-shell";
+import { getProductName } from "@/lib/config/identity";
+import { getEnabledSocialProviders } from "@/lib/auth/social-providers";
 import { LoginForm } from "@/features/auth/components/login-form";
 import type { SocialAuthProvider } from "@/features/auth/components/social-auth-buttons";
 import { AuthenticatedRedirectGuard } from "@/features/auth/components/auth-redirect-guard";
@@ -12,7 +14,7 @@ import { createNoIndexMetadata } from "@/lib/seo/site";
 import { AuthFormSkeleton } from "@/features/auth/components/auth-form-skeleton";
 
 export const metadata: Metadata = createNoIndexMetadata({
-  description: "Log in to Requo to manage inquiries, quotes, and follow-up.",
+  description: `Log in to ${getProductName()} to manage inquiries, quotes, and follow-up.`,
   title: "Log in",
 });
 
@@ -49,7 +51,7 @@ async function LoginContent({
   const rawNext = typeof next === "string" ? next : next?.[0];
   const nextPath = getSafeAuthRedirectPath(rawNext, homePath);
 
-  const socialProviders: SocialAuthProvider[] = ["google"];
+  const socialProviders: SocialAuthProvider[] = getEnabledSocialProviders();
 
   return (
     <>

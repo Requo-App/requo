@@ -4,6 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -33,6 +34,18 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
+      # Cache after `npm ci` (which wipes node_modules): the tsconfig
+      # buildinfo turns typecheck into the warm incremental path, and the
+      # ESLint cache file does the same for lint. Both self-invalidate on
+      # content change, so a stale restore only costs a partial recheck.
+      - uses: actions/cache@v4
+        with:
+          path: |
+            tsconfig.tsbuildinfo
+            node_modules/.cache/eslint
+          key: ${{ runner.os }}-check-cache-${{ hashFiles('package-lock.json', 'tsconfig.json', 'config/eslint.config.mjs') }}
+          restore-keys: |
+            ${{ runner.os }}-check-cache-
       - run: npm run check
 
   test:
@@ -156,4 +169,40 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
+      - run: npm run build
+
+  build-self-hosted:
+    name: build (self-hosted, custom identity, no AI/billing keys)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      REQUO_DEPLOYMENT_MODE: self-hosted
+      DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/requo
+      BETTER_AUTH_SECRET: test-secret-at-least-32-characters-long-so-zod-passes
+      BETTER_AUTH_URL: http://localhost:3000
+      NEXT_PUBLIC_REQUO_PRODUCT_NAME: Acme Quotes
+      REQUO_PRODUCT_NAME: Acme Quotes
+      REQUO_COMPANY_NAME: Acme LLC
+      REQUO_SUPPORT_EMAIL: support@example.com
+      REQUO_PRIVACY_EMAIL: privacy@example.com
+      REQUO_SECURITY_EMAIL: security@example.com
+      REQUO_DOMAIN: https://quotes.example.com
+      REQUO_LEGAL_MODE: external
+      REQUO_TERMS_URL: https://example.com/terms
+      REQUO_PRIVACY_URL: https://example.com/privacy
+      REQUO_MARKETING_ENABLED: "false"
+      REQUO_BILLING_DRIVER: none
+      REQUO_ANALYTICS: none
+      REQUO_STORAGE_DRIVER: local
+      EMAIL_DOMAIN: example.com
+      EMAIL_FROM_DEFAULT: Acme Quotes <quotes@example.com>
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      # Validates precedence, cross-references and secret redaction before build.
+      - run: npm run config:check
       - run: npm run build

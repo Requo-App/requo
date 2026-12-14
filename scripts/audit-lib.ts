@@ -163,6 +163,7 @@ const DESIGN_SYSTEM_SHARED_FILES = new Set([
   "settings-profile.tsx",
   "settings-rows.tsx",
   "settings-storage.tsx",
+  "settings-storage-rows.tsx",
   "settings-tools.tsx",
   "stat-cards.tsx",
   "switch.tsx",

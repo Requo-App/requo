@@ -1,32 +1,50 @@
 import { render, screen } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 
 import { AdminBusinessHeaderSection } from "@/features/admin/components/admin-business-detail";
 import type { AdminBusinessBilling, AdminBusinessDetailCore } from "@/features/admin/types";
 
-vi.mock("@/features/admin/mutations", () => ({
+vi.mock("@/features/admin/mutations-businesses", () => ({
   archiveBusinessAction: vi.fn(),
-  cancelBusinessSubscriptionAction: vi.fn(),
   deleteBusinessAction: vi.fn(),
-  overridePlanTierAction: vi.fn(),
   restoreBusinessAction: vi.fn(),
+}));
+vi.mock("@/features/admin/mutations-billing", () => ({
+  cancelBusinessSubscriptionAction: vi.fn(),
+  overridePlanTierAction: vi.fn(),
 }));
 vi.mock("@/hooks/use-deferred-refresh", () => ({
   useDeferredRefresh: () => ({ scheduleRefresh: vi.fn() }),
 }));
 
 const detail: AdminBusinessDetailCore = {
-  id: "business-1", name: "Acme", slug: "acme", plan: "pro",
-  ownerUserId: "owner-1", ownerName: "Owner", ownerEmail: "owner@example.test",
-  memberCount: 1, inquiryCount: 0, quoteCount: 0,
-  lastInquiryAt: null, lastQuoteSentAt: null, archivedAt: null, deletedAt: null,
-  createdAt: new Date(), updatedAt: new Date(),
+  id: "business-1",
+  name: "Acme",
+  slug: "acme",
+  plan: "pro",
+  ownerUserId: "owner-1",
+  ownerName: "Owner",
+  ownerEmail: "owner@example.test",
+  memberCount: 1,
+  inquiryCount: 0,
+  quoteCount: 0,
+  lastInquiryAt: null,
+  lastQuoteSentAt: null,
+  archivedAt: null,
+  deletedAt: null,
+  createdAt: new Date(),
+  updatedAt: new Date(),
 };
 const billing: AdminBusinessBilling = {
-  businessId: detail.id, plan: "pro",
+  businessId: detail.id,
+  plan: "pro",
   subscription: {
-    id: "subscription-1", plan: "pro", status: "active", provider: "polar",
-    currentPeriodEnd: null, canceledAt: null,
+    id: "subscription-1",
+    plan: "pro",
+    status: "active",
+    provider: "polar",
+    currentPeriodEnd: null,
+    canceledAt: null,
   },
 };
 

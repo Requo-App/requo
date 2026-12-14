@@ -176,6 +176,7 @@ function NavigationMenuViewport({
 }: React.ComponentProps<typeof NavigationMenuPrimitive.Viewport>) {
   const containerRef = React.useRef<HTMLDivElement>(null);
   const [offsetX, setOffsetX] = React.useState(0);
+  const [triggerWidth, setTriggerWidth] = React.useState(0);
 
   usePanelSize(containerRef);
 
@@ -195,7 +196,10 @@ function NavigationMenuViewport({
       const item = active?.closest<HTMLElement>(
         '[data-slot="navigation-menu-item"]',
       );
-      if (item) setOffsetX(item.offsetLeft);
+      if (item) {
+        setOffsetX(item.offsetLeft);
+        setTriggerWidth(item.offsetWidth);
+      }
     };
 
     measure();
@@ -220,12 +224,14 @@ function NavigationMenuViewport({
       className={cn(
         "motion-control-thumb absolute top-full left-0 isolate z-50 flex justify-center"
       )}
-      style={{ transform: `translateX(${offsetX}px)` }}
+      style={{
+        transform: `translateX(calc(${offsetX + triggerWidth / 2}px - 50%))`,
+      }}
     >
       <NavigationMenuPrimitive.Viewport
         data-slot="navigation-menu-viewport"
         className={cn(
-          "overlay-surface motion-popover origin-top relative mt-1.5 h-(--navigation-menu-panel-height) w-full overflow-hidden rounded-lg border text-popover-foreground transition-[width,height] [transition-duration:var(--motion-duration-base)] [transition-timing-function:var(--motion-ease-standard)] md:w-(--navigation-menu-panel-width)",
+          "overlay-surface motion-popover origin-top relative mt-1.5 h-[calc(var(--navigation-menu-panel-height)+2px)] w-full overflow-hidden rounded-lg border text-popover-foreground transition-[width,height] [transition-duration:var(--motion-duration-base)] [transition-timing-function:var(--motion-ease-standard)] md:w-[calc(var(--navigation-menu-panel-width)+2px)]",
           className
         )}
         {...props}

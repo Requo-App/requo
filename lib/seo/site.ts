@@ -1,20 +1,22 @@
 import type { Metadata } from "next";
 
-export const siteName = "Requo";
-export const siteTwitterHandle = "@requoapp";
-export const siteTagline =
-  "Manage inquiries, send quotes, and follow up in one place.";
-export const siteDescription =
-  "Quote software for service businesses. Capture inquiries, send professional quotes, track viewed and accepted status, and follow up before opportunities go cold.";
+import { getIdentity } from "@/lib/config/identity";
 
-/** Official Requo social profiles for Organization `sameAs` and marketing footer. */
-export const siteSameAs = [
-  "https://www.linkedin.com/company/requo-app",
-  "https://x.com/requoapp",
-  "https://www.instagram.com/requoapp",
-  "https://www.facebook.com/profile.php?id=61590244777923",
-  "https://github.com/marrrkkk/requo",
-] as const;
+/**
+ * Identity values are resolved from configuration at module load. These
+ * exports remain constants so the ~90 existing importers keep working; they
+ * reflect the deployment identity (Cloud defaults or operator overrides).
+ * Changing identity requires a restart/rebuild, per the self-hosting docs.
+ */
+const identity = getIdentity();
+
+export const siteName = identity.productName;
+export const siteTwitterHandle = identity.twitterHandle;
+export const siteTagline = identity.tagline;
+export const siteDescription = identity.description;
+
+/** Configured social profiles for Organization `sameAs` and marketing footer. */
+export const siteSameAs = identity.socialLinks;
 
 const defaultSocialImagePath = "/opengraph-image";
 

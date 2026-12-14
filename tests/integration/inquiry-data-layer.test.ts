@@ -1,4 +1,4 @@
-import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { eq } from "drizzle-orm";
 
 /**
@@ -23,9 +23,7 @@ vi.mock("next/cache", () => ({
   updateTag: vi.fn(),
 }));
 
-import {
-  getRecentInquiriesForDuplicateCheck,
-} from "@/features/inquiries/qualification/queries";
+import { getRecentInquiriesForDuplicateCheck } from "@/features/inquiries/qualification/queries";
 import {
   getInquiryAttachmentForBusiness,
   getInquiryIdsMatchingFiltersForBusiness,

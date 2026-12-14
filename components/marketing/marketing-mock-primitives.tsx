@@ -219,33 +219,6 @@ export function MockFooterStrip({
   );
 }
 
-export function MockSectionLabel({
-  children,
-  icon: Icon,
-  className,
-}: {
-  children: ReactNode;
-  icon: ComponentType<{
-    className?: string;
-    "aria-hidden"?: boolean | "true" | "false";
-  }>;
-  className?: string;
-}) {
-  return (
-    <div
-      className={cn(
-        "flex shrink-0 items-center justify-between gap-3 border-b border-border/60 px-4 py-2",
-        className,
-      )}
-    >
-      <span className="inline-flex min-w-0 items-center gap-2 text-xs leading-4 font-medium text-muted-foreground">
-        <Icon aria-hidden="true" className="size-3.5 shrink-0" />
-        <span className="truncate">{children}</span>
-      </span>
-    </div>
-  );
-}
-
 export function MockSourceLabel({
   children,
   icon: Icon,

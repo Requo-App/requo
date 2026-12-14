@@ -37,9 +37,27 @@ export function sanitizeSameOriginPath(
   if (!url.pathname.startsWith("/") || url.pathname.startsWith("//")) {
     return null;
   }
-  if (url.pathname === "/api" || url.pathname.startsWith("/api/")) {
+
+  // Percent-encoded shapes decode before routing (`/%61pi/x` -> `/api/x`,
+  // `/%2f%2fevil` -> `//evil`), so the `/api` and `//` guards must run on
+  // the decoded pathname, not only the raw one. Malformed encodings throw
+  // here; falling back to the default path is the safe response.
+  let decodedPathname: string;
+  try {
+    decodedPathname = decodeURIComponent(url.pathname);
+  } catch {
+    return null;
+  }
+  if (
+    decodedPathname.includes("\\") ||
+    decodedPathname.startsWith("//") ||
+    decodedPathname === "/api" ||
+    decodedPathname.startsWith("/api/")
+  ) {
     return null;
   }
 
-  return `${url.pathname}${url.search}${url.hash}`;
+  const result = `${url.pathname}${url.search}${url.hash}`;
+  // URL encoding can expand an in-bound input past the cap (spaces -> %20).
+  return result.length <= MAX_RETURN_PATH_LENGTH ? result : null;
 }

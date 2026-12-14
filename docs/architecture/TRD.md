@@ -9,7 +9,7 @@ tests define exact behavior.
 
 | Area | Current implementation | Evidence |
 |---|---|---|
-| Runtime/framework | Node.js 24+, Next.js 16.4.2 App Router, React 19.2.4, TypeScript 5.9.3 | [`package.json`](../../package.json), [`.nvmrc`](../../.nvmrc), [`next.config.ts`](../../next.config.ts) |
+| Runtime/framework | Node.js 24+, Next.js 16.5.0 App Router, React 19.2.4, TypeScript 5.9.3 | [`package.json`](../../package.json), [`.nvmrc`](../../.nvmrc), [`next.config.ts`](../../next.config.ts) |
 | UI | React Server Components by default, client components where interaction requires them; Tailwind CSS 4.2.2, Radix primitives and repository-owned components | [`app/`](../../app/), [`components/`](../../components/), [`DESIGN.md`](../../DESIGN.md) |
 | Data | PostgreSQL, Drizzle ORM 0.45.2, postgres-js; SQL migrations are committed under `drizzle/` | [`lib/db/client.ts`](../../lib/db/client.ts), [`lib/db/schema/`](../../lib/db/schema/), [`drizzle/`](../../drizzle/), [`config/drizzle.config.ts`](../../config/drizzle.config.ts) |
 | Identity | Better Auth 1.7.4 with the Drizzle adapter | [`lib/auth/`](../../lib/auth/), [`auth route`](../../app/api/auth/%5B...all%5D/route.ts) |
@@ -521,6 +521,35 @@ command applies strict migrations before `next build`. See
 [Development](../engineering/DEVELOPMENT.md) and
 [Deployment](../operations/DEPLOYMENT.md).
 
+### Deployment configuration layer
+
+[`lib/config/`](../../lib/config) is the server-only source of deployment
+decisions. It resolves inline environment values (highest precedence), a
+mounted file (`REQUO_CONFIG_FILE`), then checked-in defaults under `config/`:
+
+- `config/ai.catalog.json` — model catalog, routing, providers, embeddings,
+  extraction (generated from the pre-change TypeScript data).
+- `config/plans.json` — trial length and per-tier usage limits.
+- `config/defaults.json` — identity, features, and integrations.
+
+Schemas and inferred types live in `lib/config/schema.ts`; the loader validates
+once per process, caches the result, and fails startup with aggregated,
+field-level errors. Getters in `lib/config/{identity,features,limits,ai,
+integrations}.ts` are the typed surface; client components receive values
+through server components or providers (`BrandProvider`,
+`PlanLimitsProvider`, `DeploymentModeProvider`) and never import the loader.
+`npm run config:check` and `config:print` validate and print a redacted summary;
+`npm run audit:configurability` reports deployment-specific literals. See the
+[self-hosting configuration reference](../self-hosting/configuration.md) for
+the full key list, build-time versus runtime behavior, and secret handling.
+
+AI data flows from config into `lib/ai/catalog.ts` and `routing-profiles.ts`
+(which keep their historical exports), then into the capacity selector,
+registry, and admin pages. Plan limits flow into a client-safe store
+initialized by the root layout, so server enforcement and client display use
+the same resolved values. Marketing and legal routes are gated by feature flags
+resolved from configuration; Cloud defaults preserve the pre-change surface.
+
 ## Framework documentation
 
 Before changing Next.js code, resolve the installed `next` package from the
@@ -529,7 +558,7 @@ workspace containing the code, then read the relevant guide under its
 `node_modules/next/dist/docs/`. The generator at
 `node_modules/next/dist/server/lib/generate-agent-files.js` owns the managed
 agent block. Check version-matched docs and deprecations before using public
-online docs; this app currently pins Next.js 16.4.2.
+online docs; this app currently pins Next.js 16.5.0.
 
 ## Tests and CI
 

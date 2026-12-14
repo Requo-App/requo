@@ -11,9 +11,6 @@ export const inngestEvents = {
   knowledgeFileUploaded: "requo/knowledge.file-uploaded",
 } as const;
 
-export type InngestEventName =
-  (typeof inngestEvents)[keyof typeof inngestEvents];
-
 export type InquiryQualifiedEventData = {
   businessId: string;
   inquiryId: string;

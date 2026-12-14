@@ -16,7 +16,7 @@ import type {
   AdminUsageReport,
 } from "@/features/admin/types";
 import { getAdminBusinessDetailPath } from "@/features/admin/navigation";
-import { LazyAdminUsageChart } from "@/features/admin/components/operations/usage/admin-usage-chart-lazy";
+import { AdminUsageChart } from "@/features/admin/components/operations/usage/admin-usage-chart";
 import type { UsageChartPoint } from "@/features/admin/components/operations/usage/admin-usage-chart";
 import { formatCompactCount } from "@/features/admin/components/ai/admin-ai-format";
 import {
@@ -132,7 +132,7 @@ export async function AdminUsageSections({
         description={`Daily activity from ${report.from} to ${report.to}.`}
         title="Activity"
       >
-        <LazyAdminUsageChart points={toChartPoints(report)} />
+        <AdminUsageChart points={toChartPoints(report)} />
       </DashboardSection>
 
       <DashboardSection

@@ -1,8 +1,3 @@
-export type LegalPageLink = {
-  title: string;
-  footerLabel: string;
-  href: string;
-};
 
 /**
  * Canonical legal-page list. The footer reads from here so navigation cannot

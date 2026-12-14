@@ -6,7 +6,7 @@ import { BusinessNotificationSettingsStaticFallback } from "@/components/shell/s
 import {
   sendTestPushNotificationAction,
   updateBusinessNotificationSettingsAction,
-} from "@/features/settings/actions";
+} from "@/features/settings/actions-business";
 import { BusinessNotificationSettingsForm } from "@/features/settings/components/business-notification-settings-form";
 import { getBusinessSettingsForBusiness } from "@/features/settings/queries";
 import { createNoIndexMetadata } from "@/lib/seo/site";

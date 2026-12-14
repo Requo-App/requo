@@ -13,6 +13,7 @@ import {
   getBreadcrumbListStructuredData,
   getFaqPageStructuredData,
 } from "@/lib/seo/structured-data";
+import { requireMarketingEnabled } from "@/lib/config/gating";
 
 export function generateStaticParams() {
   return solutionLinks.map((solution) => ({ slug: solution.slug }));
@@ -42,7 +43,14 @@ export async function generateMetadata({
   });
 }
 
-export default async function SolutionSlugPage({
+export default function SolutionSlugPage({
+  params,
+}: SolutionSlugPageProps) {
+  requireMarketingEnabled();
+  return <CachedSolutionSlugPage params={params} />;
+}
+
+async function CachedSolutionSlugPage({
   params,
 }: SolutionSlugPageProps) {
   "use cache";

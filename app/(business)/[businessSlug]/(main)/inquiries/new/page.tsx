@@ -7,7 +7,7 @@ import { DashboardEmptyState, DashboardPage } from "@/components/shared/dashboar
 import { PageHeader } from "@/components/shared/page-header";
 import { ManagerBodySkeleton } from "@/components/shell/settings-body-skeletons";
 import { Button } from "@/components/ui/button";
-import { createManualInquiryAction } from "@/features/inquiries/actions";
+import { createManualInquiryAction } from "@/features/inquiries/actions-manual";
 import { ManualInquiryEditor } from "@/features/inquiries/components/manual-inquiry-editor";
 import { getPublicInquiryAttachmentHelpText } from "@/features/inquiries/plan-rules";
 import { getInquiryEditorServicesForBusiness } from "@/features/inquiries/queries";
