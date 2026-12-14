@@ -101,9 +101,8 @@ export function usesStoredBillingCurrency(
  * cannot lock a row that does not exist yet, so two first events could
  * otherwise both pass the stale check and race the unique insert.
  *
- * Exported for prepaid (PayMongo) activation, which writes the subscription,
- * intent, and payment-attempt rows in one transaction and must share this lock
- * with Polar webhook writes.
+ * Exported for activation writers that must share this lock with Polar
+ * webhook writes.
  */
 
 /**
@@ -125,16 +124,7 @@ export function resolveEffectivePlanFromSubscription(
       return isTrialSubscription(subscription) ? "pro" : "free";
 
     case "active":
-      // Polar keeps an `active` row current through renewal webhooks. A
-      // prepaid PayMongo term has no renewal event, so access ends exactly at
-      // `currentPeriodEnd` — even before the daily expiry job flips the row.
-      if (subscription.billingProvider === "paymongo") {
-        return subscription.currentPeriodEnd &&
-          subscription.currentPeriodEnd > new Date()
-          ? (subscription.plan as PlanTier)
-          : "free";
-      }
-
+      // Polar keeps an `active` row current through renewal webhooks.
       return subscription.plan as PlanTier;
 
     case "canceled":

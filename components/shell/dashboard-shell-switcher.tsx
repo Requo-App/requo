@@ -34,7 +34,6 @@ import {
 } from "@/components/ui/sidebar";
 import { useBusinessCheckout } from "@/features/billing/components/business-checkout-provider";
 import { UpgradeButton } from "@/features/billing/components/upgrade-button";
-import type { PaymongoEligibility } from "@/lib/billing/paymongo-eligibility";
 import {
   getBusinessSettingsPath,
 } from "@/features/businesses/routes";
@@ -54,7 +53,6 @@ export function BusinessSwitcher({
   compact = false,
   billingCurrency,
   isTrialing = false,
-  qrPh,
 }: {
   currentBusiness: BusinessContext;
   memberships: BusinessContext[];
@@ -66,8 +64,6 @@ export function BusinessSwitcher({
   billingCurrency?: BillingCurrency;
   /** The business is inside its Pro trial and still needs a subscription. */
   isTrialing?: boolean;
-  /** QR Ph availability for plan sheets opened from this switcher. */
-  qrPh?: PaymongoEligibility;
 }) {
   const { isMobile, setOpenMobile } = useSidebar();
   const businessCheckout = useBusinessCheckout();
@@ -223,7 +219,6 @@ export function BusinessSwitcher({
                 currentPlan={business.plan}
                 isTrialing={isTrialing}
                 onOpen={() => setMenuOpen(false)}
-                qrPh={qrPh}
                 size="sm"
                 userId={userId}
               >

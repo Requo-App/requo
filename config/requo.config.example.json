@@ -34,9 +34,7 @@
       "effectiveDate": "January 1, 2026",
       "hostingProvider": "Example Hosting",
       "storageProvider": "Example Storage",
-      "paymentProvider": "None",
-      "qrPaymentProvider": "None",
-      "qrPaymentCountry": "the United States"
+      "paymentProvider": "None"
     },
     "subprocessors": [
       {

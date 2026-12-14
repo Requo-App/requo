@@ -40,19 +40,6 @@ describe("self-hosted Cloud route guards", () => {
     expect(response.status).toBe(404);
   });
 
-  it("refuses Requo Cloud webhook events without processing them", async () => {
-    const { POST } = await import("@/app/api/billing/paymongo/webhook/route");
-
-    const response = await POST(
-      new Request("http://localhost/api/billing/paymongo/webhook", {
-        body: "{}",
-        method: "POST",
-      }),
-    );
-
-    expect(response.status).toBe(404);
-  });
-
   it("does not run the subscription expiry job", async () => {
     const { processExpiredSubscriptions } = await import("@/lib/billing/jobs/expire-subscriptions");
 

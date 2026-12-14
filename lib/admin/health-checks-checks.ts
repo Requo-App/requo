@@ -11,7 +11,6 @@ import {
   isInngestCloudConfigured,
   isInngestDevMode,
   isLocalUrl,
-  isPaymongoConfigured,
   isPolarConfigured,
   isPushConfigured,
   maskUrl,
@@ -281,18 +280,6 @@ export async function checkBilling(): Promise<AdminHealthCheckResult> {
       name: "Billing",
       status: "pass",
       message: "Not used",
-      category: "billing",
-    };
-  }
-
-  if (driver === "paymongo") {
-    return {
-      name: "Billing",
-      status: isPaymongoConfigured() ? "pass" : "warn",
-      message: isPaymongoConfigured() ? "Configured" : "Not configured",
-      hint: isPaymongoConfigured()
-        ? undefined
-        : "Set a valid PAYMONGO_SECRET_KEY and PAYMONGO_WEBHOOK_SECRET.",
       category: "billing",
     };
   }

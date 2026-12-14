@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowUpRight, Check, QrCode } from "lucide-react";
+import { ArrowUpRight, Check } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -11,7 +11,6 @@ import {
 import type {
   BillingCurrency,
   BillingInterval,
-  BillingProvider,
   PaidPlan,
 } from "@/lib/billing/types";
 import { planMeta } from "@/lib/plans";
@@ -20,38 +19,30 @@ import { cn } from "@/lib/utils";
 
 import { planCards } from "./plan-selection-data";
 
-/** Plan card grid with per-plan CTA state (current, renewal, locked, downgrade). */
+/** Plan card grid with per-plan CTA state (current, upgrade, downgrade). */
 export function PlanCardsGrid({
   currentPlan,
   isTrialing,
   targetPlan,
-  prepaidRenewalPlan,
   interval,
   priceCurrency,
   currency,
-  activeProvider,
   onSelectPlan,
 }: {
   currentPlan: PlanTier;
   isTrialing: boolean;
   targetPlan?: PaidPlan;
-  prepaidRenewalPlan: PaidPlan | null;
   interval: BillingInterval;
   priceCurrency: BillingCurrency;
   currency: BillingCurrency;
-  activeProvider: BillingProvider;
   onSelectPlan: (plan: PaidPlan) => void;
 }) {
   return (
           <div className="grid gap-4 sm:grid-cols-3">
             {planCards.map((card) => {
               const isCurrentPlan = currentPlan === card.id && !isTrialing;
-              const isRenewalPlan = prepaidRenewalPlan === card.id;
-              const isPlanChangeLocked =
-                prepaidRenewalPlan !== null && !isRenewalPlan;
               const isPreferredPlan =
                 !isCurrentPlan &&
-                !isPlanChangeLocked &&
                 (targetPlan === card.id ||
                   (!targetPlan &&
                     card.id === "pro" &&
@@ -109,7 +100,7 @@ export function PlanCardsGrid({
 
                   {/* CTA */}
                   <div className="mt-3">
-                    {isCurrentPlan && !isRenewalPlan ? (
+                    {isCurrentPlan ? (
                       <Button
                         className="w-full"
                         disabled
@@ -119,26 +110,6 @@ export function PlanCardsGrid({
                       >
                         Current plan
                       </Button>
-                    ) : isRenewalPlan ? (
-                      <Button
-                        className="w-full"
-                        onClick={() => onSelectPlan(card.id as PaidPlan)}
-                        size="sm"
-                        type="button"
-                      >
-                        <QrCode data-icon="inline-start" />
-                        Renew with QR Ph
-                      </Button>
-                    ) : isPaidPlan && isPlanChangeLocked ? (
-                      <Button
-                        className="w-full"
-                        disabled
-                        variant="outline"
-                        size="sm"
-                        type="button"
-                      >
-                        Plan change locked
-                      </Button>
                     ) : isPaidPlan && !isDowngrade ? (
                       <Button
                         className="w-full"
@@ -147,21 +118,12 @@ export function PlanCardsGrid({
                         size="sm"
                         type="button"
                       >
-                        {activeProvider === "paymongo" ? (
-                          <>
-                            <QrCode data-icon="inline-start" />
-                            Pay with QR Ph
-                          </>
-                        ) : (
-                          <>
-                            <ArrowUpRight data-icon="inline-start" />
-                            {card.id === "pro"
-                              ? isTrialing
-                                ? "Subscribe to Pro"
-                                : "Upgrade to Pro"
-                              : "Upgrade to Business"}
-                          </>
-                        )}
+                        <ArrowUpRight data-icon="inline-start" />
+                        {card.id === "pro"
+                          ? isTrialing
+                            ? "Subscribe to Pro"
+                            : "Upgrade to Pro"
+                          : "Upgrade to Business"}
                       </Button>
                     ) : isPaidPlan && isDowngrade ? (
                       <Button

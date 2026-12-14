@@ -29,15 +29,11 @@ const refundSections: LegalDocumentSection[] = [
         <LegalParagraph>
           Subscription payments by card, Google Pay, or Apple Pay are processed
           by {legalConfig.paymentProvider}, the merchant of record for{" "}
-          {legalConfig.companyName}. QR Ph payments from{" "}
-          {legalConfig.qrPaymentCountry} are processed by{" "}
-          {legalConfig.qrPaymentProvider} and are one-time payments that do not
-          renew automatically. There is no in-app refund flow: card subscription
-          changes, cancellations, and refunds are handled through the{" "}
-          {legalConfig.paymentProvider} customer portal linked from your billing
-          settings, while QR Ph refund requests are handled by contacting
-          support. By subscribing to a paid plan, you agree to the terms
-          outlined in this Refund Policy and our Terms of Service.
+          {legalConfig.companyName}. There is no in-app refund flow: card
+          subscription changes, cancellations, and refunds are handled through
+          the {legalConfig.paymentProvider} customer portal linked from your
+          billing settings. By subscribing to a paid plan, you agree to the
+          terms outlined in this Refund Policy and our Terms of Service.
         </LegalParagraph>
       </>
     ),
@@ -52,16 +48,14 @@ const refundSections: LegalDocumentSection[] = [
           guarantee. Refund requests for card, Google Pay, and Apple Pay
           subscriptions are handled through the {legalConfig.paymentProvider}{" "}
           customer portal and are subject to {legalConfig.paymentProvider}
-          &rsquo;s review and standard processing times. QR Ph refund requests
-          are handled by contacting support.
+          &rsquo;s review and standard processing times.
         </LegalParagraph>
         <LegalParagraph>
           When a refund is granted, it is issued through{" "}
           {legalConfig.paymentProvider} for card, Google Pay, and Apple Pay
-          payments to the original payment method used for the purchase.
-          Granted QR Ph refunds are sent through a transfer link you must claim
-          within three days before it expires. The time it takes to appear in
-          your account depends on your payment provider, bank, or card issuer.
+          payments to the original payment method used for the purchase. The
+          time it takes to appear in your account depends on your payment
+          provider, bank, or card issuer.
         </LegalParagraph>
       </>
     ),
@@ -83,19 +77,6 @@ const refundSections: LegalDocumentSection[] = [
             "Follow the portal steps for the payment you want refunded.",
           ]}
         />
-        <LegalParagraph>
-          QR Ph payments do not use the Polar customer portal. To request a QR
-          Ph refund, email{" "}
-          <a
-            className="text-foreground underline-offset-4 hover:underline"
-            href={`mailto:${legalConfig.supportEmail}`}
-          >
-            {legalConfig.supportEmail}
-          </a>{" "}
-          with the email address on your account and the date of the payment.
-          If the refund is granted, claim it using the transfer link within
-          three days before the link expires.
-        </LegalParagraph>
         <LegalParagraph>
           {legalConfig.paymentProvider} reviews each request. Processing times
           vary by provider and card issuer, and we cannot guarantee a specific
@@ -122,11 +103,6 @@ const refundSections: LegalDocumentSection[] = [
           business reverts to the free plan. If you also want the payment
           refunded, request it through the portal using the steps above.
         </LegalParagraph>
-        <LegalParagraph>
-          QR Ph payments are one-time and do not renew automatically, so there
-          is nothing to cancel. Your business keeps paid features until the end
-          of the prepaid term, then reverts to the free plan.
-        </LegalParagraph>
       </>
     ),
   },
@@ -145,17 +121,10 @@ const refundSections: LegalDocumentSection[] = [
           review and standard processing times.
         </LegalParagraph>
         <LegalParagraph>
-          QR Ph payments are processed by {legalConfig.qrPaymentProvider} as a
-          payment gateway. {legalConfig.companyName} remains the merchant for
-          those one-time payments, the PHP amount shown at checkout is the final
-          amount, and granted refunds are sent through a transfer link you
-          must claim within three days before it expires.
-        </LegalParagraph>
-        <LegalParagraph>
-          We will help with {legalConfig.paymentProvider} and{" "}
-          {legalConfig.qrPaymentProvider} refund questions as quickly as
-          possible, but we cannot guarantee specific processing times for delays
-          introduced by the provider, your bank, or your card issuer.
+          We will help with {legalConfig.paymentProvider} refund questions as
+          quickly as possible, but we cannot guarantee specific processing
+          times for delays introduced by the provider, your bank, or your card
+          issuer.
         </LegalParagraph>
       </>
     ),

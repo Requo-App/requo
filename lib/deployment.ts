@@ -30,7 +30,7 @@ export function isSelfHostedDeployment(): boolean {
   return getDeploymentMode() === "self-hosted";
 }
 
-export type BillingDriver = "none" | "polar" | "paymongo";
+export type BillingDriver = "none" | "polar";
 export type BillingProvider = Exclude<BillingDriver, "none">;
 export type EntitlementPolicy = "full" | "plans";
 

@@ -12,7 +12,6 @@
 import { useState } from "react";
 
 import { getPlanPriceLabel } from "@/lib/billing/plans";
-import { isPaidPlan } from "@/lib/billing/paymongo-eligibility";
 import type { PaidPlan } from "@/lib/billing/types";
 import { planMeta } from "@/lib/plans";
 import { getUsageLimit } from "@/lib/plans/usage-limits";
@@ -55,21 +54,8 @@ export function BillingStatusCard({
     hasPendingSubscription ||
     hasPausedSubscription ||
     hasCanceledSubscription;
-  const isPrepaid = subscription?.provider === "paymongo";
-  // A prepaid row keeps the paid plan it was bought for after the term ends,
-  // while the effective plan has already dropped to Free. Name the plan the
-  // owner is renewing, not the one they temporarily lost.
-  const prepaidPlanLabel =
-    subscription && isPaidPlan(subscription.plan)
-      ? planMeta[subscription.plan].label
-      : planMeta[currentPlan].label;
-  const prepaidRenewalPlan =
-    isPrepaid && billing.qrPh.renewablePlan
-      ? billing.qrPh.renewablePlan
-      : null;
   const canManageInPortal =
     !isTrialing &&
-    !isPrepaid &&
     Boolean(hasSubscription) &&
     !!subscription?.providerCustomerId;
 
@@ -78,8 +64,6 @@ export function BillingStatusCard({
   const renewalDate = isTrialing || isLapsedTrial
     ? (subscription?.trialEndsAt ?? subscription?.currentPeriodEnd ?? null)
     : (subscription?.currentPeriodEnd ?? null);
-  const isPrepaidExpired =
-    isPrepaid && renewalDate !== null && renewalDate <= new Date();
   const currency = billing.billingCurrency;
   const priceLabel = isFreePlan
     ? "Free"
@@ -100,13 +84,6 @@ export function BillingStatusCard({
       : "Your Pro trial has ended. The business is now on Free and your data stays available.";
   } else if (isTrialing && renewalDate) {
     subscriptionLine = `Your Pro trial ends ${formatBillingDate(renewalDate)}. Choose a plan to keep Pro features; otherwise the business moves to Free and your data stays available.`;
-  } else if (isPrepaid && renewalDate) {
-    subscriptionLine = isPrepaidExpired
-      ? `Your prepaid term ended ${formatBillingDate(renewalDate)}. Renew with QR Ph to restore ${prepaidPlanLabel} features.`
-      : `Prepaid with QR Ph until ${formatBillingDate(renewalDate)}. QR Ph payments don't renew automatically; renew before then to keep ${prepaidPlanLabel}.`;
-  } else if (isPrepaid) {
-    subscriptionLine =
-      "This business was paid with QR Ph. QR Ph payments are one-time and don't renew automatically.";
   } else if (
     subscription?.canceledAt &&
     (subscription.status === "active" ||
@@ -142,7 +119,6 @@ export function BillingStatusCard({
         userId={userId}
         businessId={businessId}
         businessSlug={businessSlug}
-        prepaidRenewalPlan={prepaidRenewalPlan}
         renewalDate={renewalDate}
         priceLabel={priceLabel}
         emailsLimit={emailsLimit}
@@ -154,7 +130,6 @@ export function BillingStatusCard({
         portalHref={portalHref}
         currentPlan={currentPlan}
         currency={currency}
-        billing={billing}
         userId={userId}
         businessId={businessId}
         businessSlug={businessSlug}
@@ -165,17 +140,6 @@ export function BillingStatusCard({
       <BillingPortalSections
         canManageBilling={canManageBilling}
         canManageInPortal={canManageInPortal}
-        isPrepaid={isPrepaid}
-        isPrepaidExpired={isPrepaidExpired}
-        renewalDate={renewalDate}
-        billing={billing}
-        prepaidRenewalPlan={prepaidRenewalPlan}
-        subscription={subscription}
-        currency={currency}
-        currentPlan={currentPlan}
-        userId={userId}
-        businessId={businessId}
-        businessSlug={businessSlug}
         portalHref={portalHref}
       />
       <CreditsDialog

@@ -9,7 +9,6 @@ import {
   isEmailConfigured,
   isInngestCloudConfigured,
   isInngestDevMode,
-  isPaymongoConfigured,
   isPolarConfigured,
   isPushConfigured,
 } from "./health-checks-env";
@@ -91,19 +90,11 @@ export function getAdminConfigMatrix(): AdminConfigMatrixRow[] {
     },
     {
       integration: "Billing",
-      configured:
-        billingDriver === "none" ||
-        (billingDriver === "polar"
-          ? isPolarConfigured()
-          : isPaymongoConfigured()),
+      configured: billingDriver === "none" || isPolarConfigured(),
       notes:
         billingDriver === "none"
           ? "Not used"
-          : billingDriver === "polar"
-            ? `${getEnv("POLAR_ACCESS_TOKEN") ? "Provider configured" : "Provider not configured"}${getEnv("POLAR_ACCESS_TOKEN") ? ` · ${getEnv("POLAR_SERVER") || "sandbox"}` : ""}`
-            : isPaymongoConfigured()
-              ? "Provider configured"
-              : "Provider not configured",
+          : `${getEnv("POLAR_ACCESS_TOKEN") ? "Provider configured" : "Provider not configured"}${getEnv("POLAR_ACCESS_TOKEN") ? ` · ${getEnv("POLAR_SERVER") || "sandbox"}` : ""}`,
     },
     {
       integration: "Push (VAPID)",

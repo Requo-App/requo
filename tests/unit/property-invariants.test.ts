@@ -409,7 +409,6 @@ import {
 } from "@/features/follow-ups/utils";
 import { billingCurrencies, billingCurrencyMeta } from "@/lib/billing/currencies";
 import { normalizeBillingCurrency } from "@/lib/billing/currency";
-import { addBillingInterval, getPrepaidTermStart } from "@/lib/billing/periods";
 import {
   addDays as addInvoiceDays,
   calculateInvoicePaymentState,
@@ -1600,65 +1599,6 @@ describe("billing currency invariants", () => {
 // Round 3: billing periods, invoice money/state, analytics formatting/KPI,
 // inquiry form-config transforms.
 // ---------------------------------------------------------------------------
-
-describe("billing period invariants", () => {
-  const startArb = fc
-    .tuple(
-      fc.integer({ min: 2023, max: 2028 }),
-      fc.integer({ min: 1, max: 12 }),
-      fc.integer({ min: 1, max: 31 }),
-      fc.integer({ min: 0, max: 23 }),
-      fc.integer({ min: 0, max: 59 }),
-      fc.integer({ min: 0, max: 59 }),
-    )
-    .map(([y, m, d, h, mi, s]) => new Date(Date.UTC(y, m - 1, d, h, mi, s, 123)));
-
-  it("adds one whole calendar term, clamping the day to the target month", () => {
-    fc.assert(
-      fc.property(startArb, fc.constantFrom("monthly", "yearly"), (start, interval) => {
-        fc.pre(start.getUTCDate() >= 1 && start.getUTCMonth() >= 0); // always true for Date
-        const months = interval === "monthly" ? 1 : 12;
-        const result = addBillingInterval(start, interval);
-        const targetFirst = new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth() + months, 1));
-        const daysInTarget = new Date(
-          Date.UTC(targetFirst.getUTCFullYear(), targetFirst.getUTCMonth() + 1, 0),
-        ).getUTCDate();
-        expect(result.getUTCFullYear()).toBe(targetFirst.getUTCFullYear());
-        expect(result.getUTCMonth()).toBe(targetFirst.getUTCMonth());
-        expect(result.getUTCDate()).toBe(Math.min(start.getUTCDate(), daysInTarget));
-        expect(result.getUTCHours()).toBe(start.getUTCHours());
-        expect(result.getUTCMinutes()).toBe(start.getUTCMinutes());
-        expect(result.getUTCSeconds()).toBe(start.getUTCSeconds());
-        expect(result.getUTCMilliseconds()).toBe(start.getUTCMilliseconds());
-      }),
-      { numRuns: NUM_RUNS },
-    );
-  });
-
-  it("matches the documented clamp examples", () => {
-    expect(addBillingInterval(new Date("2025-01-31T00:00:00Z"), "monthly").toISOString()).toBe(
-      "2025-02-28T00:00:00.000Z",
-    );
-    expect(addBillingInterval(new Date("2024-02-29T00:00:00Z"), "yearly").toISOString()).toBe(
-      "2025-02-28T00:00:00.000Z",
-    );
-  });
-
-  it("extends an active prepaid term from its end, otherwise starts now", () => {
-    fc.assert(
-      fc.property(
-        fc.oneof(fc.constant(null), fc.constant(undefined), noonArb),
-        noonArb,
-        (currentPeriodEnd, now) => {
-          const expected =
-            currentPeriodEnd && currentPeriodEnd.getTime() > now.getTime() ? currentPeriodEnd : now;
-          expect(getPrepaidTermStart(currentPeriodEnd, now).getTime()).toBe(expected.getTime());
-        },
-      ),
-      { numRuns: NUM_RUNS },
-    );
-  });
-});
 
 describe("invoice money and payment-state invariants", () => {
   const invoiceStatuses = [
@@ -13599,8 +13539,6 @@ describe("config section env overrides (round 72)", () => {
           hostingProvider: "HostBase",
           storageProvider: "StoreBase",
           paymentProvider: "PayBase",
-          qrPaymentProvider: "QrBase",
-          qrPaymentCountry: "US",
         },
         legalUrls: {
           terms: null,
