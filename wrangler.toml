@@ -25,3 +25,5 @@ crons = [
   "0 4 * * *",
   "0 5 * * *",
 ]
+
+workers_dev = true
