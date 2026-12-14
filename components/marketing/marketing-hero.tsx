@@ -79,7 +79,7 @@ export function MarketingHero() {
 
             <div className="flex w-full flex-col items-center justify-center gap-4 sm:w-auto sm:flex-row">
               <BookDemoDialog
-                className="marketing-pw-outline-button h-9 w-full gap-2 bg-background px-5 text-base hover:bg-muted/50 sm:h-9 sm:w-auto"
+                className="marketing-pw-outline-button h-9 w-full gap-2 px-5 text-base sm:h-9 sm:w-auto"
                 size="default"
                 variant="outline"
               >
@@ -133,7 +133,9 @@ export function MarketingHero() {
           title={
             <>
               Keep every{" "}
-              <span className="text-primary">opportunity moving.</span>
+              <span className="text-muted-foreground">
+                opportunity moving.
+              </span>
             </>
           }
         />
@@ -153,7 +155,7 @@ export function MarketingHero() {
           title={
             <>
               One connected workflow from inquiry to{" "}
-              <span className="text-primary">accepted quote.</span>
+              <span className="text-muted-foreground">accepted quote.</span>
             </>
           }
         />
@@ -172,8 +174,8 @@ export function MarketingHero() {
         </div>
       </section>
 
-      <section className="relative z-10 mx-auto mt-24 w-full max-w-4xl px-4 sm:mt-32 sm:px-6 lg:mt-40 lg:px-8 xl:px-0" id="faq">
-        <InViewReveal className="relative z-10 flex flex-col items-start gap-3 sm:gap-4">
+      <section className="relative z-10 mx-auto mt-24 grid w-full max-w-6xl scroll-mt-32 gap-10 px-4 sm:mt-32 sm:px-6 lg:mt-40 lg:grid-cols-[1fr_1.4fr] lg:gap-14 lg:px-8 xl:px-0" id="faq">
+        <InViewReveal className="relative z-10 flex flex-col items-start gap-3 sm:gap-4 lg:sticky lg:top-32 lg:self-start">
           <h2 className="font-heading text-2xl font-semibold tracking-tight text-balance sm:text-3xl lg:text-4xl xl:text-5xl">
             Questions you&rsquo;re probably asking.
           </h2>
@@ -213,7 +215,7 @@ export function MarketingHero() {
                       key={item.question}
                       value={`faq-${groupIndex}-${qIndex}`}
                     >
-                      <AccordionTrigger className="marketing-faq-trigger py-3.5 text-left text-sm font-medium tracking-tight text-foreground sm:py-4 sm:text-base lg:text-lg">
+                      <AccordionTrigger className="marketing-faq-trigger py-3.5 text-left text-sm font-medium tracking-tight text-muted-foreground sm:py-4 sm:text-base lg:text-lg">
                         {item.question}
                       </AccordionTrigger>
                       <AccordionContent className="marketing-faq-content pb-4 text-xs leading-snug text-muted-foreground sm:pb-5 sm:text-sm sm:leading-5 lg:text-base lg:leading-6">

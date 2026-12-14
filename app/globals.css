@@ -2153,19 +2153,33 @@
     @apply mx-auto w-full max-w-[82rem];
   }
 
-  /* The reference buttons use a transparent border plus a 1px shadow ring;
-     shadcn's outline surface paints a real border and an inset highlight. */
+  /* Marketing secondary buttons mirror the primary's filled treatment with
+     a neutral fill: the border mixes from the fill itself so no edge line
+     shows, and the same inset highlights plus a soft drop shadow carry
+     the depth the shadow ring used to fake. */
   .marketing-pw-nav-demo {
     border-radius: 0.375rem;
   }
 
   .marketing-pw-outline-button,
   .control-surface.marketing-pw-outline-button {
-    border-color: transparent;
+    border-color: color-mix(in srgb, var(--secondary) 88%, var(--foreground));
+    background: var(--secondary);
     box-shadow:
-      0 0 0 1px color-mix(in srgb, var(--foreground) 10%, transparent),
-      0 1px 3px 0 color-mix(in srgb, var(--foreground) 10%, transparent),
-      0 1px 2px -1px color-mix(in srgb, var(--foreground) 10%, transparent);
+      inset 0 1px 0 rgb(255 255 255 / 0.12),
+      inset 0 -1px 0 rgb(0 0 0 / 0.14),
+      0 1px 2px rgb(0 0 0 / 0.07),
+      0 10px 18px -14px rgb(0 0 0 / 0.22);
+  }
+
+  .marketing-pw-outline-button:hover,
+  .control-surface.marketing-pw-outline-button:hover {
+    background: color-mix(in srgb, var(--secondary) 92%, var(--foreground));
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.14),
+      inset 0 -1px 0 rgb(0 0 0 / 0.16),
+      0 1px 2px rgb(0 0 0 / 0.07),
+      0 14px 24px -16px rgb(0 0 0 / 0.26);
   }
 
   /* Announcement strip sits above the translucent nav sheet. */
@@ -2762,9 +2776,10 @@
     }
   }
 
-  /* Flat themed fill in place of the reference's pixel-art background wash. */
+  /* Flat themed fill in place of the reference's pixel-art background wash:
+     the landing muted surface, one step off the page in both themes. */
   .marketing-preview-band {
-    background: color-mix(in srgb, var(--primary) 10%, var(--background));
+    background: var(--marketing-surface-muted);
   }
 
   /* The project collapses every radius token to 8px; the reference window
@@ -2931,31 +2946,29 @@
   }
 
   .why-graphic-fade-top {
-    mask-image: linear-gradient(to bottom, transparent, #000 45%);
+    mask-image: linear-gradient(to bottom, transparent, #000 10%);
   }
 
   .why-graphic-fade-front {
-    mask-image: linear-gradient(to right, #000 93%, transparent),
-      linear-gradient(to bottom, #000 75%, transparent);
-    mask-composite: intersect;
+    mask-image: linear-gradient(to bottom, #000 86%, transparent);
   }
 
   .why-graphic-fade-right {
-    mask-image: linear-gradient(to right, #000 80%, transparent),
-      linear-gradient(to bottom, #000 70%, transparent);
+    mask-image: linear-gradient(to right, #000 97%, transparent),
+      linear-gradient(to bottom, #000 84%, transparent);
     mask-composite: intersect;
   }
 
   .why-graphic-fade-bottom {
-    mask-image: linear-gradient(to bottom, #000 85%, transparent);
+    mask-image: linear-gradient(to bottom, #000 88%, transparent);
   }
 
   .why-graphic-shimmer {
     background-image: linear-gradient(
       90deg,
-      var(--muted-foreground) 20%,
-      var(--foreground) 50%,
-      var(--muted-foreground) 80%
+      var(--color-gray-400) 20%,
+      var(--color-gray-700) 50%,
+      var(--color-gray-400) 80%
     );
     background-size: 200% 100%;
     background-clip: text;
@@ -3056,6 +3069,10 @@
 
   .why-surface-panel {
     background-color: var(--color-white);
+  }
+
+  .why-skeleton-bar {
+    background-color: var(--color-stone-300);
   }
 
   .why-surface-soft {
@@ -3187,7 +3204,7 @@
   }
 
   /*
-   * The hero keeps one soft accent radial behind the product window. It lives
+   * The hero keeps one soft neutral radial behind the product window. It lives
    * inside the visual container and reaches transparent before its edges, so
    * the page itself stays flat. The wrapper also clips the window's lower
    * shadow, letting the bottom fade end on the page with no card seam.
@@ -3216,7 +3233,7 @@
       44% 46% at 50% 48%,
       color-mix(
         in srgb,
-        var(--primary) calc(var(--marketing-glow-opacity) * 100%),
+        var(--foreground) calc(var(--marketing-glow-opacity) * 100%),
         transparent
       ),
       transparent 100%
@@ -3340,6 +3357,21 @@
     --marketing-step-gap: 1.25rem;
   }
 
+  /* The tour stage is the flat muted landing surface, so the themed mock
+     cards sit on a calm grey panel in both themes instead of floating
+     directly on the page. */
+  .marketing-step-stage,
+  .marketing-stage-panel {
+    background: var(--marketing-surface-muted);
+    border-radius: var(--marketing-mock-radius);
+    box-shadow: inset 0 0 0 1px var(--marketing-hairline);
+  }
+
+  .dark .marketing-step-stage .marketing-mock-card,
+  .dark .marketing-stage-panel .marketing-mock-card {
+    border-color: var(--marketing-hairline-strong);
+  }
+
   @media (min-width: 1024px) {
     .marketing-step-list {
       --marketing-step-gap: 1.5rem;
@@ -3445,50 +3477,14 @@
   }
 
   /*
-   * FAQ rail. The group keeps its hairline rows; each row adds a quiet rail
-   * that wakes on hover and fills when open. Radix owns the height animation,
-   * so the content still opens and closes without a layout jump.
+   * FAQ rows. Flat hairline rows with no rail: closed questions sit muted,
+   * hover or open brings them to full foreground. Radix owns the height
+   * animation, so the content still opens and closes without a layout jump.
    */
-  .marketing-faq-item {
-    position: relative;
-  }
-
-  .marketing-faq-item::before {
-    content: "";
-    position: absolute;
-    top: 0;
-    bottom: 0;
-    left: 0;
-    width: 1px;
-    background: var(--marketing-hairline);
-    pointer-events: none;
-  }
-
-  .marketing-faq-item::after {
-    content: "";
-    position: absolute;
-    top: 0;
-    bottom: 0;
-    left: 0;
-    width: 2px;
-    background: var(--marketing-accent);
-    opacity: 0;
-    transform: scaleY(0);
-    transform-origin: top;
-    transition:
-      opacity var(--motion-duration-base) var(--marketing-ease),
-      transform var(--motion-duration-slow) var(--marketing-ease);
-    pointer-events: none;
-  }
-
-  .marketing-faq-item[data-state="open"]::after {
-    opacity: 1;
-    transform: scaleY(1);
-  }
 
   .marketing-faq-trigger {
     border-radius: 0;
-    padding-left: 1rem;
+    padding-left: 0;
     padding-right: 0.25rem;
     transition:
       background-color var(--motion-duration-fast) var(--motion-ease-standard),
@@ -3498,6 +3494,7 @@
   .marketing-faq-trigger:hover,
   .marketing-faq-trigger[data-state="open"] {
     background-color: color-mix(in srgb, var(--foreground) 3.5%, transparent);
+    color: var(--foreground);
     text-decoration: none;
   }
 
@@ -3510,12 +3507,12 @@
 
   .marketing-faq-trigger[data-state="open"]
     [data-slot="accordion-trigger-icon"] {
-    color: var(--marketing-accent);
+    color: var(--foreground);
   }
 
   .marketing-faq-content {
     padding-right: 0.25rem;
-    padding-left: 1rem;
+    padding-left: 0;
   }
 
   .marketing-faq [data-slot="accordion-content"] {
@@ -3524,7 +3521,6 @@
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .marketing-faq-item::after,
     .marketing-faq-trigger,
     .marketing-faq-trigger [data-slot="accordion-trigger-icon"] {
       transition: none;
@@ -3532,10 +3528,9 @@
   }
 
   /*
-   * Closing CTA: one flat panel everywhere. The surface steps one card above
-   * the page in dark, keeps the same page fill in light, and separates with a
-   * single hairline. No shadow, gradient, glow, texture, kicker, checklist, or
-   * reassurance line.
+   * Closing CTA: text and actions only, no panel. The stack keeps generous
+   * block padding so it never crowds the footer hairline. No card, shadow,
+   * gradient, glow, texture, kicker, checklist, or reassurance line.
    */
   .marketing-cta-shell {
     width: 100%;
@@ -3563,22 +3558,19 @@
   }
 
   .marketing-cta-panel {
-    padding: 4rem 1.25rem;
-    border: 1px solid var(--border);
-    border-radius: var(--marketing-radius-lg);
-    background: var(--card);
+    padding: 3rem 0;
     text-align: center;
   }
 
   @media (min-width: 640px) {
     .marketing-cta-panel {
-      padding: 5rem 2rem;
+      padding: 4rem 0;
     }
   }
 
   @media (min-width: 1024px) {
     .marketing-cta-panel {
-      padding: 6rem 2rem;
+      padding: 5rem 0;
     }
   }
 
@@ -3627,10 +3619,7 @@
     }
   }
 
-  /* Footer: hairline shelf, flat headings, animated link underlines. */
-  .marketing-footer {
-    border-top: 1px solid var(--marketing-hairline);
-  }
+  /* Footer: flat headings, animated link underlines, no top shelf. */
 
   .marketing-footer-heading {
     color: var(--marketing-muted);
@@ -3973,25 +3962,35 @@
   }
 
   /*
-   * Marketing secondary and ghost actions. The secondary is a filled card
-   * with a strong hairline and a one-step muted hover; the ghost stays
-   * transparent and only picks up a muted wash on hover. Both keep the
-   * shared 10px marketing radius, a 1px press, and a 2px arrow nudge.
+   * Marketing secondary and ghost actions. The secondary mirrors the
+   * primary's filled treatment with a neutral secondary fill (border mixed
+   * from the fill, inset highlights, soft drop shadow) brightening one
+   * step on hover; the ghost stays transparent and only picks up a muted
+   * wash on hover. Both keep the shared 10px marketing radius, a 1px
+   * press, and a 2px arrow nudge.
    */
   .marketing-button-secondary {
-    border: 1px solid var(--marketing-hairline-strong);
+    border: 1px solid color-mix(in srgb, var(--secondary) 88%, var(--foreground));
     border-radius: 10px;
-    background: var(--card);
+    background: var(--secondary);
     color: var(--foreground);
-    box-shadow: none;
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.12),
+      inset 0 -1px 0 rgb(0 0 0 / 0.14),
+      0 1px 2px rgb(0 0 0 / 0.07),
+      0 10px 18px -14px rgb(0 0 0 / 0.22);
     translate: 0 0;
   }
 
   .marketing-button-secondary:hover {
-    border-color: var(--border);
-    background: var(--muted);
+    border-color: color-mix(in srgb, var(--secondary) 88%, var(--foreground));
+    background: color-mix(in srgb, var(--secondary) 92%, var(--foreground));
     color: var(--foreground);
-    box-shadow: none;
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.14),
+      inset 0 -1px 0 rgb(0 0 0 / 0.16),
+      0 1px 2px rgb(0 0 0 / 0.07),
+      0 14px 24px -16px rgb(0 0 0 / 0.26);
   }
 
   .marketing-button-secondary:active {

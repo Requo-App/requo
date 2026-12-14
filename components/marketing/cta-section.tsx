@@ -8,9 +8,9 @@ import { cn } from "@/lib/utils";
 
 /**
  * The one closing-CTA composition used by every marketing page: a centred
- * headline, one supporting line, and at most two actions. The panel, type
- * scale, spacing, and button treatment live in `app/globals.css` so a CTA
- * never restates them.
+ * headline, one supporting line, and at most two actions, with no panel
+ * surface. The type scale, spacing, and button treatment live in
+ * `app/globals.css` so a CTA never restates them.
  */
 export function CtaSection({
   children,
