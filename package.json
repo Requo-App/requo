@@ -15,6 +15,7 @@
   "overrides": {
     "body-parser": "^2.4.0",
     "uuid": "^11.1.1",
+    "eslint-plugin-react-hooks": "7.0.1",
     "@esbuild-kit/core-utils": {
       "esbuild": "^0.25.0"
     },
@@ -154,9 +155,8 @@
     "zod": "^4.3.6"
   },
   "devDependencies": {
-    "@next/bundle-analyzer": "^16.2.3",
-    "@next/playwright": "^16.3.4",
-    "@opennextjs/cloudflare": "^1.21.0",
+    "@next/bundle-analyzer": "16.4.6",
+    "@next/playwright": "16.4.6",
     "@playwright/test": "^1.59.1",
     "@tailwindcss/postcss": "^4",
     "@testing-library/dom": "^10.4.1",
@@ -180,12 +180,13 @@
     "jsdom": "^29.0.2",
     "ngrok": "^5.0.0-beta.2",
     "pg": "^8.20.0",
-    "shadcn": "^4.1.2",
+    "shadcn": "^4.23.1",
     "supabase": "^2.120.0",
     "tailwindcss": "^4",
     "tsx": "^4.21.0",
     "typescript": "^5",
     "vitest": "^4.1.12",
+    "@opennextjs/cloudflare": "^1.21.0",
     "wrangler": "^4.173.1"
   }
 }
