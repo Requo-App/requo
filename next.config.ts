@@ -183,6 +183,10 @@ const nextConfig: NextConfig = {
   // Allow both localhost and 127.0.0.1 in development to prevent cross-origin dev resource blocks in E2E tests
   allowedDevOrigins: ["127.0.0.1", "localhost"],
   cacheComponents: true,
+  // Playwright drives PDF/PNG export on Node runtimes only; keep it (and its
+  // chromium-bidi transitives) out of every bundle, Workers included. The
+  // Workers export path will use Browser Rendering instead.
+  serverExternalPackages: ["@playwright/test", "playwright-core"],
   // Partial Prefetching: each visible <Link> prefetches its destination's
   // App Shell (static + cached content) instead of a full per-link render.
   // <Link prefetch={true}> additionally resolves per-link runtime data

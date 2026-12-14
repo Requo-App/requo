@@ -1,7 +1,5 @@
 import "server-only";
 
-import { chromium } from "@playwright/test";
-
 const EXPORT_VIEWPORT = {
   width: 1440,
   height: 2000,
@@ -16,6 +14,11 @@ export async function renderHtmlPageElementToPng({
   selector: string;
   cookieHeader?: string | null;
 }) {
+  // Dynamic import: @playwright/test is externalized (serverExternalPackages)
+  // so bundlers for non-Node runtimes never resolve its chromium-bidi deps.
+  // On Workers this path is replaced by Browser Rendering (follow-up).
+  const { chromium } = await import("@playwright/test");
+
   const browser = await chromium.launch();
 
   try {
