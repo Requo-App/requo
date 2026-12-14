@@ -3,8 +3,6 @@ import { Geist, Geist_Mono, Inter } from "next/font/google";
 import localFont from "next/font/local";
 import Script from "next/script";
 import { Suspense } from "react";
-import { Analytics } from "@vercel/analytics/next";
-import { SpeedInsights } from "@vercel/speed-insights/next";
 
 import "./globals.css";
 import { DeploymentModeProvider } from "@/components/providers/deployment-mode-provider";
@@ -207,8 +205,6 @@ export default function RootLayout({
               </MotionProvider>
             </DeploymentModeProvider>
           </ThemeProvider>
-          <Analytics />
-          <SpeedInsights />
         </div>
       </body>
     </html>

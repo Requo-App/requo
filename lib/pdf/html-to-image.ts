@@ -1,7 +1,5 @@
 import "server-only";
 
-import { chromium } from "@playwright/test";
-
 const EXPORT_VIEWPORT = {
   width: 1440,
   height: 2000,
@@ -16,6 +14,16 @@ export async function renderHtmlPageElementToPng({
   selector: string;
   cookieHeader?: string | null;
 }) {
+  // Indirect runtime import on purpose: @playwright/test is externalized
+  // (serverExternalPackages), but any statically analyzable specifier still
+  // gets traced/copied into the Workers bundle and breaks its esbuild pass
+  // on chromium-bidi. An eval'd import() is invisible to bundlers; on
+  // Workers this path is replaced by Browser Rendering (follow-up).
+  const dynamicImport = eval("import") as (
+    specifier: string,
+  ) => Promise<typeof import("@playwright/test")>;
+  const { chromium } = await dynamicImport("@playwright/test");
+
   const browser = await chromium.launch();
 
   try {
