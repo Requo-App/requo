@@ -27,7 +27,7 @@ describe("MarketingMainNav", () => {
     productTrigger().focus();
     await user.keyboard("{ArrowDown}");
 
-    const firstItem = await screen.findByRole("link", { name: /Prompt Tracking/ });
+    const firstItem = await screen.findByRole("link", { name: /Inquiries/ });
 
     await waitFor(() => expect(firstItem).toHaveFocus());
   });
@@ -41,7 +41,7 @@ describe("MarketingMainNav", () => {
 
     trigger.focus();
     await user.keyboard("{ArrowDown}");
-    await screen.findByRole("link", { name: /Prompt Tracking/ });
+    await screen.findByRole("link", { name: /Inquiries/ });
 
     await user.keyboard("{Escape}");
 
@@ -62,7 +62,7 @@ describe("MarketingMainNav", () => {
     fireEvent.pointerOver(trigger, { pointerType: "mouse" });
     fireEvent.click(trigger);
 
-    await screen.findByRole("link", { name: /Prompt Tracking/ });
+    await screen.findByRole("link", { name: /Inquiries/ });
 
     fireEvent.click(trigger);
 
@@ -70,7 +70,7 @@ describe("MarketingMainNav", () => {
       expect(trigger).toHaveAttribute("aria-expanded", "false"),
     );
     expect(
-      screen.queryByRole("link", { name: /Prompt Tracking/ }),
+      screen.queryByRole("link", { name: /Inquiries/ }),
     ).not.toBeInTheDocument();
   });
 });
