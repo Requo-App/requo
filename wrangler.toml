@@ -30,6 +30,10 @@ POLAR_SERVER = "sandbox"
 [[hyperdrive]]
 binding = "HYPERDRIVE"
 id = "526a68600b354e4ca3dd7bdae8f3d717"
+# remote = true: use the Cloudflare-side config even when wrangler/OpenNext
+# resolves bindings through the local platform proxy during deploys;
+# without it the deploy fails demanding a local Hyperdrive connection string.
+remote = true
 
 # Daily /api/cron/* jobs (formerly vercel.json crons). Handlers authenticate
 # with CRON_SECRET, provided as a Worker secret.
