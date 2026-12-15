@@ -15,6 +15,14 @@ BETTER_AUTH_URL = "https://requo.app"
 NEXT_PUBLIC_APP_URL = "https://requo.app"
 POLAR_SERVER = "production"
 
+# Preview deployments (`wrangler preview` from Cloudflare Git builds) get
+# their own vars block; point them at sandbox/local values, never prod.
+[previews.vars]
+REQUO_DEPLOYMENT_MODE = "cloud"
+BETTER_AUTH_URL = "http://localhost:3000"
+NEXT_PUBLIC_APP_URL = "http://localhost:3000"
+POLAR_SERVER = "sandbox"
+
 # Daily /api/cron/* jobs (formerly vercel.json crons). Handlers authenticate
 # with CRON_SECRET, provided as a Worker secret.
 [triggers]

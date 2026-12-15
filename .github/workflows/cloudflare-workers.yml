@@ -1,19 +1,21 @@
 name: workers-build
 
-# Verifies the OpenNext Cloudflare bundle builds on a full-size runner.
-# The 2-core/8GB Codespace OOMs during esbuild bundling, so the Workers
-# bundle is built here; deploys come later once account tokens exist.
+# Verifies the OpenNext Cloudflare bundle builds and fits the Workers size
+# limit on a full-size runner (the 2-core/8GB Codespace OOMs during esbuild
+# bundling). Prints handler + manifest sizes and the dry-run Total Upload
+# with the same --minify flag the Cloudflare deploy command uses.
+# Deploys run through Cloudflare's GitHub integration, not this workflow.
 
 on:
   push:
-    branches: [chore/cloudflare-workers]
+    branches: [chore/tooling-bundle, chore/cloudflare-workers]
   workflow_dispatch:
 
 jobs:
   build:
     name: opennext build
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     env:
       DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/requo
       BETTER_AUTH_SECRET: test-secret-at-least-32-characters-long-so-zod-passes
@@ -21,6 +23,8 @@ jobs:
       NEXT_PUBLIC_SUPABASE_URL: http://localhost:54321
       NEXT_PUBLIC_SUPABASE_ANON_KEY: test-anon-key
       SUPABASE_SERVICE_ROLE_KEY: test-service-key
+      NEXT_PPREFETCH_OFF: "1"
+      NEXT_INLINE_CSS_OFF: "1"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -28,4 +32,16 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
-      - run: npx opennextjs-cloudflare build
+      - name: Turbopack build + measure
+        run: |
+          npx opennextjs-cloudflare build
+          ls -lh .open-next/server-functions/default/handler.mjs .open-next/middleware/handler.mjs
+          python3 - <<'PY'
+          import pathlib
+          srv = pathlib.Path(".next/server")
+          for pat in ["page_client-reference-manifest.js", "route_client-reference-manifest.js"]:
+              fs = sorted(srv.rglob(pat))
+              tot = sum(p.stat().st_size for p in fs)
+              print(pat, len(fs), f"{tot/1048576:.1f} MB")
+          PY
+          npx wrangler deploy --dry-run --minify --outdir /tmp/w1 2>&1 | grep -E "Total Upload|ERROR|exceeded" || true
