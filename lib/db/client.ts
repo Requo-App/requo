@@ -44,7 +44,7 @@ function resolveDatabaseConnection(): { url: string; viaHyperdrive: boolean } {
  * memoizes within a request on Next.js and simply creates a fresh client
  * per call outside one (scripts), which is also correct there.
  */
-const getConnection = cache((): postgres.Sql => {
+function createConnection(): postgres.Sql {
   const { url, viaHyperdrive } = resolveDatabaseConnection();
   return postgres(
     url,
@@ -52,9 +52,34 @@ const getConnection = cache((): postgres.Sql => {
       ? getHyperdriveConnectionOptions()
       : getDatabaseConnectionOptions(url),
   );
-});
+}
 
-export const getDb = cache((): Db => drizzle(getConnection(), { schema }));
+const getConnection = cache(createConnection);
+
+const getDbCached = cache((): Db => drizzle(getConnection(), { schema }));
+
+// React cache() only memoizes inside a Next.js request. Outside one
+// (scripts, tests, seeders) it returns a fresh client per call, which would
+// leak a connection pool per db access ("too many clients already"). Detect
+// that case by cache identity and memoize at module level for the process.
+let scriptConnection: postgres.Sql | undefined;
+let scriptDb: Db | undefined;
+
+function resolveConnection(): postgres.Sql {
+  if (getConnection() === getConnection()) {
+    return getConnection();
+  }
+  scriptConnection ??= createConnection();
+  return scriptConnection;
+}
+
+export function getDb(): Db {
+  if (getConnection() === getConnection()) {
+    return getDbCached();
+  }
+  scriptDb ??= drizzle(resolveConnection(), { schema });
+  return scriptDb;
+}
 
 function forwardTo<T extends object>(resolve: () => T): T {
   return new Proxy(function () {} as unknown as T, {
@@ -77,7 +102,7 @@ function forwardTo<T extends object>(resolve: () => T): T {
  */
 export const db: Db = forwardTo(getDb);
 
-export const dbConnection: postgres.Sql = forwardTo(getConnection);
+export const dbConnection: postgres.Sql = forwardTo(resolveConnection);
 
 /**
  * Runs raw SQL via `db.execute` and always returns the result rows as an
