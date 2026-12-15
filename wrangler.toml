@@ -35,6 +35,27 @@ id = "526a68600b354e4ca3dd7bdae8f3d717"
 # without it the deploy fails demanding a local Hyperdrive connection string.
 remote = true
 
+# OpenNext caches: KV incremental cache (namespace requo-inc-cache, created
+# in the dashboard), DO queue + DO-sharded tag cache. The self-reference
+# service binding is required by the cache overrides.
+[[kv_namespaces]]
+binding = "NEXT_INC_CACHE_KV"
+id = "e562169154e842bab69c7d5e3ed847fe"
+
+[[services]]
+binding = "WORKER_SELF_REFERENCE"
+service = "requo"
+
+[durable_objects]
+bindings = [
+  { name = "NEXT_CACHE_DO_QUEUE", class_name = "DOQueueHandler" },
+  { name = "NEXT_TAG_CACHE_DO_SHARDED", class_name = "DOShardedTagCache" },
+]
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["DOQueueHandler", "DOShardedTagCache"]
+
 # Daily /api/cron/* jobs (formerly vercel.json crons). Handlers authenticate
 # with CRON_SECRET, provided as a Worker secret.
 [triggers]

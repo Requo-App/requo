@@ -30,3 +30,22 @@ export function isSupabasePoolerDatabaseUrl(databaseUrl: string) {
     return false;
   }
 }
+
+/**
+ * Options for connections that go through Cloudflare Hyperdrive.
+ *
+ * Hyperdrive docs are explicit: do NOT set `prepare: false` with Postgres.js
+ * through Hyperdrive — transaction pooling cannot reliably discover parameter
+ * types that way and queries hang. Prepared statements stay enabled here;
+ * the `prepare: false` in getDatabaseConnectionOptions is only for direct
+ * connections to Supabase's PgBouncer (transaction mode), which cannot
+ * handle prepared statements either. `fetch_types: false` skips the
+ * type-discovery round-trip most schemas do not need.
+ */
+export function getHyperdriveConnectionOptions() {
+  return {
+    max: 5,
+    fetch_types: false,
+    connection: { TimeZone: "UTC" },
+  };
+}

@@ -1,6 +1,5 @@
 /** Individual platform health checks (database, storage, auth, email, AI, billing, cache, jobs, push). */
 import { createClient } from "@supabase/supabase-js";
-import postgres from "postgres";
 
 import { pingRedisRestWithRetry } from "@/lib/admin/redis-health";
 import type { AdminHealthCheckResult } from "./health-checks-types";
@@ -10,7 +9,6 @@ import {
   getEnv,
   isInngestCloudConfigured,
   isInngestDevMode,
-  isLocalUrl,
   isPolarConfigured,
   isPushConfigured,
   maskUrl,
@@ -50,16 +48,16 @@ export async function checkAdminAccess(): Promise<AdminHealthCheckResult> {
     };
   }
 
-  const client = postgres(databaseUrl, {
-    connect_timeout: 8,
-    max: 1,
-    prepare: false,
-    ssl: isLocalUrl(databaseUrl) ? false : "require",
-  });
+  // Dynamic import: a static "@/lib/db/client" import would evaluate
+  // "@/lib/env" before scripts/dev-health-check.ts loads dotenv.
+  const { executeRows } = await import("@/lib/db/client");
+  const { sql } = await import("drizzle-orm");
 
   try {
     const [rows, duration] = await timed(async () => {
-      return await client`select count(*)::int as count from "user" where "role" = 'admin' and "banned" = false`;
+      return await executeRows<{ count: number }>(
+        sql`select count(*)::int as count from "user" where "role" = 'admin' and "banned" = false`,
+      );
     });
     const adminCount = Number(rows?.[0]?.count ?? 0);
     return {
@@ -85,8 +83,6 @@ export async function checkAdminAccess(): Promise<AdminHealthCheckResult> {
       hint: "Check database connectivity.",
       category: "core",
     };
-  } finally {
-    await client.end();
   }
 }
 
@@ -102,16 +98,12 @@ export async function checkDatabase(): Promise<AdminHealthCheckResult> {
     };
   }
 
-  const client = postgres(databaseUrl, {
-    connect_timeout: 8,
-    max: 1,
-    prepare: false,
-    ssl: isLocalUrl(databaseUrl) ? false : "require",
-  });
+  const { executeRows } = await import("@/lib/db/client");
+  const { sql } = await import("drizzle-orm");
 
   try {
     const [, duration] = await timed(async () => {
-      await client`SELECT 1 as health_check`;
+      await executeRows(sql`SELECT 1 as health_check`);
     });
     return {
       name: "Database",
@@ -129,8 +121,6 @@ export async function checkDatabase(): Promise<AdminHealthCheckResult> {
       hint: `Check DATABASE_URL (${maskUrl(databaseUrl)}).`,
       category: "core",
     };
-  } finally {
-    await client.end();
   }
 }
 
