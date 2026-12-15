@@ -1,7 +1,6 @@
 import type {
   BusinessNotificationItem,
   BusinessNotificationRecord,
-  BusinessNotificationType,
 } from "@/features/notifications/types";
 import {
   getBusinessDiscussionPath,
@@ -82,31 +81,6 @@ export function toBusinessNotificationItem(
     createdAt: notification.createdAt.toISOString(),
     unread: !(coveredByWatermark || individuallyRead),
   };
-}
-
-export function getBusinessNotificationTypeLabel(type: BusinessNotificationType) {
-  switch (type) {
-    case "public_inquiry_submitted":
-      return "New inquiry";
-    case "quote_customer_accepted":
-      return "Quote accepted";
-    case "quote_customer_rejected":
-      return "Quote declined";
-    case "quote_revision_requested":
-      return "Revision requested";
-    case "quote_discussion_message":
-      return "Quote message";
-    case "business_member_invite_accepted":
-      return "Invite accepted";
-    case "business_member_invite_declined":
-      return "Invite declined";
-    case "automation":
-      return "Automation";
-    case "invoice_paid":
-      return "Invoice paid";
-    case "invoice_overdue":
-      return "Invoice overdue";
-  }
 }
 
 export function formatNotificationDateTime(value: string | Date) {

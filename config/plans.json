@@ -1,0 +1,73 @@
+{
+  "$comment": "Checked-in plan limits. These reproduce historical Requo Cloud values verbatim. 'null' means unlimited.",
+  "trialDays": 14,
+  "entitlementPolicy": "plans",
+  "analyticsHistoryMonths": {
+    "free": 1,
+    "pro": 24,
+    "business": null
+  },
+  "quoteReminderDays": {
+    "followUp": 3,
+    "expiringSoon": 7
+  },
+  "tiers": {
+    "free": {
+      "aiWeightedCreditsPerMonth": 30,
+      "assistantMessagesPerDay": 25,
+      "assistantFileUploadsPerDay": 5,
+      "agentSessionsPerMonth": 0,
+      "agentFileUploadsPerDay": 5,
+      "requoDocumentEmailsPerDay": 3,
+      "requoDocumentEmailsPerMonth": 20,
+      "autoFollowUpEmailsPerDay": 0,
+      "autoFollowUpEmailsPerMonth": 0,
+      "activeAutoFollowUpsPerBusiness": 0,
+      "freeBusinessesPerOwner": 1,
+      "membersPerBusiness": 1,
+      "liveServicesPerBusiness": 2,
+      "quoteLibraryEntriesPerBusiness": 10,
+      "knowledgeSourcesPerBusiness": 5,
+      "customFieldsPerService": 3,
+      "publicInquiryAttachmentMaxBytes": 5242880
+    },
+    "pro": {
+      "aiWeightedCreditsPerMonth": 150,
+      "assistantMessagesPerDay": 250,
+      "assistantFileUploadsPerDay": 20,
+      "agentSessionsPerMonth": 100,
+      "agentFileUploadsPerDay": 20,
+      "requoDocumentEmailsPerDay": 20,
+      "requoDocumentEmailsPerMonth": 200,
+      "autoFollowUpEmailsPerDay": 5,
+      "autoFollowUpEmailsPerMonth": 50,
+      "activeAutoFollowUpsPerBusiness": 15,
+      "freeBusinessesPerOwner": null,
+      "membersPerBusiness": 1,
+      "liveServicesPerBusiness": 10,
+      "quoteLibraryEntriesPerBusiness": 50,
+      "knowledgeSourcesPerBusiness": 25,
+      "customFieldsPerService": 10,
+      "publicInquiryAttachmentMaxBytes": 26214400
+    },
+    "business": {
+      "aiWeightedCreditsPerMonth": 500,
+      "assistantMessagesPerDay": 1000,
+      "assistantFileUploadsPerDay": 50,
+      "agentSessionsPerMonth": 500,
+      "agentFileUploadsPerDay": 50,
+      "requoDocumentEmailsPerDay": 50,
+      "requoDocumentEmailsPerMonth": 500,
+      "autoFollowUpEmailsPerDay": 15,
+      "autoFollowUpEmailsPerMonth": 100,
+      "activeAutoFollowUpsPerBusiness": 25,
+      "freeBusinessesPerOwner": null,
+      "membersPerBusiness": 5,
+      "liveServicesPerBusiness": null,
+      "quoteLibraryEntriesPerBusiness": null,
+      "knowledgeSourcesPerBusiness": 50,
+      "customFieldsPerService": 24,
+      "publicInquiryAttachmentMaxBytes": 52428800
+    }
+  }
+}

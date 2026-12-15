@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import { getSafeAuthRedirectPath } from "@/lib/auth/redirects";
 import { normalizeBillingCurrency } from "@/lib/billing/currency";
@@ -6,9 +6,9 @@ import { sanitizeSameOriginPath } from "@/lib/routing/safe-return-path";
 
 describe("sanitizeSameOriginPath", () => {
   it("keeps a same-origin path with query and hash", () => {
-    expect(
-      sanitizeSameOriginPath("/acme/settings/billing?checkout=success#top"),
-    ).toBe("/acme/settings/billing?checkout=success#top");
+    expect(sanitizeSameOriginPath("/acme/settings/billing?checkout=success#top")).toBe(
+      "/acme/settings/billing?checkout=success#top",
+    );
   });
 
   it.each([
@@ -32,15 +32,11 @@ describe("sanitizeSameOriginPath", () => {
 
 describe("getSafeAuthRedirectPath", () => {
   it("uses the fallback for an off-origin path", () => {
-    expect(getSafeAuthRedirectPath("/\\evil.example", "/login")).toBe(
-      "/login",
-    );
+    expect(getSafeAuthRedirectPath("/\\evil.example", "/login")).toBe("/login");
   });
 
   it("keeps a valid relative path", () => {
-    expect(getSafeAuthRedirectPath("/admin/users?page=2")).toBe(
-      "/admin/users?page=2",
-    );
+    expect(getSafeAuthRedirectPath("/admin/users?page=2")).toBe("/admin/users?page=2");
   });
 });
 

@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
@@ -25,14 +25,25 @@ describe("checkout result dialog", () => {
     ["success", "Welcome to Business", /Your upgrade is active/],
     ["processing", "Activation pending", /payment is being processed/],
     ["failed", "Upgrade failed", /couldn't confirm your upgrade/],
-  ])("shows the %s outcome and clears its parameters when closed", async (status, title, message) => {
-    navigation.params = new URLSearchParams({ upgrade: status, plan: "business", tab: "billing" });
-    const user = userEvent.setup();
-    render(<UpgradeSuccessModal />);
-    const dialog = await screen.findByRole("dialog", { name: title });
-    expect(within(dialog).getByText(message)).toBeInTheDocument();
-    await user.click(within(dialog).getByRole("button", { name: status === "success" ? "Get started" : "Done" }));
-    expect(navigation.replace).toHaveBeenCalledWith("/example/home?tab=billing", { scroll: false });
-    expect(navigation.refresh).toHaveBeenCalled();
-  });
+  ])(
+    "shows the %s outcome and clears its parameters when closed",
+    async (status, title, message) => {
+      navigation.params = new URLSearchParams({
+        upgrade: status,
+        plan: "business",
+        tab: "billing",
+      });
+      const user = userEvent.setup();
+      render(<UpgradeSuccessModal />);
+      const dialog = await screen.findByRole("dialog", { name: title });
+      expect(within(dialog).getByText(message)).toBeInTheDocument();
+      await user.click(
+        within(dialog).getByRole("button", { name: status === "success" ? "Get started" : "Done" }),
+      );
+      expect(navigation.replace).toHaveBeenCalledWith("/example/home?tab=billing", {
+        scroll: false,
+      });
+      expect(navigation.refresh).toHaveBeenCalled();
+    },
+  );
 });

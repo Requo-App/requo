@@ -4,14 +4,12 @@ import {
   normalizePublicSlugInput,
   publicSlugMaxLength,
   publicSlugPattern,
-  publicSlugRegex,
 } from "@/lib/slugs";
 
 export const businessLogoBucket = storageBuckets.businessAssets;
 export const businessLogoMaxSize = 2 * 1024 * 1024;
 export const businessSlugMaxLength = publicSlugMaxLength;
 export const businessSlugPattern = publicSlugPattern;
-export const businessSlugRegex = publicSlugRegex;
 export const businessLogoAllowedExtensions = [
   ".jpg",
   ".jpeg",

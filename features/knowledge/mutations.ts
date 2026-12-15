@@ -14,6 +14,7 @@ import { db } from "@/lib/db/client";
 import { knowledgeEntries } from "@/lib/db/schema";
 import {
   generateEmbedding,
+  getEmbeddingSettings,
   invalidateEmbeddingCache,
 } from "@/lib/ai/embeddings";
 
@@ -51,6 +52,8 @@ export async function createKnowledgeEntry({
     category: entry.category,
     position: countRow?.total ?? 0,
     embedding,
+    embeddingModel: embedding ? getEmbeddingSettings().model : null,
+    embeddingDimensions: embedding ? getEmbeddingSettings().dimensions : null,
   });
 
   invalidateKnowledgeCache(businessId);
@@ -102,6 +105,8 @@ export async function updateKnowledgeEntry({
     title: nextTitle,
     content: nextContent,
     embedding,
+    embeddingModel: embedding ? getEmbeddingSettings().model : null,
+    embeddingDimensions: embedding ? getEmbeddingSettings().dimensions : null,
   };
 
   if (update.category !== undefined) {

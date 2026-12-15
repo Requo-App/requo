@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { fireEvent, render } from "@testing-library/react";
 
 import {
@@ -66,10 +66,7 @@ describe("getAppLoadingInitScript", () => {
     (pathname) => {
       runInitScript({ navigationType: "navigate", pathname });
 
-      expect(document.documentElement).toHaveAttribute(
-        "data-app-loading",
-        "true",
-      );
+      expect(document.documentElement).toHaveAttribute("data-app-loading", "true");
     },
   );
 
@@ -95,10 +92,7 @@ describe("getAppLoadingInitScript", () => {
     expect(document.documentElement).toHaveAttribute("data-app-loading", "true");
 
     fireEvent.load(window);
-    expect(document.documentElement).toHaveAttribute(
-      "data-app-loading",
-      "fade-out",
-    );
+    expect(document.documentElement).toHaveAttribute("data-app-loading", "fade-out");
 
     const overlay = container.querySelector("[data-app-loading-overlay]");
     expect(overlay).not.toBeNull();
@@ -115,10 +109,7 @@ describe("getAppLoadingInitScript", () => {
       runInitScript({ navigationType: "navigate", pathname: "/acme/home" });
       fireEvent.load(window);
 
-      expect(document.documentElement).toHaveAttribute(
-        "data-app-loading",
-        "fade-out",
-      );
+      expect(document.documentElement).toHaveAttribute("data-app-loading", "fade-out");
 
       vi.advanceTimersByTime(500);
 

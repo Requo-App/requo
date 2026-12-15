@@ -4,7 +4,7 @@ import { Edit } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
-import { reviseQuoteAction } from "@/features/quotes/actions";
+import { reviseQuoteAction } from "@/features/quotes/actions-revision";
 import type { QuoteRecordActionState } from "@/features/quotes/types";
 import { useOptimisticMutation } from "@/hooks/use-optimistic-mutation";
 

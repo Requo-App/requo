@@ -9,7 +9,8 @@ const SERIES_COUNT = 3;
 
 /** Categorical token for the Nth series (0-based), cycling after three. */
 export function chartSeries(index: number): string {
-  return `var(--chart-series-${(index % SERIES_COUNT) + 1})`;
+  const normalized = ((index % SERIES_COUNT) + SERIES_COUNT) % SERIES_COUNT;
+  return `var(--chart-series-${normalized + 1})`;
 }
 
 export type ChartSemanticKey =
@@ -40,7 +41,6 @@ export function chartSemantic(key: ChartSemanticKey): string {
 }
 
 /** The neutral stroke used for previous-period ghosts. */
-export const chartPriorSeries = "var(--muted-foreground)";
 
 /**
  * Neutral ramp for stacked series that need more than three steps (per-member
@@ -49,20 +49,8 @@ export const chartPriorSeries = "var(--muted-foreground)";
  */
 export function chartStackSeries(index: number): string {
   if (index === 0) return "var(--chart-series-1)";
-  const neutralIndex = ((index - 1) % 5) + 1;
+  const neutralIndex = ((((index - 1) % 5) + 5) % 5) + 1;
   return `var(--chart-neutral-${neutralIndex})`;
 }
 
 /** Default named series used across the analytics tabs. */
-export const chartSeriesNames = {
-  visitors: "Visitors",
-  formViews: "Page views",
-  inquiries: "Inquiries",
-  quotesSent: "Quotes sent",
-  quotesViewed: "Quotes viewed",
-  accepted: "Accepted",
-  revenue: "Revenue won",
-  avgDeal: "Avg deal",
-  withFollowUp: "With follow-up",
-  withoutFollowUp: "Without follow-up",
-} as const;

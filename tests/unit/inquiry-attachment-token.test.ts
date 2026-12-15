@@ -1,18 +1,20 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import {
   signInquiryAttachmentUploadToken,
   verifyInquiryAttachmentUploadToken,
 } from "@/features/inquiries/attachment-tokens";
 
-function buildPayload(overrides?: Partial<{
-  businessId: string;
-  uploadId: string;
-  storagePath: string;
-  fileName: string;
-  size: number;
-  expiresAt: number;
-}>) {
+function buildPayload(
+  overrides?: Partial<{
+    businessId: string;
+    uploadId: string;
+    storagePath: string;
+    fileName: string;
+    size: number;
+    expiresAt: number;
+  }>,
+) {
   return {
     businessId: "business_1",
     uploadId: "upload_1",

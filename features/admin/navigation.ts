@@ -249,8 +249,6 @@ export function getAdminStartImpersonationPath(userId: string) {
   return `${ADMIN_USERS_PATH}/${userId}/impersonate`;
 }
 
-export const ADMIN_STOP_IMPERSONATING_PATH = "/admin/stop-impersonating";
-
 /* ── Active state ───────────────────────────────────────────────────────── */
 
 export function isAdminNavigationItemActive(pathname: string, href: string) {

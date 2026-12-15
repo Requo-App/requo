@@ -131,25 +131,6 @@ export function InquiryShowcaseImageSurface({
   );
 }
 
-export function readInquiryShowcaseImageDimensions(url: string) {
-  return new Promise<{ width: number; height: number }>((resolve, reject) => {
-    const image = new window.Image();
-
-    image.onload = () => {
-      resolve({
-        width: image.naturalWidth,
-        height: image.naturalHeight,
-      });
-    };
-
-    image.onerror = () => {
-      reject(new Error("We couldn't open that image."));
-    };
-
-    image.src = url;
-  });
-}
-
 export function getShowcaseImageFrameClass(frame: InquiryPageShowcaseImageFrame) {
   switch (frame) {
     case "wide":

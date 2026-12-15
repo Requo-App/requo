@@ -9,6 +9,7 @@ import {
   getBreadcrumbListStructuredData,
   getFaqPageStructuredData,
 } from "@/lib/seo/structured-data";
+import { requireMarketingEnabled } from "@/lib/config/gating";
 
 export const metadata: Metadata = createPageMetadata({
   description:
@@ -83,7 +84,12 @@ const compareFaqs = [
   },
 ] as const;
 
-export default async function CompareSpreadsheetsPage() {
+export default function CompareSpreadsheetsPage() {
+  requireMarketingEnabled();
+  return <CachedCompareSpreadsheetsPage  />;
+}
+
+async function CachedCompareSpreadsheetsPage() {
   "use cache";
   cacheLife("hours");
 

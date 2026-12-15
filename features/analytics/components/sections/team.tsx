@@ -21,7 +21,7 @@ import { DataTable } from "../primitives/data-table";
 import { Stat, StatGrid } from "../primitives/stat";
 import { BenchmarkBars } from "../charts/benchmark-bar";
 import { CohortGrid } from "../charts/cohort-grid";
-import { LazyTeamActivityChart } from "../charts/lazy-charts";
+import { TeamActivityChart } from "../charts/team-activity-chart";
 import { AnalyticsRangeEmpty } from "../states/analytics-empty";
 
 /**
@@ -330,7 +330,7 @@ export async function TeamCohortRow(props: TeamSectionProps) {
           title="Team activity"
           description="Quotes sent and follow-ups completed per member over the last six months. Members beyond the top five roll into Others."
           chart={
-            <LazyTeamActivityChart
+            <TeamActivityChart
               activity={activitySeries}
               ariaLabel="Monthly quotes sent and follow-ups completed per team member"
             />

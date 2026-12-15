@@ -1,9 +1,8 @@
 "use server";
 
 import { and, eq } from "drizzle-orm";
-import { revalidatePath, updateTag } from "next/cache";
+import { updateTag } from "next/cache";
 
-import { getBusinessHomePath } from "@/features/businesses/routes";
 import { requireUser } from "@/lib/auth/session";
 import {
   getBusinessChecklistCacheTags,
@@ -12,7 +11,6 @@ import {
 import { getUserProfileCacheTags } from "@/lib/cache/shell-tags";
 import { db } from "@/lib/db/client";
 import { businessMembers, profiles } from "@/lib/db/schema";
-import { env } from "@/lib/env";
 
 /**
  * Tour-completion flags are read back through `"use cache"` queries
@@ -70,37 +68,6 @@ export async function completeDashboardTourAction(businessId: string) {
     .where(eq(businessMembers.id, membership.id));
 
   updateCacheTags(getBusinessChecklistCacheTags(businessId));
-}
-
-export async function resetDashboardTourForDevAction({
-  businessId,
-  businessSlug,
-}: {
-  businessId: string;
-  businessSlug: string;
-}) {
-  if (env.NODE_ENV !== "development") {
-    throw new Error("Tour reset is only available in development.");
-  }
-
-  const user = await requireUser();
-  const membership = await getMembershipForUserAndBusiness({
-    businessId,
-    userId: user.id,
-  });
-
-  const now = new Date();
-
-  await db
-    .update(businessMembers)
-    .set({
-      dashboardTourCompletedAt: null,
-      updatedAt: now,
-    })
-    .where(eq(businessMembers.id, membership.id));
-
-  updateCacheTags(getBusinessChecklistCacheTags(businessId));
-  revalidatePath(getBusinessHomePath(businessSlug));
 }
 
 export async function completeFormEditorTourAction() {

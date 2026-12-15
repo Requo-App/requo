@@ -1,11 +1,15 @@
 import "server-only";
 
-import { createGoogleGenerativeAI } from "@ai-sdk/google";
 import { generateText } from "ai";
 import { z } from "zod";
 
-import { env, isGeminiConfigured } from "@/lib/env";
 import { EXTRACTION_MODEL_IDS } from "@/lib/ai/catalog";
+import { isImporterExtractionEnabled } from "@/lib/config/features";
+import {
+  adapterSupportsPayload,
+  pdfToText,
+  resolveExtractionAdapters,
+} from "@/features/importer/extraction-adapters";
 import {
   getModelQuotaState,
   markModelExhausted,
@@ -29,17 +33,14 @@ import {
 // ---------------------------------------------------------------------------
 // File Importer → AI Extractor
 //
-// This surface calls Gemini directly instead of going through
-// `lib/ai/router.ts`, because extraction needs multimodal PDF input and a
-// Gemini-only JSON response mode that the shared router does not carry.
-//
-// The deviation is bounded: the document is sanitised before it reaches the
-// model, the response is filtered and validated, and the invocation is
-// metered against the shared free-tier capacity counters like every other AI
-// surface.
+// Extraction goes through capability-aware adapters (`extraction-adapters.ts`)
+// rather than the shared chat router: document extraction needs native PDF or
+// locally-extracted text input and a strict JSON response. Each adapter states
+// what it can consume, and a PDF is never sent to a provider that cannot read
+// it. The document is sanitised before it reaches a model, the response is
+// filtered and validated, and usage is metered against shared capacity
+// counters like every other AI surface.
 // ---------------------------------------------------------------------------
-
-const GEMINI_TIMEOUT_MS = 30_000;
 
 // Extraction models live in the unified catalog (`EXTRACTION_MODEL_IDS`) so
 // they are covered by the drift check. The importer keeps its own provider
@@ -121,38 +122,8 @@ export type AiExtractionResult =
     }
   | { ok: false; error: string };
 
-function getGeminiProvider() {
-  if (!isGeminiConfigured || !env.GEMINI_API_KEY) {
-    return null;
-  }
-
-  return createGoogleGenerativeAI({
-    apiKey: env.GEMINI_API_KEY,
-  });
-}
-
-function buildUserContent(payload: ExtractedPayload): Array<{ type: "text"; text: string } | { type: "file"; data: string; mediaType: string }> {
-  if (payload.kind === "pdf") {
-    return [
-      {
-        type: "file",
-        data: payload.base64,
-        mediaType: "application/pdf",
-      },
-      {
-        type: "text",
-        text: `File name: ${payload.fileName}\nExtract structured data from this document as described by the system instructions.`,
-      },
-    ];
-  }
-
-  return [
-    {
-      type: "text",
-      text: `File name: ${payload.fileName}\n\nDocument content:\n${payload.text}`,
-    },
-  ];
-}
+const NOT_CONFIGURED_ERROR =
+  "AI-assisted extraction is not configured for this installation. Deterministic extraction is still available.";
 
 /**
  * Sanitise the document text before it reaches the model. An uploaded file
@@ -194,17 +165,18 @@ async function recordExtractionUsage(
 export async function aiExtractFromFile(
   input: ExtractionInput,
 ): Promise<AiExtractionResult> {
-  const provider = getGeminiProvider();
+  if (!isImporterExtractionEnabled()) {
+    return { ok: false, error: NOT_CONFIGURED_ERROR };
+  }
 
-  if (!provider) {
-    return {
-      ok: false,
-      error:
-        "The AI importer is temporarily unavailable. Please try again later.",
-    };
+  const adapters = resolveExtractionAdapters(EXTRACTION_MODEL_IDS);
+  if (adapters.length === 0) {
+    return { ok: false, error: NOT_CONFIGURED_ERROR };
   }
 
   const systemInstruction = QUOTE_LIBRARY_INSTRUCTIONS;
+  // Text payloads are sanitised once up front. PDFs are sanitised after local
+  // text extraction (below) or handed to a native PDF adapter as bytes.
   const documentText = await sanitizeDocumentText(input.payload);
   if (documentText === null) {
     return {
@@ -212,20 +184,46 @@ export async function aiExtractFromFile(
       error: "The document could not be processed. Try a smaller file without instructional text.",
     };
   }
-  const userContent =
-    input.payload.kind === "text"
-      ? [
-          {
-            type: "text" as const,
-            text: `File name: ${input.payload.fileName}\n\nDocument content:\n${documentText}`,
-          },
-        ]
-      : buildUserContent(input.payload);
 
   let lastError: unknown = null;
+  let convertedPdfText: string | null | undefined;
 
-  for (const modelId of EXTRACTION_MODEL_IDS) {
-    const model = modelId.slice("google:".length);
+  for (const adapter of adapters) {
+    const { modelId } = adapter;
+
+    // Never send a PDF to an adapter that cannot read it. Try local text
+    // extraction instead; if that fails, skip this adapter entirely.
+    let payload = input.payload;
+    let text = documentText;
+    if (!adapterSupportsPayload(adapter, input.payload)) {
+      if (convertedPdfText === undefined) {
+        convertedPdfText = await pdfToText(input.payload.base64);
+      }
+      if (!convertedPdfText) {
+        lastError = new Error(
+          `The extraction provider "${adapter.providerId}" cannot read PDFs and no text could be extracted locally.`,
+        );
+        continue;
+      }
+      const sanitized = await sanitizeAiInput(convertedPdfText);
+      if (sanitized.status === "rejected" || sanitized.status === "locked") {
+        lastError = new Error("The document could not be processed safely.");
+        continue;
+      }
+      text = sanitized.output;
+      payload = {
+        kind: "text",
+        text,
+        fileName: input.payload.fileName,
+        truncated: true,
+      };
+    }
+
+    const model = adapter.buildModel();
+    if (!model) {
+      lastError = new Error(`Extraction provider "${adapter.providerId}" is not configured.`);
+      continue;
+    }
 
     try {
       const quota = await getModelQuotaState(modelId);
@@ -242,30 +240,30 @@ export async function aiExtractFromFile(
 
     try {
       const result = await generateText({
-        model: provider(model),
+        model,
         system: systemInstruction,
         messages: [
           {
             role: "user",
-            content: userContent,
+            content: adapter.buildContent(payload, text),
           },
         ],
         temperature: 0.1,
-        abortSignal: AbortSignal.timeout(GEMINI_TIMEOUT_MS),
+        abortSignal: AbortSignal.timeout(adapter.timeoutMs),
       });
 
       await recordExtractionUsage(modelId, result.usage);
 
-      const text = result.text ?? "";
+      const responseText = result.text ?? "";
 
-      if (!text.trim()) {
+      if (!responseText.trim()) {
         lastError = new Error("Empty response from AI extractor.");
         continue;
       }
 
       // The response is model output: filter it and validate its shape before
       // any value is used.
-      const filtered = filterAiOutput(text, [], {
+      const filtered = filterAiOutput(responseText, [], {
         canaryToken: getAiCanaryToken(),
       });
 
@@ -292,15 +290,18 @@ export async function aiExtractFromFile(
         // Capacity bookkeeping must never fail an extraction.
       }
       console.warn(
-        `[importer] Gemini extraction failed: model="${model}" message="${error instanceof Error ? error.message : String(error)}"`,
+        `[importer] extraction failed: model="${modelId}" message="${error instanceof Error ? error.message : String(error)}"`,
       );
     }
   }
 
+  const lastMessage =
+    lastError instanceof Error ? lastError.message.toLowerCase() : "";
   return {
     ok: false,
-    error:
-      lastError instanceof Error && lastError.message.toLowerCase().includes("timeout")
+    error: lastMessage.includes("cannot read pdfs")
+      ? "AI-assisted extraction is not available for this PDF: no configured provider can read it and text could not be extracted locally. Deterministic extraction is still available."
+      : lastMessage.includes("timeout")
         ? "The document took too long to analyze. Try a smaller file."
         : "We couldn't analyze that file right now. Please try again in a moment.",
   };

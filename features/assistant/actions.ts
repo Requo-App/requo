@@ -4,7 +4,6 @@ import { getSession } from "@/lib/auth/session";
 import { getBusinessActionContext } from "@/lib/db/business-access";
 import {
   consumeToolConfirmation,
-  createAssistantSession,
   deleteAssistantSession,
   listAssistantSessions,
   renameAssistantSession,
@@ -44,25 +43,6 @@ async function requireMember(businessSlug: string) {
  * Create an Assistant Session on the server and optionally persist the first
  * user message. The server owns the identifier — the client navigates to it.
  */
-export async function createAssistantSessionAction({
-  businessSlug,
-  initialMessage,
-}: {
-  businessSlug: string;
-  initialMessage?: string;
-}): Promise<{ sessionId: string } | { error: string }> {
-  const member = await requireMember(businessSlug);
-  if ("error" in member)
-    return { error: member.error ?? "Something went wrong." };
-
-  const { sessionId } = await createAssistantSession({
-    businessId: member.business.id,
-    userId: member.userId,
-    initialMessage: initialMessage?.trim() ? initialMessage.trim() : undefined,
-  });
-
-  return { sessionId };
-}
 
 export async function renameAssistantSessionAction({
   businessSlug,

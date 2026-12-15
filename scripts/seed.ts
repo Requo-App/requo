@@ -2271,7 +2271,9 @@ async function seedStableSmokeFixtures(input: {
       totalInCents: 230000,
       sentAt: daysAgo(2),
       publicViewedAt: daysAgo(1),
-      validUntil: toDateStr(daysFromNow(5)),
+      // Keep the primary sent fixture testable for a full audit cycle. The
+      // dedicated expired fixture below still covers the expiry state.
+      validUntil: toDateStr(daysFromNow(30)),
       createdAt: daysAgo(4),
       updatedAt: daysAgo(2),
     },
@@ -2766,6 +2768,15 @@ function assertLocalDatabaseTarget() {
 }
 
 async function main() {
+  const seedProfile = (process.env.SEED_PROFILE ?? "demo").trim();
+  if (seedProfile === "none") {
+    console.log("SEED_PROFILE=none — skipping demo data.");
+    return;
+  }
+  if (seedProfile !== "demo") {
+    throw new Error(`Unknown SEED_PROFILE="${seedProfile}". Use "demo" or "none".`);
+  }
+
   console.log("");
   console.log("Requo Demo Seeder");
   console.log("==================");

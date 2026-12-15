@@ -8,7 +8,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { AccountUserMenu } from "@/features/account/components/account-user-menu";
 import { getAccountProfileForUser } from "@/features/account/queries";
 import { resolveUserAvatarSrc } from "@/features/account/utils";
-import { createBusinessAction } from "@/features/businesses/actions";
+import { createBusinessAction } from "@/features/businesses/actions-create";
 import { CreateBusinessForm } from "@/features/businesses/components/create-business-form";
 import { getBusinessQuotaForUser } from "@/features/businesses/quota";
 import { homePath } from "@/features/businesses/routes";

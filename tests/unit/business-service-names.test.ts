@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import { parseBusinessServiceNames } from "@/features/businesses/schemas";
 
@@ -15,8 +15,6 @@ describe("business service names", () => {
   });
 
   it("uses the fallback when no valid service was supplied", () => {
-    expect(parseBusinessServiceNames(JSON.stringify([null, { name: "" }]))).toEqual([
-      { name: "" },
-    ]);
+    expect(parseBusinessServiceNames(JSON.stringify([null, { name: "" }]))).toEqual([{ name: "" }]);
   });
 });

@@ -1,16 +1,6 @@
 export const activeBusinessSlugCookieName = "requo-active-business";
 
-const ACTIVE_BUSINESS_SLUG_PATTERN = /^[a-z0-9-]{1,120}$/;
-
-export function isValidActiveBusinessSlug(value: unknown): value is string {
-  return (
-    typeof value === "string" &&
-    ACTIVE_BUSINESS_SLUG_PATTERN.test(value) &&
-    value !== "-" &&
-    !value.startsWith("-") &&
-    !value.endsWith("-")
-  );
-}
+export { isValidActiveBusinessSlug } from "@/lib/business-slug";
 
 export function getActiveBusinessCookieAttributes(): {
   httpOnly: true;
@@ -27,7 +17,6 @@ export function getActiveBusinessCookieAttributes(): {
 }
 
 export const homePath = "/home";
-export const newBusinessPath = "/new";
 
 export type BusinessSettingsSection =
   | "general"
@@ -204,9 +193,6 @@ export function getBusinessQuoteExportPath(
   return `${basePath}?${searchParams.toString()}`;
 }
 
-export function getBusinessQuotePdfExportPath(slug: string, quoteId: string) {
-  return getBusinessQuoteExportPath(slug, quoteId, "pdf");
-}
 
 export function getBusinessInquiriesExportPath(slug: string) {
   return `/api/business/${slug}/inquiries/export`;
@@ -230,9 +216,6 @@ export function getBusinessInquiryExportPath(
   return `${basePath}?${searchParams.toString()}`;
 }
 
-export function getBusinessInquiryPdfExportPath(slug: string, inquiryId: string) {
-  return getBusinessInquiryExportPath(slug, inquiryId, "pdf");
-}
 
 export function getBusinessSettingsPath(
   slug: string,
@@ -279,9 +262,6 @@ export function getBusinessPublicChatPath(slug: string) {
   return `/b/${slug}/chat`;
 }
 
-export function getBusinessPublicInquirePath(slug: string) {
-  return `/b/${slug}/inquire`;
-}
 
 export function getBusinessServicePreviewPath(slug: string, serviceSlug: string) {
   return `${getBusinessPath(slug)}/preview/inquiry/${serviceSlug}`;

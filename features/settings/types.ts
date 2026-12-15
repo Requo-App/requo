@@ -2,7 +2,6 @@ import type { BusinessRecordState } from "@/features/businesses/lifecycle";
 import type { BusinessType } from "@/features/inquiries/business-types";
 import type {
   InquiryFormConfig,
-  InquiryFormFieldDefinition,
 } from "@/features/inquiries/form-config";
 import type { InquiryPageConfig } from "@/features/inquiries/page-config";
 import type { ServiceSummary } from "@/features/inquiries/types";
@@ -150,16 +149,6 @@ export type BusinessEmailTemplateActionState = {
   error?: string;
   success?: string;
   fieldErrors?: BusinessEmailTemplateFieldErrors;
-};
-
-export type BusinessDeleteFieldErrors = Partial<
-  Record<"confirmation", string[] | undefined>
->;
-
-export type BusinessDeleteActionState = {
-  error?: string;
-  success?: string;
-  fieldErrors?: BusinessDeleteFieldErrors;
 };
 
 export type ServicesSettingsView = {
@@ -327,4 +316,3 @@ export type ServiceDangerActionState = {
   success?: string;
 };
 
-export type BusinessInquiryFieldDraft = InquiryFormFieldDefinition;

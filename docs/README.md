@@ -23,7 +23,12 @@ index is the map to the product, current implementation, and recurring work.
 
 - New contributor or local environment: [Development](engineering/DEVELOPMENT.md)
   and [local setup](setup/local.md).
-- Operating an independent installation: [Self-hosting](self-hosting.md).
+- Operating an independent installation: [Self-hosting](self-hosting.md) and
+  its [configuration reference](self-hosting/configuration.md)
+  ([AI](self-hosting/ai.md), [branding](self-hosting/branding.md),
+  [legal](self-hosting/legal.md), [marketing](self-hosting/marketing.md),
+  [operations](self-hosting/operations.md), and the
+  [upgrade/migration guide](self-hosting/migration.md)).
 - Test changes: [`tests/README.md`](../tests/README.md).
 - Security-sensitive work: [Security](security/SECURITY.md).
 - Production operations: [Deployment](operations/DEPLOYMENT.md), the
@@ -50,12 +55,12 @@ the database contract; `tests/` holds executable checks.
 - [Self-hosting](self-hosting.md)
 - [Billing and Polar (Requo Cloud only)](setup/billing.md)
 - [AI provider limits](setup/ai-provider-limits.md)
-- [Crisp support](setup/crisp-support.md)
+- [Support and help center](setup/support.md)
 - [Redis](setup/redis.md)
 
 ## Framework references
 
-Next.js is pinned to 16.4.2 in `package.json`. Before changing framework code,
+Next.js is pinned to 16.5.0 in `package.json`. Before changing framework code,
 read the relevant installed guide under `node_modules/next/dist/docs/` (resolve
 the package from the project containing the code). The installed docs and
 configuration are authoritative for supported APIs. The public [Next.js AI

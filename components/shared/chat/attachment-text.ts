@@ -38,9 +38,6 @@ export const CHAT_ATTACHMENT_ACCEPT = [
   ...CHAT_ATTACHMENT_ACCEPT_MIME_TYPES,
 ].join(",");
 
-export const CHAT_ATTACHMENT_HELP_TEXT =
-  "PDF, DOCX, CSV, TXT, or Markdown up to 2 MB";
-
 /**
  * Read picked files as data URLs for the JSON chat body. The server decodes
  * and parses them; oversized or unreadable files fail fast here so the turn

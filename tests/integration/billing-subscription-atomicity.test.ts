@@ -1,4 +1,4 @@
-import { afterAll, describe, expect, it, vi } from "vitest";
+import { afterAll, describe, expect, it, vi } from "vite-plus/test";
 import { and, eq, like } from "drizzle-orm";
 
 /**
@@ -32,12 +32,7 @@ vi.mock("next/cache", () => ({
 import { hasPaidBusinessSubscriptionSql } from "@/lib/billing/entitlement-sql";
 import { createServicePreset } from "@/features/inquiries/service-presets";
 import { businesses } from "@/lib/db/schema/businesses";
-import {
-  businessSubscriptions,
-  businessTrialClaims,
-  services,
-  user,
-} from "@/lib/db/schema";
+import { businessSubscriptions, businessTrialClaims, services, user } from "@/lib/db/schema";
 import {
   activateSubscription,
   cancelSubscription,
@@ -99,12 +94,7 @@ async function sqlGrantsPaidAccess(businessId: string) {
   const [row] = await testDb
     .select({ id: businessSubscriptions.id })
     .from(businessSubscriptions)
-    .where(
-      and(
-        eq(businessSubscriptions.businessId, businessId),
-        hasPaidBusinessSubscriptionSql(),
-      ),
-    )
+    .where(and(eq(businessSubscriptions.businessId, businessId), hasPaidBusinessSubscriptionSql()))
     .limit(1);
 
   return Boolean(row);
@@ -115,12 +105,8 @@ describe("activateSubscription atomicity", () => {
     await testDb
       .delete(businessSubscriptions)
       .where(like(businessSubscriptions.businessId, `${PREFIX}%`));
-    await testDb
-      .delete(businesses)
-      .where(like(businesses.id, `${PREFIX}%`));
-    await testDb
-      .delete(businessTrialClaims)
-      .where(like(businessTrialClaims.userId, `${PREFIX}%`));
+    await testDb.delete(businesses).where(like(businesses.id, `${PREFIX}%`));
+    await testDb.delete(businessTrialClaims).where(like(businessTrialClaims.userId, `${PREFIX}%`));
     await testDb.delete(user).where(like(user.id, `${PREFIX}%`));
     await closeTestDb();
   });
@@ -266,9 +252,7 @@ describe("activateSubscription atomicity", () => {
     });
 
     const withinGrace = await readState(businessId);
-    expect(
-      resolveEffectivePlanFromSubscription(withinGrace.sub!),
-    ).toBe("pro");
+    expect(resolveEffectivePlanFromSubscription(withinGrace.sub!)).toBe("pro");
 
     await updateSubscriptionStatus(businessId, "past_due", {
       currentPeriodEnd: new Date(Date.now() - PAST_DUE_GRACE_MS - 1_000),
@@ -276,9 +260,7 @@ describe("activateSubscription atomicity", () => {
 
     const afterGrace = await readState(businessId);
     expect(afterGrace.plan).toBe("free");
-    expect(
-      resolveEffectivePlanFromSubscription(afterGrace.sub!),
-    ).toBe("free");
+    expect(resolveEffectivePlanFromSubscription(afterGrace.sub!)).toBe("free");
   });
 
   it("applies the same paid-access window in SQL and the TS resolver", async () => {
@@ -394,19 +376,13 @@ describe("activateSubscription atomicity", () => {
 
     expect(started.subscription.status).toBe("trialing");
     expect(started.subscription.plan).toBe("pro");
-    expect(started.trialEndsAt.getTime()).toBe(
-      startedAt.getTime() + PRO_TRIAL_MS,
-    );
+    expect(started.trialEndsAt.getTime()).toBe(startedAt.getTime() + PRO_TRIAL_MS);
 
     const { sub, plan } = await readState(businessId);
     expect(sub?.status).toBe("trialing");
     expect(sub?.plan).toBe("pro");
-    expect(sub?.trialEndsAt?.toISOString()).toBe(
-      started.trialEndsAt.toISOString(),
-    );
-    expect(sub?.currentPeriodEnd?.toISOString()).toBe(
-      started.trialEndsAt.toISOString(),
-    );
+    expect(sub?.trialEndsAt?.toISOString()).toBe(started.trialEndsAt.toISOString());
+    expect(sub?.currentPeriodEnd?.toISOString()).toBe(started.trialEndsAt.toISOString());
     expect(plan).toBe("pro");
     expect(resolveEffectivePlanFromSubscription(sub!)).toBe("pro");
 
@@ -472,9 +448,7 @@ describe("activateSubscription atomicity", () => {
       updatedAt: NOW,
     });
 
-    expect(
-      (await startBusinessTrial({ businessId, userId })).ok,
-    ).toBe(true);
+    expect((await startBusinessTrial({ businessId, userId })).ok).toBe(true);
 
     const second = await startBusinessTrial({
       businessId: secondBusinessId,
@@ -512,9 +486,7 @@ describe("activateSubscription atomicity", () => {
   it("converts a trial into a paid subscription and clears the trial window", async () => {
     const { businessId, userId } = await seedBusiness("trialconvert");
 
-    expect(
-      (await startBusinessTrial({ businessId, userId })).ok,
-    ).toBe(true);
+    expect((await startBusinessTrial({ businessId, userId })).ok).toBe(true);
 
     await activateSubscription({
       businessId,
@@ -547,9 +519,7 @@ describe("activateSubscription atomicity", () => {
     // The cached column still says Pro, but entitlement reads follow
     // `trialEndsAt` and already treat the business as Free.
     expect(beforeExpiry.plan).toBe("pro");
-    expect(
-      resolveEffectivePlanFromSubscription(beforeExpiry.sub!),
-    ).toBe("free");
+    expect(resolveEffectivePlanFromSubscription(beforeExpiry.sub!)).toBe("free");
     expect(await sqlGrantsPaidAccess(businessId)).toBe(false);
 
     await expireSubscription(businessId, undefined, {
@@ -599,9 +569,7 @@ describe("activateSubscription atomicity", () => {
     const { businessId, userId } = await seedBusiness("trialbarrier");
     const startedAt = new Date();
 
-    expect(
-      (await startBusinessTrial({ businessId, userId, now: startedAt })).ok,
-    ).toBe(true);
+    expect((await startBusinessTrial({ businessId, userId, now: startedAt })).ok).toBe(true);
 
     // Simulate a legacy trial row written before the trial-start barrier was
     // recorded. The event timestamp itself must still be rejected.
@@ -610,20 +578,14 @@ describe("activateSubscription atomicity", () => {
       .set({ providerEventAt: null })
       .where(eq(businessSubscriptions.businessId, businessId));
 
-    await expireSubscription(
-      businessId,
-      new Date(startedAt.getTime() - 1_000),
-    );
+    await expireSubscription(businessId, new Date(startedAt.getTime() - 1_000));
 
     const duringTrial = await readState(businessId);
     expect(duringTrial.sub?.status).toBe("trialing");
     expect(duringTrial.plan).toBe("pro");
 
     // A genuine provider event after the trial start is still applied.
-    await expireSubscription(
-      businessId,
-      new Date(startedAt.getTime() + 1_000),
-    );
+    await expireSubscription(businessId, new Date(startedAt.getTime() + 1_000));
 
     const afterEvent = await readState(businessId);
     expect(afterEvent.sub?.status).toBe("expired");
@@ -634,9 +596,7 @@ describe("activateSubscription atomicity", () => {
     const { businessId, userId } = await seedBusiness("trialservices");
     const startedAt = new Date(Date.now() - PRO_TRIAL_MS - 1_000);
 
-    expect(
-      (await startBusinessTrial({ businessId, userId, now: startedAt })).ok,
-    ).toBe(true);
+    expect((await startBusinessTrial({ businessId, userId, now: startedAt })).ok).toBe(true);
 
     const preset = createServicePreset({
       businessType: "general_project_services",
@@ -668,12 +628,7 @@ describe("activateSubscription atomicity", () => {
     const live = await testDb
       .select({ id: services.id })
       .from(services)
-      .where(
-        and(
-          eq(services.businessId, businessId),
-          eq(services.publicInquiryEnabled, true),
-        ),
-      );
+      .where(and(eq(services.businessId, businessId), eq(services.publicInquiryEnabled, true)));
 
     // Free keeps two live services: the default service plus the oldest one.
     expect(live.map((form) => form.id).sort()).toEqual(

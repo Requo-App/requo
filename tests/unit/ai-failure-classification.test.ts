@@ -1,9 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
-import {
-  classifyProviderFailure,
-  isAbortError,
-} from "@/lib/ai/errors";
+import { classifyProviderFailure, isAbortError } from "@/lib/ai/errors";
 
 /**
  * One failure policy for streaming, non-streaming, the importer, and
@@ -90,9 +87,7 @@ describe("provider failure classification", () => {
     });
 
     expect(isAbortError(error)).toBe(true);
-    expect(
-      classifyProviderFailure(error, { turnAborted: false }),
-    ).toMatchObject({
+    expect(classifyProviderFailure(error, { turnAborted: false })).toMatchObject({
       kind: "timeout",
       retryable: true,
       advance: true,
@@ -127,9 +122,7 @@ describe("provider failure classification", () => {
   });
 
   it("advances past a request-shape rejection without a cooldown", () => {
-    const result = classifyProviderFailure(
-      new Error("unsupported property: reasoning_content"),
-    );
+    const result = classifyProviderFailure(new Error("unsupported property: reasoning_content"));
 
     expect(result).toMatchObject({
       kind: "request_invalid",
@@ -169,10 +162,9 @@ describe("provider failure classification", () => {
 
   it("reads a 404 as a stale model even when the body mentions an API key", () => {
     const result = classifyProviderFailure(
-      Object.assign(
-        new Error("No endpoints found for the request; check the API key"),
-        { status: 404 },
-      ),
+      Object.assign(new Error("No endpoints found for the request; check the API key"), {
+        status: 404,
+      }),
     );
 
     expect(result).toMatchObject({
@@ -184,10 +176,7 @@ describe("provider failure classification", () => {
 
   it("keeps a 429 with a daily-quota body scoped to the day", () => {
     const result = classifyProviderFailure(
-      Object.assign(
-        new Error("Rate limit exceeded: daily quota for this model"),
-        { status: 429 },
-      ),
+      Object.assign(new Error("Rate limit exceeded: daily quota for this model"), { status: 429 }),
     );
 
     expect(result).toMatchObject({

@@ -24,17 +24,6 @@ export const approvalSubjectTypeEnum = pgEnum("approval_subject_type", [
   "hold_confirmation",
 ]);
 
-export type ApprovalSubjectType =
-  (typeof approvalSubjectTypeEnum.enumValues)[number];
-
-export const approvalSubjectTypes: readonly ApprovalSubjectType[] = [
-  "proof",
-  "final_count",
-  "asset",
-  "milestone",
-  "hold_confirmation",
-];
-
 export const approvalStateEnum = pgEnum("approval_state", [
   "pending",
   "approved",

@@ -1,20 +1,28 @@
 import { spawnSync } from "node:child_process";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 function runAudit(args: string[]) {
-  return spawnSync(process.execPath, [
-    "--import", "tsx", "--input-type=module", "--eval",
-    // Keep CLI checks deterministic and prove invalid options fail before HTTP.
-    `globalThis.fetch = async (url) => {
+  return spawnSync(
+    process.execPath,
+    [
+      "--import",
+      "tsx",
+      "--input-type=module",
+      "--eval",
+      // Keep CLI checks deterministic and prove invalid options fail before HTTP.
+      `globalThis.fetch = async (url) => {
       console.error("AUDIT_FETCH:" + url);
       return new Response("");
     };
     await import("./scripts/audit-security-headers.ts");`,
-    "--", ...args,
-  ], {
-    encoding: "utf8",
-    env: { ...process.env, SECURITY_AUDIT_BASE_URL: "http://audit.example" },
-  });
+      "--",
+      ...args,
+    ],
+    {
+      encoding: "utf8",
+      env: { ...process.env, SECURITY_AUDIT_BASE_URL: "http://audit.example" },
+    },
+  );
 }
 
 describe("security header audit CLI", () => {

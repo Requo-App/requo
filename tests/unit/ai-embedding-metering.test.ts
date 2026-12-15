@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 const mocks = vi.hoisted(() => ({
   embed: vi.fn(),
@@ -36,6 +36,10 @@ vi.mock("@/lib/env", () => ({
   env: { GEMINI_API_KEY: "synthetic-test-key" },
   isGeminiConfigured: true,
 }));
+vi.mock("@/lib/config/ai", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/config/ai")>();
+  return { ...actual, isAiProviderConfigured: () => true };
+});
 
 import { EMBEDDING_DIMENSIONS, EMBEDDING_MODEL_ID } from "@/lib/ai/embedding-constants";
 import { generateEmbedding, generateEmbeddings } from "@/lib/ai/embeddings";
@@ -105,10 +109,8 @@ describe("embedding capacity accounting", () => {
     const result = await generateEmbedding("hello", { maxAttempts: 1 });
 
     expect(result).toBeNull();
-    expect(mocks.markExhausted).toHaveBeenCalledWith(
-      EMBEDDING_MODEL_ID,
-      expect.any(Error),
-      { turnAborted: false },
-    );
+    expect(mocks.markExhausted).toHaveBeenCalledWith(EMBEDDING_MODEL_ID, expect.any(Error), {
+      turnAborted: false,
+    });
   });
 });

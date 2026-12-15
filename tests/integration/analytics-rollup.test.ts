@@ -6,7 +6,7 @@
  * shows a step at the boundary. These cases pin the rollup's definitions to
  * the live ones.
  */
-import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { and, eq } from "drizzle-orm";
 
 vi.mock("@/lib/db/client", async () => {
@@ -27,12 +27,7 @@ vi.mock("next/cache", () => ({
 }));
 
 import { computeDailyRollups } from "@/features/analytics/jobs/rollup";
-import {
-  analyticsDailyRollups,
-  analyticsEvents,
-  inquiries,
-  quotes,
-} from "@/lib/db/schema";
+import { analyticsDailyRollups, analyticsEvents, inquiries, quotes } from "@/lib/db/schema";
 
 import { closeTestDb, testDb } from "@/tests/support/db";
 import {
@@ -204,8 +199,6 @@ describe("analytics daily rollup definitions", () => {
   }, 60_000);
 
   it("rejects a target date that is not a plain day", async () => {
-    await expect(
-      computeDailyRollups({ targetDate: "05-03-2026" }),
-    ).rejects.toThrow(/YYYY-MM-DD/);
+    await expect(computeDailyRollups({ targetDate: "05-03-2026" })).rejects.toThrow(/YYYY-MM-DD/);
   }, 30_000);
 });

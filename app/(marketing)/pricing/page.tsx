@@ -21,6 +21,7 @@ import {
   getProductPricingStructuredData,
 } from "@/lib/seo/structured-data";
 import { pricingFaqs } from "@/lib/plans/catalog";
+import { requireMarketingEnabled } from "@/lib/config/gating";
 
 export const metadata: Metadata = createPageMetadata({
   description:
@@ -98,6 +99,7 @@ async function PricingPageDynamic() {
  * structured data in the visitor's fixed local currency.
  */
 export default function PricingRoute() {
+  requireMarketingEnabled();
   if (!isBillingEnabled()) notFound();
 
   const defaultCurrency: BillingCurrency = "USD";

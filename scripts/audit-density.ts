@@ -1,4 +1,4 @@
-#!/usr/bin/env tsx
+#!/usr/bin/env vpx
 /**
  * Audit: dashboard density and scale
  *
@@ -54,9 +54,7 @@ function normalizeRel(rel: string): string {
 function isTsxFile(absPath: string, rel: string): boolean {
   if (!/\.(tsx?|mts|cts)$/.test(absPath)) return false;
   const normalized = normalizeRel(rel);
-  return SCAN_ROOTS.some(
-    (root) => normalized === root || normalized.startsWith(`${root}/`),
-  );
+  return SCAN_ROOTS.some((root) => normalized === root || normalized.startsWith(`${root}/`));
 }
 
 /** Out-of-scope surfaces keep their generous scale. */
@@ -91,11 +89,7 @@ function isOutOfScope(rel: string): boolean {
   if (/showcase-image-surface/i.test(basename)) return true;
   // Miniature public-page preview canvas, not dashboard controls.
   if (/layout-section/i.test(basename)) return true;
-  if (
-    /public-inquiry|public-quote|public-page|print-page|public-route-skeleton/i.test(
-      normalized,
-    )
-  )
+  if (/public-inquiry|public-quote|public-page|print-page|public-route-skeleton/i.test(normalized))
     return true;
   return false;
 }
@@ -156,8 +150,7 @@ function hasNearbyOptOut(lines: string[], index: number): boolean {
   return false;
 }
 
-const PADDING_UTILITY =
-  /\b(?:sm:|md:|lg:|xl:)?(?:p|px|py|pt|pb|pl|pr)-(?:px|\d+(?:\.\d+)?)\b/;
+const PADDING_UTILITY = /\b(?:sm:|md:|lg:|xl:)?(?:p|px|py|pt|pb|pl|pr)-(?:px|\d+(?:\.\d+)?)\b/;
 const PANEL_UTILITY = /(?<!bg-)\b(?:section-panel|soft-panel)\b/;
 /** Colors (text-[#…]) are not font sizes. */
 const ARBITRARY_FONT_SIZE = /\btext-\[\d[^\]]*\]/;
@@ -212,7 +205,7 @@ async function main(): Promise<void> {
             file: rel,
             line: lineNumber,
             message:
-              "padding utility on the same class attribute as a padded panel utility is silently ignored — remove the padding or opt out with data-padding=\"none\"",
+              'padding utility on the same class attribute as a padded panel utility is silently ignored — remove the padding or opt out with data-padding="none"',
           });
         }
 
@@ -231,8 +224,7 @@ async function main(): Promise<void> {
           // the text roles by design.
           const sizeValue = fontMatch[0].slice(6, -1);
           const displaySize =
-            /^\d+(\.\d+)?rem$/.test(sizeValue) &&
-            Number.parseFloat(sizeValue) >= 1.5;
+            /^\d+(\.\d+)?rem$/.test(sizeValue) && Number.parseFloat(sizeValue) >= 1.5;
           if (!displaySize) {
             offenders.push({
               file: rel,
@@ -268,7 +260,10 @@ async function main(): Promise<void> {
     // File-level: sidebar width declared outside the primitive.
     if (!isPrimitive(normalizedRel)) {
       const declIndex = source.search(SIDEBAR_WIDTH_DECLARATION);
-      if (declIndex >= 0 && !offenders.some((o) => o.file === rel && o.message.startsWith("second declaration"))) {
+      if (
+        declIndex >= 0 &&
+        !offenders.some((o) => o.file === rel && o.message.startsWith("second declaration"))
+      ) {
         offenders.push({
           file: rel,
           line: lineOf(source, declIndex),
@@ -279,9 +274,7 @@ async function main(): Promise<void> {
     }
   }
 
-  offenders.sort((a, b) =>
-    a.file === b.file ? a.line - b.line : a.file < b.file ? -1 : 1,
-  );
+  offenders.sort((a, b) => (a.file === b.file ? a.line - b.line : a.file < b.file ? -1 : 1));
   exitIfOffenders("audit-density", offenders);
 }
 

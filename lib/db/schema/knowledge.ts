@@ -42,8 +42,11 @@ export const knowledgeEntries = pgTable(
       .$type<KnowledgeCategory>()
       .notNull()
       .default("business_rules"),
-    /** Gemini embedding of `title + "\n" + content`. Nullable; lexical fallback when absent. */
+    /** Embedding of `title + "\n" + content`. Nullable; lexical fallback when absent. */
     embedding: jsonb("embedding").$type<number[] | null>().default(null),
+    /** Model that produced the embedding; NULL rows predate config-driven embeddings. */
+    embeddingModel: text("embedding_model"),
+    embeddingDimensions: integer("embedding_dimensions"),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),

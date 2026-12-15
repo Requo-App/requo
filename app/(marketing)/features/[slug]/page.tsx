@@ -16,6 +16,7 @@ import {
   getBreadcrumbListStructuredData,
   getFaqPageStructuredData,
 } from "@/lib/seo/structured-data";
+import { requireMarketingEnabled } from "@/lib/config/gating";
 
 export function generateStaticParams() {
   return Object.keys(featureDetails).map((slug) => ({ slug }));
@@ -45,7 +46,14 @@ export async function generateMetadata({
   });
 }
 
-export default async function FeatureSlugPage({
+export default function FeatureSlugPage({
+  params,
+}: FeatureSlugPageProps) {
+  requireMarketingEnabled();
+  return <CachedFeatureSlugPage params={params} />;
+}
+
+async function CachedFeatureSlugPage({
   params,
 }: FeatureSlugPageProps) {
   "use cache";

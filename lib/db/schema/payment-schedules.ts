@@ -21,9 +21,6 @@ export const paymentScheduleStateEnum = pgEnum("commercial_schedule_state", [
   "superseded",
 ]);
 
-export type PaymentScheduleState =
-  (typeof paymentScheduleStateEnum.enumValues)[number];
-
 export const paymentScheduleItemCategoryEnum = pgEnum(
   "commercial_schedule_item_category",
   ["deposit", "milestone", "balance", "retainer"],

@@ -95,6 +95,9 @@ export const businessKnowledgeChunks = pgTable(
     content: text("content").notNull(),
     contentHash: text("content_hash").notNull(),
     embedding: jsonb("embedding").$type<number[] | null>().default(null),
+    /** Model/dimensions that produced the embedding; NULL rows need a backfill. */
+    embeddingModel: text("embedding_model"),
+    embeddingDimensions: integer("embedding_dimensions"),
     tokenEstimate: integer("token_estimate").notNull().default(0),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()

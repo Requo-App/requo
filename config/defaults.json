@@ -1,0 +1,125 @@
+{
+  "$comment": "Checked-in defaults. These reproduce historical Requo Cloud behavior. Do not edit for a single deployment - use REQUO_CONFIG_FILE or inline env overrides.",
+  "identity": {
+    "productName": "Requo",
+    "companyName": "Requo",
+    "legalEntity": "Requo",
+    "tagline": "Manage inquiries, send quotes, and follow up in one place.",
+    "description": "Quote software for service businesses. Capture inquiries, send professional quotes, track viewed and accepted status, and follow up before opportunities go cold.",
+    "twitterHandle": "@requoapp",
+    "supportEmail": "support@requo.app",
+    "helpCenterUrl": "https://docs.requo.app",
+    "privacyEmail": "privacy@requo.app",
+    "securityEmail": "security@requo.app",
+    "socialLinks": [
+      "https://www.linkedin.com/company/requo-app",
+      "https://x.com/requoapp",
+      "https://www.instagram.com/requoapp",
+      "https://www.facebook.com/profile.php?id=61590244777923",
+      "https://github.com/marrrkkk/requo"
+    ],
+    "domain": "https://requo.app",
+    "logoUrl": null,
+    "logoMode": "glyph",
+    "iconUrl": null,
+    "ogImageUrl": null,
+    "brandFont": "apfel",
+    "brandFontUrl": null,
+    "legalMode": "requo",
+    "legalUrls": {
+      "terms": null,
+      "privacy": null,
+      "dpa": null,
+      "security": null
+    },
+    "legal": {
+      "address": "Lucena City, Quezon, Philippines",
+      "country": "Philippines",
+      "governingLaw": "The laws of the Republic of the Philippines",
+      "venue": "the proper courts of Lucena City, Quezon, Philippines",
+      "effectiveDate": "October 28, 2026",
+      "hostingProvider": "Vercel",
+      "storageProvider": "Supabase",
+      "paymentProvider": "Polar"
+    },
+    "subprocessors": [
+      {
+        "name": "Groq",
+        "purpose": "AI model inference",
+        "url": "https://groq.com",
+        "location": "United States"
+      },
+      {
+        "name": "Google (Gemini)",
+        "purpose": "AI model inference and embeddings",
+        "url": "https://ai.google.dev",
+        "location": "United States"
+      },
+      {
+        "name": "OpenRouter",
+        "purpose": "AI model routing",
+        "url": "https://openrouter.ai",
+        "location": "United States"
+      },
+      {
+        "name": "Cloudflare",
+        "purpose": "AI inference and hosting",
+        "url": "https://cloudflare.com",
+        "location": "Global"
+      },
+      {
+        "name": "NVIDIA",
+        "purpose": "AI model inference",
+        "url": "https://nvidia.com",
+        "location": "United States"
+      },
+      {
+        "name": "Polar",
+        "purpose": "Subscription billing",
+        "url": "https://polar.sh",
+        "location": "United States"
+      },
+      {
+        "name": "Resend",
+        "purpose": "Transactional email",
+        "url": "https://resend.com",
+        "location": "United States"
+      },
+      {
+        "name": "Supabase",
+        "purpose": "Database, storage and realtime",
+        "url": "https://supabase.com",
+        "location": "United States"
+      },
+      {
+        "name": "Vercel",
+        "purpose": "Hosting and analytics",
+        "url": "https://vercel.com",
+        "location": "Global"
+      }
+    ]
+  },
+  "features": {
+    "marketing": true,
+    "billing": true,
+    "ai": true,
+    "importerExtraction": true,
+    "analytics": "vercel",
+    "legalMode": "requo"
+  },
+  "integrations": {
+    "csp": {
+      "extraScriptSrc": [],
+      "extraConnectSrc": [],
+      "extraFrameSrc": [],
+      "extraStyleSrc": [],
+      "extraImgSrc": []
+    },
+    "analytics": "vercel",
+    "oauth": {
+      "providers": ["google"]
+    },
+    "inngestAppId": "requo",
+    "inngestBaseUrl": null
+  }
+}

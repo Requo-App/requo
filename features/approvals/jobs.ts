@@ -98,7 +98,3 @@ export async function sendApprovalReminders(input: { limit?: number; now?: Date 
   return { examined: candidates.length, reminded };
 }
 
-export async function expireStaleApprovals(now = new Date()) {
-  const { expirePendingApprovals } = await import("@/features/approvals/mutations");
-  return expirePendingApprovals({ now });
-}

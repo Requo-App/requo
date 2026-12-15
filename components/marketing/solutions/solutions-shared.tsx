@@ -215,7 +215,7 @@ export function SolutionFaq({
           key={item.question}
           value={`${slug}-faq-${index}`}
         >
-          <AccordionTrigger className="marketing-faq-trigger py-3.5 text-left text-sm font-medium tracking-tight text-foreground sm:py-4 sm:text-base lg:text-lg">
+          <AccordionTrigger className="marketing-faq-trigger py-3.5 text-left text-sm font-medium tracking-tight text-muted-foreground sm:py-4 sm:text-base lg:text-lg">
             {item.question}
           </AccordionTrigger>
           <AccordionContent className="marketing-faq-content pb-4 text-xs leading-snug text-muted-foreground sm:pb-5 sm:text-sm sm:leading-5 lg:text-base lg:leading-6">

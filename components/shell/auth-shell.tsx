@@ -1,6 +1,7 @@
 import { ReactNode } from "react";
 
 import { BrandMark } from "@/components/shared/brand-mark";
+import { getProductName } from "@/lib/config/identity";
 import {
   Card,
   CardContent,
@@ -24,6 +25,7 @@ export function AuthShell({
   children,
   layout = "split",
 }: AuthShellProps) {
+  const productName = getProductName();
   if (layout === "centered") {
     return (
       <div className="auth-page">
@@ -77,8 +79,8 @@ export function AuthShell({
                 Capture inquiries, qualify leads, and send quotes from one place.
               </h1>
               <p className="max-w-xl text-base leading-snug sm:leading-7 text-muted-foreground">
-                Requo keeps inbound inquiries, pricing, and follow-up organized
-                for service businesses and lean teams.
+                {productName} keeps inbound inquiries, pricing, and follow-up
+                organized for service businesses and lean teams.
               </p>
             </div>
           </div>

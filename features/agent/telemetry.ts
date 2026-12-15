@@ -155,53 +155,14 @@ export async function failAgentRun({
 /**
  * Load a run by ID.
  */
-export async function loadAgentRun(runId: string): Promise<AgentRun | null> {
-  const [run] = await db
-    .select()
-    .from(agentRuns)
-    .where(eq(agentRuns.id, runId))
-    .limit(1);
-
-  return run ?? null;
-}
 
 /**
  * Load all runs for a session.
  */
-export async function loadSessionRuns(sessionId: string): Promise<AgentRun[]> {
-  return await db
-    .select()
-    .from(agentRuns)
-    .where(eq(agentRuns.sessionId, sessionId))
-    .orderBy(agentRuns.startedAt);
-}
 
 /**
  * Load runs for a business.
  */
-export async function loadBusinessRuns(
-  businessId: string,
-  options?: {
-    limit?: number;
-    offset?: number;
-  },
-): Promise<AgentRun[]> {
-  const query = db
-    .select()
-    .from(agentRuns)
-    .where(eq(agentRuns.businessId, businessId))
-    .orderBy(agentRuns.startedAt);
-
-  if (options?.limit) {
-    query.limit(options.limit);
-  }
-
-  if (options?.offset) {
-    query.offset(options.offset);
-  }
-
-  return await query;
-}
 
 import { computeEstimatedCostCents as sharedEstimate } from "@/lib/ai/token-logger";
 

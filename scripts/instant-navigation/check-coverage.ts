@@ -1,4 +1,4 @@
-#!/usr/bin/env tsx
+#!/usr/bin/env vpx
 /**
  * Migration-coverage check for the instant-navigation rollout.
  *
@@ -24,15 +24,9 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 
 import { escapeHatchRegistry } from "../../lib/instant-navigation/escape-hatch-registry";
-import {
-  IN_SCOPE_ROUTES,
-  validateEscapeHatch,
-} from "../../lib/instant-navigation/escape-hatches";
+import { IN_SCOPE_ROUTES, validateEscapeHatch } from "../../lib/instant-navigation/escape-hatches";
 import { auditEscapeHatchRegistry } from "./escape-hatch-audit";
-import {
-  findLegacyInstantExport,
-  inspectInstantExport,
-} from "./instant-export";
+import { findLegacyInstantExport, inspectInstantExport } from "./instant-export";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -111,7 +105,7 @@ async function main(): Promise<void> {
 
     // Check 2: Is there a matching, valid escape-hatch registry entry?
     const registryEntry = escapeHatchRegistry.find(
-      (entry) => entry.route === route && entry.active
+      (entry) => entry.route === route && entry.active,
     );
 
     if (!registryEntry) {
@@ -144,20 +138,15 @@ async function main(): Promise<void> {
   // ---------------------------------------------------------------------------
 
   const failed = results.filter((r) => r.status === "fail");
-  const registryErrors = auditEscapeHatchRegistry(
-    escapeHatchRegistry,
-    new Date(),
-  );
+  const registryErrors = auditEscapeHatchRegistry(escapeHatchRegistry, new Date());
 
-  console.log(
-    `\n🔍 Instant Navigation Coverage Check\n${"─".repeat(50)}`
-  );
+  console.log(`\n🔍 Instant Navigation Coverage Check\n${"─".repeat(50)}`);
   console.log(`Total in-scope routes: ${results.length}`);
   console.log(
-    `  ✅ Validation enabled: ${results.filter((r) => r.status === "pass-validation-enabled").length}`
+    `  ✅ Validation enabled: ${results.filter((r) => r.status === "pass-validation-enabled").length}`,
   );
   console.log(
-    `  ✅ Valid escape hatch:  ${results.filter((r) => r.status === "pass-escape-hatch").length}`
+    `  ✅ Valid escape hatch:  ${results.filter((r) => r.status === "pass-escape-hatch").length}`,
   );
   console.log(`  ❌ Failed:             ${failed.length}`);
   console.log("");

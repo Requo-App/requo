@@ -1,42 +1,36 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 
-import { toast } from "@/components/shared/notify";
-
-import { FormActions } from "@/components/shared/form-layout";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
-import { Spinner } from "@/components/ui/spinner";
 import {
   clearOnboardingDraft,
   createEmptyOnboardingDraft,
   getRecommendedStarterWorkflowForBusinessType,
-  onboardingSessionStorageKey,
-  resolveFirstServiceNameOnTypeChange,
   resolveOnboardingCurrencyChange,
   type OnboardingDraft,
 } from "@/features/onboarding/helpers";
-import { OnboardingStepper } from "@/features/onboarding/components/onboarding-stepper";
 import type {
   OnboardingActionState,
   OnboardingFieldName,
 } from "@/features/onboarding/types";
 import { useActionStateWithSonner } from "@/hooks/use-action-state-with-sonner";
-import type { BusinessType } from "@/features/inquiries/business-types";
 import { slugifyPublicName } from "@/lib/slugs";
 
 import { BusinessStep } from "./business-step";
 import { ServicesStep } from "./services-step";
 import { SetupLoadingOverlay } from "./setup-loading-overlay";
 import { WorkflowStep } from "./workflow-step";
+import { useOnboardingAvatarHandlers } from "./use-avatar-handlers";
+import { useOnboardingDraftActions } from "./use-draft-actions";
+import { useOnboardingDraftPersistence } from "./use-draft-persistence";
+import { useOnboardingSlugAvailability } from "./use-slug-availability";
+import { useOnboardingStepNavigation } from "./use-step-navigation";
+import { OnboardingStepHeader } from "./step-header";
+import { OnboardingFormFooter } from "./form-footer";
 import {
-  clampStepIndex,
-  getFieldValidationError,
   lastOnboardingStepIndex,
-  mapServerFieldErrors,
   onboardingSteps,
-  sanitizeDraft,
   type OnboardingFormProps,
 } from "./types";
 
@@ -80,10 +74,6 @@ export function OnboardingForm({
   const businessAvatarInputRef = useRef<HTMLInputElement>(null);
   const [businessAvatarPreviewUrl, setBusinessAvatarPreviewUrl] = useState<string | null>(null);
   const [slugManuallyEdited, setSlugManuallyEdited] = useState(false);
-  const [slugAvailability, setSlugAvailability] = useState<
-    "idle" | "checking" | "available" | "taken"
-  >("idle");
-  const slugCheckTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [fieldErrors, setFieldErrors] = useState<
     Partial<Record<OnboardingFieldName, string>>
   >({});
@@ -95,311 +85,50 @@ export function OnboardingForm({
     [draft.businessType],
   );
 
-  useEffect(() => {
-    try {
-      const storedValue = window.sessionStorage.getItem(
-        onboardingSessionStorageKey,
-      );
+  const { checkSlugAvailability, slugAvailability } =
+    useOnboardingSlugAvailability();
 
-      if (storedValue) {
-        const parsedValue = JSON.parse(storedValue) as {
-          currentStep?: number;
-          draft?: Partial<OnboardingDraft>;
-        };
+  useOnboardingDraftPersistence({
+    currentStep,
+    draft,
+    isDraftHydrated,
+    setCurrentStep,
+    setDraft,
+    setFieldErrors,
+    setIsDraftHydrated,
+    state,
+  });
 
-        setDraft((currentDraft) => ({
-          ...currentDraft,
-          ...sanitizeDraft(parsedValue.draft),
-        }));
-        setCurrentStep(
-          clampStepIndex(parsedValue.currentStep ?? 0, lastOnboardingStepIndex),
-        );
-      }
-    } catch (error) {
-      console.error("Failed to restore onboarding draft.", error);
-    } finally {
-      setIsDraftHydrated(true);
-    }
-  }, []);
+  const {
+    handleAddService,
+    handleBusinessTypeChange,
+    handleCountryChange,
+    handleRemoveService,
+    handleServiceNameChange,
+    updateField,
+  } = useOnboardingDraftActions({ draft, setDraft, setFieldErrors });
 
-  useEffect(() => {
-    if (!isDraftHydrated) {
-      return;
-    }
+  const {
+    getFirstInvalidStepIndex,
+    handleBack,
+    handleContinue,
+    handleStepSelect,
+  } = useOnboardingStepNavigation({
+    currentStep,
+    currentStepId,
+    currentStepMeta,
+    draft,
+    lastNameOptional,
+    setCurrentStep,
+    setFieldErrors,
+    slugAvailability,
+  });
 
-    try {
-      window.sessionStorage.setItem(
-        onboardingSessionStorageKey,
-        JSON.stringify({
-          currentStep,
-          draft,
-        }),
-      );
-    } catch (error) {
-      console.error("Failed to save onboarding draft.", error);
-    }
-  }, [currentStep, draft, isDraftHydrated]);
-
-  useEffect(() => {
-    if (!state.fieldErrors) {
-      return;
-    }
-
-    setFieldErrors((currentErrors) => ({
-      ...currentErrors,
-      ...mapServerFieldErrors(state.fieldErrors),
-    }));
-  }, [state.fieldErrors]);
-
-  // Re-persist draft to sessionStorage if the server action returned an error
-  // (we clear sessionStorage optimistically before submit).
-  useEffect(() => {
-    if (!isDraftHydrated) {
-      return;
-    }
-
-    if (state.error || state.fieldErrors) {
-      try {
-        window.sessionStorage.setItem(
-          onboardingSessionStorageKey,
-          JSON.stringify({ currentStep, draft }),
-        );
-      } catch {
-        // Ignore write failures
-      }
-    }
-  }, [state.error, state.fieldErrors, isDraftHydrated, currentStep, draft]);
-
-  function updateField<FieldName extends OnboardingFieldName>(
-    field: FieldName,
-    value: OnboardingDraft[FieldName],
-  ) {
-    setDraft((currentDraft) => ({
-      ...currentDraft,
-      [field]: value,
-    }));
-
-    setFieldErrors((currentErrors) => {
-      const nextErrors = { ...currentErrors };
-      delete nextErrors[field];
-      return nextErrors;
+  const { handleAvatarSelection, handleBusinessAvatarSelection } =
+    useOnboardingAvatarHandlers({
+      setAvatarPreviewUrl,
+      setBusinessAvatarPreviewUrl,
     });
-  }
-
-  function handleCountryChange(countryCode: string) {
-    setDraft((currentDraft) => ({
-      ...currentDraft,
-      countryCode,
-      defaultCurrency: resolveOnboardingCurrencyChange({
-        currentCurrency: currentDraft.defaultCurrency,
-        previousCountryCode: currentDraft.countryCode,
-        nextCountryCode: countryCode,
-      }),
-    }));
-
-    clearFieldErrors("countryCode", "defaultCurrency");
-  }
-
-  function handleBusinessTypeChange(value: string) {
-    const nextBusinessType = value as BusinessType;
-    const previousRecommendation = getRecommendedStarterWorkflowForBusinessType(
-      draft.businessType,
-    );
-    const nextRecommendation =
-      getRecommendedStarterWorkflowForBusinessType(nextBusinessType);
-
-    setDraft((currentDraft) => ({
-      ...currentDraft,
-      businessType: nextBusinessType,
-      starterWorkflow:
-        !currentDraft.starterWorkflow ||
-        currentDraft.starterWorkflow === previousRecommendation
-          ? nextRecommendation
-          : currentDraft.starterWorkflow,
-      services: resolveFirstServiceNameOnTypeChange({
-        services: currentDraft.services,
-        previousBusinessType: currentDraft.businessType,
-        nextBusinessType,
-      }),
-    }));
-
-    clearFieldErrors("businessType", "starterWorkflow", "services");
-  }
-
-  function handleServiceNameChange(index: number, name: string) {
-    setDraft((currentDraft) => ({
-      ...currentDraft,
-      services: currentDraft.services.map((service, serviceIndex) =>
-        serviceIndex === index ? { name } : service,
-      ),
-    }));
-
-    clearFieldErrors("services");
-  }
-
-  function handleAddService() {
-    setDraft((currentDraft) => ({
-      ...currentDraft,
-      services: [...currentDraft.services, { name: "" }],
-    }));
-  }
-
-  function handleRemoveService(index: number) {
-    setDraft((currentDraft) => ({
-      ...currentDraft,
-      services:
-        currentDraft.services.length > 1
-          ? currentDraft.services.filter((_, serviceIndex) => serviceIndex !== index)
-          : currentDraft.services,
-    }));
-  }
-
-  function clearFieldErrors(...fields: OnboardingFieldName[]) {
-    setFieldErrors((currentErrors) => {
-      const nextErrors = { ...currentErrors };
-
-      for (const field of fields) {
-        delete nextErrors[field];
-      }
-
-      return nextErrors;
-    });
-  }
-
-  function validateFields(fields: readonly OnboardingFieldName[]) {
-    const nextErrors: Partial<Record<OnboardingFieldName, string>> = {};
-
-    for (const field of fields) {
-      const error = getFieldValidationError(field, draft, {
-        lastNameOptional,
-      });
-
-      if (error) {
-        nextErrors[field] = error;
-      }
-    }
-
-    if (Object.keys(nextErrors).length > 0) {
-      setFieldErrors((currentErrors) => ({
-        ...currentErrors,
-        ...nextErrors,
-      }));
-
-      const firstError = Object.values(nextErrors)[0];
-
-      if (firstError) {
-        toast.error(firstError);
-      }
-
-      return false;
-    }
-
-    return true;
-  }
-
-  function getFirstInvalidStepIndex() {
-    for (const [index, step] of onboardingSteps.entries()) {
-      if (!validateFields(step.fields)) {
-        return index;
-      }
-    }
-
-    return -1;
-  }
-
-  function handleContinue() {
-    if (!validateFields(currentStepMeta.fields)) {
-      return;
-    }
-
-    if (currentStepId === "business" && slugAvailability === "taken") {
-      toast.error("That URL is already taken. Choose a different one.");
-      return;
-    }
-
-    setCurrentStep((step) => Math.min(step + 1, lastOnboardingStepIndex));
-  }
-
-  function handleBack() {
-    setCurrentStep((step) => Math.max(step - 1, 0));
-  }
-
-  function handleStepSelect(nextStep: number) {
-    if (nextStep >= currentStep) {
-      return;
-    }
-
-    setCurrentStep(nextStep);
-  }
-
-  function handleAvatarSelection(event: React.ChangeEvent<HTMLInputElement>) {
-    const file = event.currentTarget.files?.[0];
-
-    if (!file) {
-      return;
-    }
-
-    if (file.size > 2 * 1024 * 1024) {
-      toast.error("Profile photo must be under 2 MB.");
-      event.currentTarget.value = "";
-      return;
-    }
-
-    const url = URL.createObjectURL(file);
-    setAvatarPreviewUrl((prev) => {
-      if (prev && prev.startsWith("blob:")) {
-        URL.revokeObjectURL(prev);
-      }
-      return url;
-    });
-  }
-
-  function handleBusinessAvatarSelection(event: React.ChangeEvent<HTMLInputElement>) {
-    const file = event.currentTarget.files?.[0];
-
-    if (!file) {
-      return;
-    }
-
-    if (file.size > 2 * 1024 * 1024) {
-      toast.error("Business logo must be under 2 MB.");
-      event.currentTarget.value = "";
-      return;
-    }
-
-    const url = URL.createObjectURL(file);
-    setBusinessAvatarPreviewUrl((prev) => {
-      if (prev && prev.startsWith("blob:")) {
-        URL.revokeObjectURL(prev);
-      }
-      return url;
-    });
-  }
-
-  function checkSlugAvailability(slug: string) {
-    if (slugCheckTimeoutRef.current) {
-      clearTimeout(slugCheckTimeoutRef.current);
-    }
-
-    if (!slug || slug.length < 2) {
-      setSlugAvailability("idle");
-      return;
-    }
-
-    setSlugAvailability("checking");
-
-    slugCheckTimeoutRef.current = setTimeout(async () => {
-      try {
-        const response = await fetch(
-          `/api/business/check-slug?slug=${encodeURIComponent(slug)}`,
-        );
-        const data = await response.json();
-        setSlugAvailability(data.available ? "available" : "taken");
-      } catch {
-        setSlugAvailability("idle");
-      }
-    }, 400);
-  }
 
   return (
     <>
@@ -461,18 +190,9 @@ export function OnboardingForm({
         />
 
         <div className="flex w-full flex-col gap-5">
-          <div className="flex flex-col items-center gap-1.5 text-center">
-            <h1 className="font-heading text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
-              {currentStepMeta.title}
-            </h1>
-            <p className="text-sm text-muted-foreground">
-              {currentStepMeta.body}
-            </p>
-          </div>
-
-          <OnboardingStepper
+          <OnboardingStepHeader
             currentStep={currentStep}
-            items={onboardingSteps}
+            currentStepMeta={currentStepMeta}
             onStepSelect={handleStepSelect}
           />
 
@@ -531,45 +251,12 @@ export function OnboardingForm({
             ) : null}
           </div>
 
-          <FormActions
-            align={currentStep === 0 ? "end" : "between"}
-            className="pt-0"
-          >
-            {currentStep > 0 ? (
-              <Button
-                disabled={isPending}
-                onClick={handleBack}
-                size="sm"
-                type="button"
-                variant="ghost"
-              >
-                Back
-              </Button>
-            ) : null}
-
-            {currentStep < lastOnboardingStepIndex ? (
-              <Button
-                key="continue"
-                disabled={isPending}
-                onClick={handleContinue}
-                size="sm"
-                type="button"
-              >
-                Continue
-              </Button>
-            ) : (
-              <Button key="finish" disabled={isPending} size="sm" type="submit">
-                {isPending ? (
-                  <>
-                    <Spinner data-icon="inline-start" aria-hidden="true" />
-                    Finishing setup...
-                  </>
-                ) : (
-                  "Finish setup"
-                )}
-              </Button>
-            )}
-          </FormActions>
+          <OnboardingFormFooter
+            currentStep={currentStep}
+            isPending={isPending}
+            onBack={handleBack}
+            onContinue={handleContinue}
+          />
         </div>
       </form>
 

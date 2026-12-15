@@ -1,17 +1,18 @@
 import "server-only";
 
-import { and, asc, eq, isNull } from "drizzle-orm";
+import { and, asc, eq, isNull, ne, or, type AnyColumn } from "drizzle-orm";
 
 import { knowledgeEmbeddingText } from "@/features/knowledge/embedding-text";
 import { invalidateKnowledgeCache } from "@/features/knowledge/knowledge-cache";
-import { generateEmbeddings } from "@/lib/ai/embeddings";
+import { generateEmbeddings, getEmbeddingSettings } from "@/lib/ai/embeddings";
+import { isAiProviderConfigured } from "@/lib/config/ai";
 import { db } from "@/lib/db/client";
 import {
   businessKnowledgeChunks,
   businessKnowledgeFiles,
   knowledgeEntries,
 } from "@/lib/db/schema";
-import { isGeminiConfigured } from "@/lib/env";
+
 
 /**
  * Repairs rows whose embedding is `null`.
@@ -50,9 +51,21 @@ const EMPTY_SUMMARY: EmbeddingBackfillSummary = {
 };
 
 export async function backfillMissingEmbeddings(): Promise<EmbeddingBackfillSummary> {
-  if (!isGeminiConfigured) {
+  const settings = getEmbeddingSettings();
+  if (!isAiProviderConfigured(settings.providerId)) {
     return { ...EMPTY_SUMMARY, skipped: "gemini-not-configured" };
   }
+
+  // Re-embed rows that are missing a vector or were produced by a different
+  // model/dimension configuration. Old vectors are only overwritten after the
+  // new one succeeds, so a failed run never destroys usable data.
+  const mismatched = (model: AnyColumn, dimensions: AnyColumn) =>
+    or(
+      isNull(model),
+      ne(model, settings.model),
+      isNull(dimensions),
+      ne(dimensions, settings.dimensions),
+    );
 
   const [chunkRows, knowledgeRows] = await Promise.all([
     db
@@ -68,7 +81,10 @@ export async function backfillMissingEmbeddings(): Promise<EmbeddingBackfillSumm
       )
       .where(
         and(
-          isNull(businessKnowledgeChunks.embedding),
+          mismatched(
+            businessKnowledgeChunks.embeddingModel,
+            businessKnowledgeChunks.embeddingDimensions,
+          ),
           // Only files that finished processing — a failed upload has no
           // trustworthy text to embed.
           eq(businessKnowledgeFiles.status, "ready"),
@@ -88,7 +104,9 @@ export async function backfillMissingEmbeddings(): Promise<EmbeddingBackfillSumm
         content: knowledgeEntries.content,
       })
       .from(knowledgeEntries)
-      .where(isNull(knowledgeEntries.embedding))
+      .where(
+        mismatched(knowledgeEntries.embeddingModel, knowledgeEntries.embeddingDimensions),
+      )
       .orderBy(asc(knowledgeEntries.createdAt))
       .limit(EMBEDDING_BACKFILL_BATCH_SIZE),
   ]);
@@ -113,7 +131,12 @@ export async function backfillMissingEmbeddings(): Promise<EmbeddingBackfillSumm
 
       await db
         .update(businessKnowledgeChunks)
-        .set({ embedding, updatedAt: new Date() })
+        .set({
+          embedding,
+          embeddingModel: settings.model,
+          embeddingDimensions: settings.dimensions,
+          updatedAt: new Date(),
+        })
         .where(eq(businessKnowledgeChunks.id, row.id));
 
       touchedBusinessIds.add(row.businessId);
@@ -139,7 +162,12 @@ export async function backfillMissingEmbeddings(): Promise<EmbeddingBackfillSumm
 
       await db
         .update(knowledgeEntries)
-        .set({ embedding, updatedAt: new Date() })
+        .set({
+          embedding,
+          embeddingModel: settings.model,
+          embeddingDimensions: settings.dimensions,
+          updatedAt: new Date(),
+        })
         .where(eq(knowledgeEntries.id, row.id));
 
       touchedBusinessIds.add(row.businessId);

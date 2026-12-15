@@ -1,5 +1,4 @@
 import type {
-  AnchorHTMLAttributes,
   ButtonHTMLAttributes,
   ComponentType,
   Ref,
@@ -31,15 +30,6 @@ export interface IconButtonProps
   /** Accessible name — required since there is no visible label. */
   "aria-label": string;
   ref?: Ref<HTMLButtonElement>;
-}
-
-export interface IconLinkButtonProps
-  extends Omit<AnchorHTMLAttributes<HTMLAnchorElement>, "children"> {
-  icon: IconComponent;
-  size?: IconButtonSize;
-  /** Accessible name — required since there is no visible label. */
-  "aria-label": string;
-  ref?: Ref<HTMLAnchorElement>;
 }
 
 const iconButtonVariants = cva(
@@ -90,20 +80,3 @@ export function IconButton({
 }
 
 /** Anchor counterpart to IconButton for external and navigational actions. */
-export function IconLinkButton({
-  icon: Icon,
-  size = "medium",
-  className,
-  ref,
-  ...props
-}: IconLinkButtonProps) {
-  return (
-    <a
-      ref={ref}
-      className={cn(iconButtonVariants({ size }), className)}
-      {...props}
-    >
-      <Icon className={iconButtonIconVariants({ size })} aria-hidden />
-    </a>
-  );
-}

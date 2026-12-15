@@ -4,6 +4,7 @@ import { and, eq, gte, lt, sql } from "drizzle-orm";
 
 import { renderAnalyticsDigestEmail } from "@/emails/templates/analytics-digest";
 import { generateWithFallback, isAiConfigured, logAiInvocation } from "@/lib/ai";
+import { getIdentity } from "@/lib/config/identity";
 import { resolveEffectivePlanFromSubscriptionFields } from "@/lib/billing/subscription-service";
 import { db } from "@/lib/db/client";
 import {
@@ -97,6 +98,11 @@ async function generateRecommendations(
       qualityTier: "cheap",
       routingProfile: "short_text",
       estimatedTokens: prompt.length / 4 + 300,
+      telemetry: {
+        userId: usage.userId,
+        businessId: usage.businessId,
+        taskType: "follow_up_message",
+      },
     });
 
     // The digest is a platform-provided feature for entitled businesses, so
@@ -216,7 +222,10 @@ export async function sendAnalyticsDigestEmails(): Promise<AnalyticsDigestSummar
   let failed = 0;
   const errors: Array<{ businessId: string; error: string }> = [];
 
-  const appUrl = env.NEXT_PUBLIC_APP_URL || "https://app.requo.io";
+  const appUrl =
+    env.NEXT_PUBLIC_APP_URL ||
+    getIdentity().domain ||
+    "https://app.requo.io";
 
   for (const business of entitled) {
     try {

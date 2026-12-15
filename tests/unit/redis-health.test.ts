@@ -1,9 +1,6 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
-import {
-  pingRedisRest,
-  pingRedisRestWithRetry,
-} from "@/lib/admin/redis-health";
+import { pingRedisRest, pingRedisRestWithRetry } from "@/lib/admin/redis-health";
 
 function okResponse() {
   return {

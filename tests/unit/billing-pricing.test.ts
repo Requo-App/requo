@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 
 import {
   billingCurrencies,
@@ -15,10 +15,7 @@ import {
   getYearlySavingsPercent,
   planPricing,
 } from "@/lib/billing/plans";
-import {
-  countryToBillingCurrency,
-  getDisplayCurrencyForCountry,
-} from "@/lib/billing/region";
+import { countryToBillingCurrency, getDisplayCurrencyForCountry } from "@/lib/billing/region";
 import type { PaidPlan } from "@/lib/billing/types";
 
 const expectedPrices: Record<
@@ -26,7 +23,10 @@ const expectedPrices: Record<
   Record<PaidPlan, { monthly: number; yearly: number }>
 > = {
   USD: { pro: { monthly: 900, yearly: 9_000 }, business: { monthly: 2_400, yearly: 24_000 } },
-  PHP: { pro: { monthly: 49_900, yearly: 499_000 }, business: { monthly: 129_900, yearly: 1_299_000 } },
+  PHP: {
+    pro: { monthly: 49_900, yearly: 499_000 },
+    business: { monthly: 129_900, yearly: 1_299_000 },
+  },
   GBP: { pro: { monthly: 900, yearly: 9_000 }, business: { monthly: 2_400, yearly: 24_000 } },
   CAD: { pro: { monthly: 1_200, yearly: 12_000 }, business: { monthly: 3_200, yearly: 32_000 } },
   AUD: { pro: { monthly: 1_400, yearly: 14_000 }, business: { monthly: 3_600, yearly: 36_000 } },
@@ -34,8 +34,14 @@ const expectedPrices: Record<
   NZD: { pro: { monthly: 1_800, yearly: 18_000 }, business: { monthly: 4_800, yearly: 48_000 } },
   SGD: { pro: { monthly: 1_200, yearly: 12_000 }, business: { monthly: 3_200, yearly: 32_000 } },
   AED: { pro: { monthly: 3_500, yearly: 35_000 }, business: { monthly: 8_900, yearly: 89_000 } },
-  INR: { pro: { monthly: 49_900, yearly: 499_000 }, business: { monthly: 129_900, yearly: 1_299_000 } },
-  ZAR: { pro: { monthly: 12_900, yearly: 129_000 }, business: { monthly: 32_900, yearly: 329_000 } },
+  INR: {
+    pro: { monthly: 49_900, yearly: 499_000 },
+    business: { monthly: 129_900, yearly: 1_299_000 },
+  },
+  ZAR: {
+    pro: { monthly: 12_900, yearly: 129_000 },
+    business: { monthly: 32_900, yearly: 329_000 },
+  },
 };
 
 describe("plan pricing", () => {
@@ -61,9 +67,7 @@ describe("plan pricing", () => {
         expect(getPlanPrice(plan, currency, "monthly")).toBe(
           expectedPrices[currency][plan].monthly,
         );
-        expect(getPlanPrice(plan, currency, "yearly")).toBe(
-          expectedPrices[currency][plan].yearly,
-        );
+        expect(getPlanPrice(plan, currency, "yearly")).toBe(expectedPrices[currency][plan].yearly);
       }
     }
   });
@@ -83,9 +87,7 @@ describe("plan pricing", () => {
       for (const plan of ["pro", "business"] as const) {
         const prices = planPricing[interval][plan];
 
-        expect(Object.keys(prices).sort()).toEqual(
-          [...billingCurrencies].sort(),
-        );
+        expect(Object.keys(prices).sort()).toEqual([...billingCurrencies].sort());
 
         for (const price of Object.values(prices)) {
           expect(Number.isInteger(price)).toBe(true);

@@ -1,4 +1,4 @@
-#!/usr/bin/env tsx
+#!/usr/bin/env vpx
 /**
  * Audit: single shared border radius.
  *
@@ -44,9 +44,7 @@ function isDesignSystem(rel: string): boolean {
 function isTsxFile(absPath: string, rel: string): boolean {
   if (!/\.(tsx?|mts|cts)$/.test(absPath)) return false;
   const normalized = rel.replace(/\\/g, "/");
-  return SCAN_ROOTS.some(
-    (root) => normalized === root || normalized.startsWith(`${root}/`),
-  );
+  return SCAN_ROOTS.some((root) => normalized === root || normalized.startsWith(`${root}/`));
 }
 
 const LARGE_RADIUS = /(?:[a-z0-9-[\]]+:)?rounded-(3xl|4xl)\b/;
@@ -93,9 +91,7 @@ async function main(): Promise<void> {
     });
   }
 
-  offenders.sort((a, b) =>
-    a.file === b.file ? a.line - b.line : a.file < b.file ? -1 : 1,
-  );
+  offenders.sort((a, b) => (a.file === b.file ? a.line - b.line : a.file < b.file ? -1 : 1));
   exitIfOffenders("audit-radius", offenders);
 }
 

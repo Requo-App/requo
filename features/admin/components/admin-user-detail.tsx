@@ -4,7 +4,6 @@ import {
   DashboardDetailFeed,
   DashboardDetailFeedItem,
   DashboardDetailHeader,
-  DashboardDetailLayout,
   DashboardSection,
   DashboardSidebarStack,
 } from "@/components/shared/dashboard-layout";
@@ -15,17 +14,10 @@ import { getAdminActionLabel } from "@/features/admin/labels";
 import { getAdminBusinessDetailPath } from "@/features/admin/navigation";
 import type {
   AdminAuditLogRow,
-  AdminUserDetail as AdminUserDetailPayload,
   AdminUserDetailBusiness,
   AdminUserDetailCore,
 } from "@/features/admin/types";
 import { isBillingEnabled } from "@/lib/deployment";
-
-type AdminUserDetailProps = {
-  user: AdminUserDetailPayload;
-  /** Acting admin's id, for the toolbar's self-target guard. */
-  adminUserId: string;
-};
 
 const detailDateFormatter = new Intl.DateTimeFormat(undefined, {
   dateStyle: "medium",
@@ -45,53 +37,6 @@ function formatDetailDate(value: Date | null): string {
 
 function formatPlanLabel(plan: string): string {
   return plan.charAt(0).toUpperCase() + plan.slice(1);
-}
-
-/**
- * Detail view for a user with support actions (task 12.3 / Req 3.3).
- *
- * The header carries identity (email, name) + account badges alongside
- * the action toolbar (verify, sessions, suspend, roles, impersonate,
- * delete — suspend behind a modal). The main column holds the
- * operational content (overview, owned businesses, recent audit) and
- * the sidebar holds record metadata. Plans and subscriptions live on
- * businesses only, so billing renders per business on the business
- * page — never here.
- *
- * Thin composer over the section components below (kept so the detail
- * renders identically when the full payload is already in hand, e.g.
- * tests). Route pages stream each section behind its own Suspense
- * boundary instead.
- */
-export function AdminUserDetail({
-  user,
-  adminUserId,
-}: AdminUserDetailProps) {
-  return (
-    <div className="flex min-w-0 flex-col gap-6">
-      <AdminUserHeaderSection
-        adminUserId={adminUserId}
-        ownedBusinessCount={user.ownedBusinesses.length}
-        user={user}
-      />
-
-      <DashboardDetailLayout className="xl:grid-cols-[minmax(0,1.1fr)_0.9fr]">
-        <div className="flex min-w-0 flex-col gap-6">
-          <AdminUserOverviewSection
-            ownedBusinesses={user.ownedBusinesses}
-            recentAuditLogs={user.recentAuditLogs}
-            user={user}
-          />
-          <AdminUserOwnedBusinessesSection
-            ownedBusinesses={user.ownedBusinesses}
-          />
-          <AdminUserRecentAuditSection recentAuditLogs={user.recentAuditLogs} />
-        </div>
-
-        <AdminUserRecordSidebar user={user} />
-      </DashboardDetailLayout>
-    </div>
-  );
 }
 
 export function AdminUserHeaderSection({

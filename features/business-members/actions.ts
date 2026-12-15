@@ -11,10 +11,10 @@ import { uniqueCacheTags, getBusinessMembersCacheTags } from "@/lib/cache/busine
 import { getUserPendingInvitesCacheTags } from "@/lib/cache/shell-tags";
 import { updateMembershipChangeCacheTags } from "@/features/business-members/cache";
 import { db } from "@/lib/db/client";
-import { businessMemberInvites, businessMembers } from "@/lib/db/schema";
+import { businessMembers } from "@/lib/db/schema";
 import { getOwnerBusinessActionContext } from "@/lib/db/business-access";
 import { requireSession } from "@/lib/auth/session";
-import { activeBusinessSlugCookieName, getActiveBusinessCookieAttributes, getBusinessHomePath, getBusinessMemberInvitePath, getBusinessMembersPath, homePath } from "@/features/businesses/routes";
+import { activeBusinessSlugCookieName, getActiveBusinessCookieAttributes, getBusinessHomePath, getBusinessMemberInvitePath, getBusinessMembersPath } from "@/features/businesses/routes";
 import {
   businessMemberInviteIdSchema,
   businessMemberInviteSchema,
@@ -404,73 +404,5 @@ export async function acceptBusinessInviteLinkAction(inviteToken: string) {
   redirect(getBusinessHomePath(result.businessSlug));
 }
 
-export async function acceptInviteFromHubAction(
-  inviteToken: string,
-): Promise<{ error?: string }> {
-  const session = await requireSession();
-  const result = await acceptBusinessMemberInvite({
-    inviteToken,
-    userId: session.user.id,
-    userEmail: session.user.email,
-  });
 
-  if (!result.ok) {
-    return { error: result.error };
-  }
-
-  updateMembershipChangeCacheTags({
-    businessId: result.businessId,
-    businessSlug: result.businessSlug,
-    userId: session.user.id,
-    extraTags: getUserPendingInvitesCacheTags(session.user.id),
-  });
-
-  // Persist active business in the shell cookie.
-  const cookieStore = await cookies();
-  cookieStore.set(
-    activeBusinessSlugCookieName,
-    result.businessSlug,
-    getActiveBusinessCookieAttributes(),
-  );
-
-  revalidatePath(homePath);
-  redirect(getBusinessHomePath(result.businessSlug));
-}
-
-export async function declineInviteFromHubAction(
-  inviteId: string,
-): Promise<{ error?: string }> {
-  const session = await requireSession();
-
-  // Verify the invite belongs to this user's email before deleting.
-  const invite = await db
-    .select({
-      id: businessMemberInvites.id,
-      email: businessMemberInvites.email,
-      businessId: businessMemberInvites.businessId,
-    })
-    .from(businessMemberInvites)
-    .where(eq(businessMemberInvites.id, inviteId))
-    .limit(1);
-
-  const row = invite[0];
-
-  if (!row) {
-    return { error: "That invite could not be found." };
-  }
-
-  if (row.email.toLowerCase() !== session.user.email.toLowerCase()) {
-    return { error: "This invite belongs to a different account." };
-  }
-
-  await db
-    .delete(businessMemberInvites)
-    .where(eq(businessMemberInvites.id, inviteId));
-
-  updateCacheTags(getUserPendingInvitesCacheTags(session.user.id));
-  updateCacheTags(getBusinessMembersCacheTags(row.businessId));
-  revalidatePath(homePath);
-
-  return {};
-}
 

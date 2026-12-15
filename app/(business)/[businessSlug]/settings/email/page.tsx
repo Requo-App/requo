@@ -5,7 +5,7 @@ import { Suspense } from "react";
 import { FeatureGate } from "@/features/entitlements";
 import { BusinessEmailTemplateStaticFallback } from "@/components/shell/settings-body-skeletons";
 import { getBusinessBillingOverview } from "@/features/billing/queries";
-import { updateBusinessEmailTemplateSettingsAction } from "@/features/settings/actions";
+import { updateBusinessEmailTemplateSettingsAction } from "@/features/settings/actions-business";
 import { BusinessEmailTemplateForm } from "@/features/settings/components/business-email-template-form";
 import { getBusinessSettingsForBusiness } from "@/features/settings/queries";
 import {

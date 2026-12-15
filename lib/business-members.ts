@@ -49,10 +49,6 @@ export function hasBusinessRoleAccess(
   );
 }
 
-export function canManageBusinessMembers(role: BusinessMemberRole) {
-  return role === "owner" || role === "manager";
-}
-
 export function canManageBusinessAdministration(role: BusinessMemberRole) {
   return role === "owner";
 }
@@ -65,6 +61,3 @@ export function canViewBusinessAnalytics(role: BusinessMemberRole) {
   return hasBusinessRoleAccess(role, "staff");
 }
 
-export function isBusinessMember(role: BusinessMemberRole) {
-  return hasBusinessRoleAccess(role, "staff");
-}

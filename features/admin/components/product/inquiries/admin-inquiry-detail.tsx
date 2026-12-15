@@ -4,7 +4,6 @@ import {
   DashboardDetailFeed,
   DashboardDetailFeedItem,
   DashboardDetailHeader,
-  DashboardDetailLayout,
   DashboardSection,
   DashboardSidebarStack,
 } from "@/components/shared/dashboard-layout";
@@ -20,7 +19,6 @@ import {
 } from "@/features/admin/navigation";
 import type {
   AdminInquiryAttachment,
-  AdminInquiryDetail,
   AdminInquiryDetailCore,
   AdminInquiryLinkedQuote,
   AdminInquiryMessage,
@@ -92,49 +90,6 @@ function qualificationLabel(detail: AdminInquiryDetailCore): string {
   ].filter(Boolean);
 
   return parts.join(" · ") || "—";
-}
-
-/**
- * Read-only admin detail view for an inquiry.
- *
- * Identity, request content, conversation messages, owner notes,
- * attachment metadata, and linked quotes — passive inspection only, no
- * actions. Attachments are metadata only: the query never selects
- * `storagePath`, so there is nothing here that could leak a private
- * asset URL. Field clusters use flat `dl` rows and rosters use
- * `DashboardDetailFeed` — the same composition as the business detail
- * view.
- *
- * Thin composer over the section components below (kept so the detail
- * renders identically when the full payload is already in hand, e.g.
- * tests). Route pages stream each section behind its own Suspense
- * boundary instead.
- */
-export function AdminInquiryDetail({
-  detail,
-}: {
-  detail: AdminInquiryDetail;
-}) {
-  return (
-    <div className="flex min-w-0 flex-col gap-6">
-      <AdminInquiryHeaderSection detail={detail} />
-
-      <DashboardDetailLayout className="xl:grid-cols-[minmax(0,1.1fr)_0.9fr]">
-        <div className="flex min-w-0 flex-col gap-6">
-          <AdminInquiryRequestSection detail={detail} />
-          <AdminInquiryMessagesSection
-            customerName={detail.customerName}
-            messages={detail.messages}
-          />
-          <AdminInquiryNotesSection notes={detail.notes} />
-          <AdminInquiryAttachmentsSection attachments={detail.attachments} />
-          <AdminInquiryLinkedQuotesSection linkedQuotes={detail.linkedQuotes} />
-        </div>
-
-        <AdminInquiryMetaSidebar detail={detail} />
-      </DashboardDetailLayout>
-    </div>
-  );
 }
 
 export function AdminInquiryHeaderSection({

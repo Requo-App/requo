@@ -1,4 +1,4 @@
-import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { and, eq } from "drizzle-orm";
 
 /**
@@ -36,19 +36,16 @@ vi.mock("next/headers", async () => {
 
   return {
     cookies: async () => ({
-      get: (name: string) => name === activeBusinessSlugCookieName
-        ? { name, value: authState.businessSlug }
-        : undefined,
+      get: (name: string) =>
+        name === activeBusinessSlugCookieName ? { name, value: authState.businessSlug } : undefined,
     }),
   };
 });
 
 vi.mock("next/server", () => ({ after: vi.fn() }));
 
-import {
-  deleteServiceAction,
-  updateServicePageAction,
-} from "@/features/settings/actions";
+import { deleteServiceAction } from "@/features/settings/actions-services-lifecycle";
+import { updateServicePageAction } from "@/features/settings/actions-service-page";
 
 import {
   archiveService,
@@ -67,11 +64,7 @@ import {
   inquiryFormConfigSchema,
   type InquiryFormFieldDefinition,
 } from "@/features/inquiries/form-config";
-import {
-  services,
-  businessSubscriptions,
-  inquiries,
-} from "@/lib/db/schema";
+import { services, businessSubscriptions, inquiries } from "@/lib/db/schema";
 
 import { closeTestDb, testDb } from "@/tests/support/db";
 import {
@@ -92,10 +85,7 @@ const BUSINESS_TYPE = "general_project_services" as const;
  * resolves through `business_subscriptions` and fails closed to `free` when no
  * row exists. Granting a plan therefore means writing a subscription row.
  */
-async function grantPlan(
-  businessId: string,
-  plan: "pro" | "business",
-) {
+async function grantPlan(businessId: string, plan: "pro" | "business") {
   await testDb
     .delete(businessSubscriptions)
     .where(eq(businessSubscriptions.businessId, businessId));
@@ -120,12 +110,7 @@ async function getFormBySlug(businessId: string, slug: string) {
   const [row] = await testDb
     .select()
     .from(services)
-    .where(
-      and(
-        eq(services.businessId, businessId),
-        eq(services.slug, slug),
-      ),
-    )
+    .where(and(eq(services.businessId, businessId), eq(services.slug, slug)))
     .limit(1);
 
   return row ?? null;
@@ -150,17 +135,10 @@ async function listDefaultFormIds(businessId: string) {
   return testDb
     .select({ id: services.id })
     .from(services)
-    .where(
-      and(
-        eq(services.businessId, businessId),
-        eq(services.isDefault, true),
-      ),
-    );
+    .where(and(eq(services.businessId, businessId), eq(services.isDefault, true)));
 }
 
-function buildPageSettings(
-  overrides: Record<string, unknown> = {},
-) {
+function buildPageSettings(overrides: Record<string, unknown> = {}) {
   return servicePageSettingsSchema.parse({
     name: "Workflow Service",
     slug: "workflow-form",
@@ -296,34 +274,49 @@ describe("service lifecycle mutations", () => {
   });
 
   describe("page publication", () => {
-    it.each([true, false])("preserves a manager's stored publication state (%s)", async (published) => {
-      await testDb.update(services)
-        .set({ isDefault: false, publicInquiryEnabled: published })
-        .where(eq(services.id, ids.serviceId));
-      authState.userId = ids.managerUserId;
+    it.each([true, false])(
+      "preserves a manager's stored publication state (%s)",
+      async (published) => {
+        await testDb
+          .update(services)
+          .set({ isDefault: false, publicInquiryEnabled: published })
+          .where(eq(services.id, ids.serviceId));
+        authState.userId = ids.managerUserId;
 
-      const result = await updateServicePageAction("workflow-form", {}, buildPageFormData({
-        publicInquiryEnabled: String(!published),
-        headline: "Manager's updated headline",
-      }));
+        const result = await updateServicePageAction(
+          "workflow-form",
+          {},
+          buildPageFormData({
+            publicInquiryEnabled: String(!published),
+            headline: "Manager's updated headline",
+          }),
+        );
 
-      expect(result.success).toBe("Service page saved.");
-      const saved = await getFormBySlug(ids.businessId, "workflow-form");
-      expect(saved?.publicInquiryEnabled).toBe(published);
-      expect(saved?.inquiryPageConfig.headline).toBe("Manager's updated headline");
-    });
+        expect(result.success).toBe("Service page saved.");
+        const saved = await getFormBySlug(ids.businessId, "workflow-form");
+        expect(saved?.publicInquiryEnabled).toBe(published);
+        expect(saved?.inquiryPageConfig.headline).toBe("Manager's updated headline");
+      },
+    );
 
     it.each([true, false])("allows an owner to change publication from %s", async (published) => {
-      await testDb.update(services)
+      await testDb
+        .update(services)
         .set({ isDefault: false, publicInquiryEnabled: published })
         .where(eq(services.id, ids.serviceId));
 
-      const result = await updateServicePageAction("workflow-form", {}, buildPageFormData({
-        publicInquiryEnabled: String(!published),
-      }));
+      const result = await updateServicePageAction(
+        "workflow-form",
+        {},
+        buildPageFormData({
+          publicInquiryEnabled: String(!published),
+        }),
+      );
 
       expect(result.success).toBe("Service page saved.");
-      expect((await getFormBySlug(ids.businessId, "workflow-form"))?.publicInquiryEnabled).toBe(!published);
+      expect((await getFormBySlug(ids.businessId, "workflow-form"))?.publicInquiryEnabled).toBe(
+        !published,
+      );
     });
 
     it("allows editing a published service after a downgrade below current usage", async () => {
@@ -343,7 +336,9 @@ describe("service lifecycle mutations", () => {
       });
 
       expect(result.ok).toBe(true);
-      expect((await getFormBySlug(ids.businessId, "workflow-form"))?.inquiryPageConfig.headline).toBe("Updated after downgrade");
+      expect(
+        (await getFormBySlug(ids.businessId, "workflow-form"))?.inquiryPageConfig.headline,
+      ).toBe("Updated after downgrade");
     });
 
     it("enforces the live-service allowance when an owner publishes a draft through page save", async () => {
@@ -361,20 +356,27 @@ describe("service lifecycle mutations", () => {
       });
       expect(created.ok).toBe(true);
       if (!created.ok) return;
-      await testDb.update(services)
+      await testDb
+        .update(services)
         .set({ publicInquiryEnabled: false })
         .where(eq(services.slug, created.serviceSlug));
       // Free keeps both live services (the default plus `live`) and has no
       // slot for publishing the third.
       await revokePlan(ids.businessId);
 
-      const result = await updateServicePageAction(created.serviceSlug, {}, buildPageFormData({
-        name: "Draft service",
-        slug: created.serviceSlug,
-      }));
+      const result = await updateServicePageAction(
+        created.serviceSlug,
+        {},
+        buildPageFormData({
+          name: "Draft service",
+          slug: created.serviceSlug,
+        }),
+      );
 
       expect(result.error).toContain("This plan supports 2 live services");
-      expect((await getFormBySlug(ids.businessId, created.serviceSlug))?.publicInquiryEnabled).toBe(false);
+      expect((await getFormBySlug(ids.businessId, created.serviceSlug))?.publicInquiryEnabled).toBe(
+        false,
+      );
     });
   });
 
@@ -399,7 +401,8 @@ describe("service lifecycle mutations", () => {
     });
 
     it("can duplicate a draft when the live-service allowance is full", async () => {
-      await testDb.update(services)
+      await testDb
+        .update(services)
         .set({ isDefault: false, publicInquiryEnabled: false })
         .where(eq(services.id, ids.serviceId));
       const live = await createService({
@@ -418,7 +421,9 @@ describe("service lifecycle mutations", () => {
 
       expect(result.ok).toBe(true);
       if (!result.ok) return;
-      expect((await getFormBySlug(ids.businessId, result.serviceSlug))?.publicInquiryEnabled).toBe(false);
+      expect((await getFormBySlug(ids.businessId, result.serviceSlug))?.publicInquiryEnabled).toBe(
+        false,
+      );
     });
   });
 
@@ -627,10 +632,15 @@ describe("service lifecycle mutations", () => {
       });
       expect(created.ok).toBe(true);
       if (!created.ok) return;
-      await testDb.update(services)
+      await testDb
+        .update(services)
         .set({ publicInquiryEnabled: false })
-        .where(and(eq(services.businessId, ids.businessId), eq(services.slug, created.serviceSlug)));
-      await testDb.update(inquiries).set({ serviceId: null })
+        .where(
+          and(eq(services.businessId, ids.businessId), eq(services.slug, created.serviceSlug)),
+        );
+      await testDb
+        .update(inquiries)
+        .set({ serviceId: null })
         .where(eq(inquiries.businessId, ids.businessId));
       const before = await getFormBySlug(ids.businessId, "workflow-form");
 
@@ -644,7 +654,9 @@ describe("service lifecycle mutations", () => {
       const formData = new FormData();
       formData.set("targetServiceId", ids.serviceId);
       const actionResult = await deleteServiceAction({}, formData);
-      expect(actionResult.error).toBe("Publish another service before deleting the default service.");
+      expect(actionResult.error).toBe(
+        "Publish another service before deleting the default service.",
+      );
       expect(await getFormBySlug(ids.businessId, "workflow-form")).toEqual(before);
       expect(await listDefaultFormIds(ids.businessId)).toEqual([{ id: ids.serviceId }]);
     });
@@ -704,9 +716,7 @@ describe("service lifecycle mutations", () => {
       await testDb
         .update(inquiries)
         .set({ serviceId: null })
-        .where(
-          eq(inquiries.businessId, ids.businessId),
-        );
+        .where(eq(inquiries.businessId, ids.businessId));
 
       const result = await deleteService({
         businessId: ids.businessId,
@@ -718,9 +728,7 @@ describe("service lifecycle mutations", () => {
 
       const defaults = await listDefaultFormIds(ids.businessId);
       expect(defaults).toHaveLength(1);
-      expect(defaults[0].id).toBe(
-        await getFormIdBySlug(ids.businessId, created.serviceSlug),
-      );
+      expect(defaults[0].id).toBe(await getFormIdBySlug(ids.businessId, created.serviceSlug));
     });
   });
 
@@ -782,17 +790,14 @@ describe("service lifecycle mutations", () => {
       const config = createInquiryFormConfigDefaults({
         businessType: BUSINESS_TYPE,
       });
-      const customFields: InquiryFormFieldDefinition[] = Array.from(
-        { length: 8 },
-        (_, index) => ({
-          kind: "custom",
-          id: `custom-${index}`,
-          fieldType: "short_text",
-          label: `Field ${index}`,
-          required: false,
-          placeholder: "",
-        }),
-      );
+      const customFields: InquiryFormFieldDefinition[] = Array.from({ length: 8 }, (_, index) => ({
+        kind: "custom",
+        id: `custom-${index}`,
+        fieldType: "short_text",
+        label: `Field ${index}`,
+        required: false,
+        placeholder: "",
+      }));
       const withCustomFields = inquiryFormConfigSchema.parse({
         ...config,
         projectFields: [...config.projectFields, ...customFields],

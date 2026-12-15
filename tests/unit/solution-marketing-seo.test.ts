@@ -1,12 +1,9 @@
 import { existsSync, statSync } from "node:fs";
 import { join } from "node:path";
 
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
-import {
-  solutionDetails,
-  solutionLinks,
-} from "@/components/marketing/solutions-data";
+import { solutionDetails, solutionLinks } from "@/components/marketing/solutions-data";
 
 const titleSuffix = " | Requo";
 
@@ -77,16 +74,10 @@ describe("solution marketing SEO", () => {
       expect(heroImage.width).toBeGreaterThanOrEqual(1600);
       expect(heroImage.height).toBeGreaterThanOrEqual(900);
       expect(heroImage.objectPosition).toMatch(/^\d{1,3}% \d{1,3}%$/);
-      expect(heroImage.creditUrl).toMatch(
-        /^https:\/\/www\.pexels\.com\/photo\//,
-      );
+      expect(heroImage.creditUrl).toMatch(/^https:\/\/www\.pexels\.com\/photo\//);
       expect(["left", "right"]).toContain(heroCardSide);
 
-      const imagePath = join(
-        process.cwd(),
-        "public",
-        heroImage.src.replace(/^\/+/, ""),
-      );
+      const imagePath = join(process.cwd(), "public", heroImage.src.replace(/^\/+/, ""));
       expect(existsSync(imagePath)).toBe(true);
       expect(statSync(imagePath).size).toBeGreaterThan(10_000);
     }

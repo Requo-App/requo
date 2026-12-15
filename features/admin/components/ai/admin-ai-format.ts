@@ -43,26 +43,10 @@ export function formatLoadPercent(loadRatio: number): string {
   return `${Math.round(loadRatio * 100)}%`;
 }
 
-const aiDateFormatter = new Intl.DateTimeFormat("en-US", {
-  month: "short",
-  day: "numeric",
-  year: "numeric",
-});
-
 const aiDateTimeFormatter = new Intl.DateTimeFormat(undefined, {
   dateStyle: "medium",
   timeStyle: "short",
 });
-
-export function formatAiDate(value: Date): string {
-  const date = value instanceof Date ? value : new Date(value);
-
-  if (Number.isNaN(date.getTime())) {
-    return "—";
-  }
-
-  return aiDateFormatter.format(date);
-}
 
 export function formatAiDateTime(value: Date): string {
   const date = value instanceof Date ? value : new Date(value);

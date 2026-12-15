@@ -1,4 +1,4 @@
-import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { eq } from "drizzle-orm";
 
 vi.mock("@/lib/db/client", async () => {
@@ -117,9 +117,7 @@ describe("quote acceptance record", () => {
       expectedVersion: 1,
     });
 
-    expect(accepted).toEqual(
-      expect.objectContaining({ updated: true, status: "accepted" }),
-    );
+    expect(accepted).toEqual(expect.objectContaining({ updated: true, status: "accepted" }));
 
     const acceptance = await getAcceptanceForBusiness({
       businessId: ids.businessId,
@@ -267,11 +265,7 @@ describe("quote acceptance record", () => {
     });
     expect(accepted?.updated).toBe(true);
 
-    const [stored] = await testDb
-      .select()
-      .from(quotes)
-      .where(eq(quotes.id, created!.id))
-      .limit(1);
+    const [stored] = await testDb.select().from(quotes).where(eq(quotes.id, created!.id)).limit(1);
     const acceptance = await getAcceptanceForBusiness({
       businessId: ids.businessId,
       quoteId: created!.id,
@@ -297,10 +291,7 @@ describe("quote acceptance record", () => {
 
     expect(sent?.changed).toBe(true);
 
-    await testDb
-      .update(quotes)
-      .set({ validUntil: "2000-01-01" })
-      .where(eq(quotes.id, created!.id));
+    await testDb.update(quotes).set({ validUntil: "2000-01-01" }).where(eq(quotes.id, created!.id));
 
     const accepted = await respondToPublicQuoteByToken({
       token: sent!.publicToken!,
@@ -310,9 +301,7 @@ describe("quote acceptance record", () => {
       expectedVersion: 1,
     });
 
-    expect(accepted).toEqual(
-      expect.objectContaining({ updated: false, status: "expired" }),
-    );
+    expect(accepted).toEqual(expect.objectContaining({ updated: false, status: "expired" }));
 
     const rows = await testDb
       .select()
@@ -358,11 +347,7 @@ describe("quote acceptance record", () => {
       .from(quoteAcceptances)
       .where(eq(quoteAcceptances.quoteId, created!.id));
 
-    const [stored] = await testDb
-      .select()
-      .from(quotes)
-      .where(eq(quotes.id, created!.id))
-      .limit(1);
+    const [stored] = await testDb.select().from(quotes).where(eq(quotes.id, created!.id)).limit(1);
 
     // The acceptance record and the quote status must agree.
     if (acceptances.length > 0) {

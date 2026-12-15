@@ -183,7 +183,7 @@ export function shouldShowPreferredContactTile(contact: CustomerContactInfo) {
 export function getContactMethodLabel(method: string | null) {
   const normalized = method?.trim().toLowerCase() ?? "";
 
-  if (normalized in inquiryContactMethodLabels) {
+  if (Object.hasOwn(inquiryContactMethodLabels, normalized)) {
     return inquiryContactMethodLabels[normalized as InquiryContactMethod];
   }
 

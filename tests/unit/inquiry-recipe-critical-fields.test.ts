@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import {
   createInquiryFormConfigDefaults,
@@ -12,9 +12,7 @@ describe("recipe critical field ids", () => {
     const first = "Site size (sq ft)";
     const second = "Site size sq ft";
 
-    expect(getRecipeCriticalFieldId(first)).toBe(
-      getRecipeCriticalFieldId(second),
-    );
+    expect(getRecipeCriticalFieldId(first)).toBe(getRecipeCriticalFieldId(second));
     expect(getRecipeCriticalFieldIdForLabel(first)).not.toBe(
       getRecipeCriticalFieldIdForLabel(second),
     );
@@ -27,9 +25,7 @@ describe("recipe critical field ids", () => {
     const first = "敷地の広さ";
     const second = "予算";
 
-    expect(getRecipeCriticalFieldId(first)).toBe(
-      getRecipeCriticalFieldId(second),
-    );
+    expect(getRecipeCriticalFieldId(first)).toBe(getRecipeCriticalFieldId(second));
     expect(getRecipeCriticalFieldIdForLabel(first)).not.toBe(
       getRecipeCriticalFieldIdForLabel(second),
     );
@@ -37,10 +33,7 @@ describe("recipe critical field ids", () => {
 
   it("adds both colliding labels to the form instead of dropping the second", () => {
     const config = createInquiryFormConfigDefaults();
-    const required = requireCriticalInquiryFields(config, [
-      "Site size (sq ft)",
-      "Site size sq ft",
-    ]);
+    const required = requireCriticalInquiryFields(config, ["Site size (sq ft)", "Site size sq ft"]);
 
     const labels = required.projectFields.map((field) => field.label);
 
@@ -56,21 +49,16 @@ describe("recipe critical field ids", () => {
 
   it("never drops required questions past the owner form's 24-field cap", () => {
     const config = createInquiryFormConfigDefaults();
-    const labels = Array.from(
-      { length: 30 },
-      (_, index) => `Recipe question ${index + 1}`,
-    );
+    const labels = Array.from({ length: 30 }, (_, index) => `Recipe question ${index + 1}`);
     const required = requireCriticalInquiryFields(config, labels);
-    const formLabels = new Set(
-      required.projectFields.map((field) => field.label),
-    );
+    const formLabels = new Set(required.projectFields.map((field) => field.label));
 
     for (const label of labels) {
       expect(formLabels.has(label)).toBe(true);
     }
 
-    const recipeFields = required.projectFields.filter((field) =>
-      field.kind === "custom" && field.id.startsWith("recipe-"),
+    const recipeFields = required.projectFields.filter(
+      (field) => field.kind === "custom" && field.id.startsWith("recipe-"),
     );
     expect(recipeFields).toHaveLength(30);
     expect(recipeFields.every((field) => field.required)).toBe(true);

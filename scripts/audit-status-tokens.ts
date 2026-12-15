@@ -1,4 +1,4 @@
-#!/usr/bin/env tsx
+#!/usr/bin/env vpx
 /**
  * Audit: status colour comes from the shared tone vocabulary.
  *
@@ -42,14 +42,7 @@
 
 import path from "node:path";
 
-import {
-  exitIfOffenders,
-  readText,
-  relPath,
-  walk,
-  ROOT,
-  type Offender,
-} from "./audit-lib";
+import { exitIfOffenders, readText, relPath, walk, ROOT, type Offender } from "./audit-lib";
 
 const SCAN_ROOTS = ["app", "features"];
 
@@ -65,9 +58,7 @@ function isScanned(rel: string): boolean {
   if (normalized.startsWith("tests/") || normalized.startsWith("scripts/")) {
     return false;
   }
-  return SCAN_ROOTS.some(
-    (root) => normalized === root || normalized.startsWith(`${root}/`),
-  );
+  return SCAN_ROOTS.some((root) => normalized === root || normalized.startsWith(`${root}/`));
 }
 
 function isStatusBadgeModule(rel: string): boolean {
@@ -118,9 +109,7 @@ const RAW_TEXT = new RegExp(`\\btext-(?:${PALETTE})-\\d{2,3}\\b`);
 
 /** A pill that sets border, background, and text from the raw palette. */
 function isRawPalettePill(literal: string): boolean {
-  return (
-    RAW_BORDER.test(literal) && RAW_BG.test(literal) && RAW_TEXT.test(literal)
-  );
+  return RAW_BORDER.test(literal) && RAW_BG.test(literal) && RAW_TEXT.test(literal);
 }
 
 async function main(): Promise<void> {
@@ -182,9 +171,7 @@ async function main(): Promise<void> {
     });
   }
 
-  offenders.sort((a, b) =>
-    a.file === b.file ? a.line - b.line : a.file < b.file ? -1 : 1,
-  );
+  offenders.sort((a, b) => (a.file === b.file ? a.line - b.line : a.file < b.file ? -1 : 1));
   exitIfOffenders("audit-status-tokens", offenders);
 }
 

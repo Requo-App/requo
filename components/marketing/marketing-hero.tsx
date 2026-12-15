@@ -1,36 +1,29 @@
-import type { CSSProperties } from "react";
+import Link from "next/link";
 
 import {
   CtaDemoButton,
   CtaPrimaryLink,
   CtaSection,
 } from "@/components/marketing/cta-section";
+import { BookDemoDialog } from "@/components/marketing/book-demo-dialog";
 import {
   faqItems,
   landingFeatureItems,
 } from "@/components/marketing/marketing-data";
-import {
-  DashboardWalkthroughVideo,
-  WalkthroughStageBackdrop,
-} from "@/components/marketing/dashboard-walkthrough-video";
-import { ScaledDashboardStage } from "@/components/marketing/scaled-dashboard-stage";
+import { MarketingHeroPreview } from "@/components/marketing/marketing-hero-preview";
 import { InViewReveal } from "@/components/marketing/in-view-reveal";
 import { MarketingEyebrow } from "@/components/marketing/marketing-eyebrow";
 import { MarketingFooter } from "@/components/marketing/marketing-footer";
 import { MarketingHeroParallax } from "@/components/marketing/marketing-hero-parallax";
 import { MarketingHeader } from "@/components/marketing/marketing-header";
+import { BrandLogoIcon } from "@/components/shared/brand-mark";
 import {
   MarketingFeatureRow,
 } from "@/components/marketing/marketing-feature-row";
 import { MarketingFeatureReveal } from "@/components/marketing/marketing-feature-reveal";
 import { MarketingSectionHeader } from "@/components/marketing/marketing-section-header";
 import { WorkflowSteps } from "@/components/marketing/workflow-steps";
-import {
-  ChecklistGraphic,
-  IntegrationsGraphic,
-  WorkflowGraphic,
-} from "@/components/marketing/why-requo-graphics";
-import { WhyRequoReveal } from "@/components/marketing/why-requo-reveal";
+import { WhyRequoShowcase } from "@/components/marketing/why-requo-graphics";
 import { PublicPageShell } from "@/components/shared/public-page-shell";
 import {
   Accordion,
@@ -38,33 +31,7 @@ import {
   AccordionItem,
   AccordionTrigger,
 } from "@/components/ui/accordion";
-
-const whyRequoPoints = [
-  {
-    setup: "They asked for a quote.",
-    punchline: "You replied two days late.",
-    detail: "You were on a job. By the time you sat down to write it, they'd already hired someone else. That's revenue lost to response time, not price.",
-    graphic: "checklist",
-  },
-  {
-    setup: "You forgot to follow up.",
-    punchline: "The lead went cold.",
-    detail: "No reminder, no system. Just another name you meant to get back to. Every missed follow-up is a deal that chose someone more responsive.",
-    graphic: "workflow",
-  },
-  {
-    setup: "Inquiries in email.",
-    punchline: "Quotes in a spreadsheet.",
-    detail: "Nothing connects. Leads slip through the cracks between tools, and you don't notice until it's too late.",
-    graphic: "integrations",
-  },
-] as const;
-
-const whyRequoGraphics = {
-  checklist: ChecklistGraphic,
-  workflow: WorkflowGraphic,
-  integrations: IntegrationsGraphic,
-} as const;
+import { Button } from "@/components/ui/button";
 
 // Indexes map into `faqItems` in `components/marketing/marketing-data.ts`.
 // Keep these ranges in sync if the list changes.
@@ -86,106 +53,74 @@ export function MarketingHero() {
         className="public-page--flush pb-28 pt-0 lg:pb-40"
         header={<MarketingHeader />}
       >
-      <section className="relative overflow-hidden pb-16 pt-8 sm:pb-24 sm:pt-10 lg:pb-32 lg:pt-12">
-        <div className="marketing-shell-container marketing-hero-enter relative z-10 flex flex-col items-start">
-          <div className="flex flex-col gap-3">
-            <MarketingEyebrow>Built for service businesses</MarketingEyebrow>
-
-            <h1 className="max-w-4xl text-balance font-sans text-[clamp(2.75rem,calc(4vw+1.5rem),4.75rem)] font-semibold leading-[1.05] tracking-[-0.03em] text-foreground">
-              Manage every inquiry.
-              <br />
-              <span className="text-primary">Send every quote.</span>
+      <section className="relative pb-16 pt-10 sm:pb-24 sm:pt-12 lg:pb-32 lg:pt-20">
+        <div className="marketing-pw-container marketing-hero-enter relative z-10 flex flex-col items-center px-4 sm:px-6 lg:px-8">
+          <div className="relative mx-auto max-w-4xl text-center">
+            <h1 className="text-balance font-medium text-[2rem]/[1.15] text-foreground sm:text-4xl/[1.15] md:text-5xl/[1.15]">
+              <span className="block">
+                Manage every
+                <span aria-hidden="true" className="marketing-hero-icon">
+                  <BrandLogoIcon className="size-5 text-primary sm:size-7" />
+                </span>
+                inquiry.
+              </span>
+              <span className="block">
+                Send every{" "}
+                <span className="text-primary underline decoration-primary/50 decoration-dashed">
+                  quote.
+                </span>
+              </span>
             </h1>
-          </div>
 
-          <p className="mt-4 max-w-[36ch] text-pretty font-sans text-lg font-normal leading-[1.6] text-muted-foreground sm:text-xl sm:leading-[1.55]">
-            Send quotes in minutes and follow up on&nbsp;time&nbsp;— so nothing
-            slips through.
-          </p>
+            <h2 className="mx-auto mb-9 mt-5 max-w-3xl text-balance font-normal text-foreground/75 text-lg sm:mt-7 sm:text-xl">
+              Send quotes in minutes and follow up on&nbsp;time&nbsp;— so
+              nothing slips through.
+            </h2>
 
-          <div className="mt-6 flex w-full flex-col gap-4 sm:w-auto sm:flex-row sm:items-center">
-            <CtaPrimaryLink className="w-full sm:w-auto" href="/signup" />
-            <CtaDemoButton className="w-full sm:w-auto" />
+            <div className="flex w-full flex-col items-center justify-center gap-4 sm:w-auto sm:flex-row">
+              <BookDemoDialog
+                className="marketing-pw-outline-button h-9 w-full gap-2 px-5 text-base sm:h-9 sm:w-auto"
+                size="default"
+                variant="outline"
+              >
+                Book a Demo
+              </BookDemoDialog>
+              <Button
+                asChild
+                className="h-9 w-full gap-2 px-5 text-base sm:h-9 sm:w-auto"
+              >
+                <Link href="/signup">Start Free Trial</Link>
+              </Button>
+            </div>
           </div>
 
           <MarketingHeroParallax className="marketing-hero-visual mt-6 w-full sm:mt-8 lg:mt-12">
-            <div aria-hidden="true" className="marketing-hero-glow" />
-            {/* The window is a figure, not `role="img"`: the light-theme stage
-                carries a real play/pause control, which an image role would
-                hide from assistive technology. */}
+            {/* The preview is a figure, not `role="img"`: its feature tabs are
+                real controls, which an image role would hide from assistive
+                technology. */}
             <figure className="marketing-hero-frame relative z-10">
               <figcaption className="sr-only">
-                Requo product preview: the dashboard home with the business
-                assistant, quote stats, and priority queue
+                Requo product preview: the app with inquiries, quotes,
+                follow-ups, AI drafts, and analytics
               </figcaption>
-              <div className="bg-card">
-                <ScaledDashboardStage
-                  backdrop={<WalkthroughStageBackdrop />}
-                >
-                  <DashboardWalkthroughVideo />
-                </ScaledDashboardStage>
-              </div>
+              <MarketingHeroPreview />
             </figure>
-            <div aria-hidden="true" className="marketing-hero-bottom-fade" />
           </MarketingHeroParallax>
         </div>
       </section>
 
-      <section
-        className="relative z-10 mx-auto w-full max-w-6xl px-4 py-14 sm:px-6 sm:py-16 lg:px-8 lg:py-20 xl:px-0 xl:py-24"
-        id="why-requo"
-      >
-        <MarketingSectionHeader
-          eyebrow="Why Requo"
-          intro="You’re busy doing the work. Requo gives every request a clear next step before it gets forgotten."
-          title={
-            <>
-              <span className="block text-balance">Every missed inquiry is an opportunity</span>
-              <span className="block text-primary sm:whitespace-nowrap">someone else can win.</span>
-            </>
-          }
-        />
-
-        <WhyRequoReveal className="relative z-10 mt-9 lg:mt-[3.25rem]">
-          <ul className="grid gap-5 lg:grid-cols-3">
-            {whyRequoPoints.map((point, index) => {
-              const GraphicComponent = whyRequoGraphics[point.graphic];
-
-              return (
-                <li
-                  className="mx-auto w-full max-w-[35rem] lg:max-w-none"
-                  data-why-card
-                  key={point.setup}
-                  style={{ "--why-index": index } as CSSProperties}
-                >
-                  <article className="flex h-full flex-col">
-                    <GraphicComponent />
-
-                    <div className="flex flex-1 flex-col pb-6">
-                      <span
-                        aria-hidden="true"
-                        className="mt-7 font-mono text-marketing-label text-muted-foreground"
-                      >
-                        0{index + 1}
-                      </span>
-                      <h3 className="mt-3 text-marketing-card-title">
-                        <span className="block text-muted-foreground">
-                          {point.setup}
-                        </span>
-                        <span className="block text-foreground">
-                          {point.punchline}
-                        </span>
-                      </h3>
-                      <p className="mt-2 text-marketing-body text-pretty text-muted-foreground">
-                        {point.detail}
-                      </p>
-                    </div>
-                  </article>
-                </li>
-              );
-            })}
-          </ul>
-        </WhyRequoReveal>
+      <section className="relative z-10 w-full" id="why-requo">
+        <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] lg:grid-cols-[1fr_minmax(0,72rem)_1fr]">
+          <div aria-hidden="true" className="p-[0.5px]">
+            <div className="h-full rounded bg-background/75 max-lg:w-2" />
+          </div>
+          <div className="mx-auto w-full max-w-6xl p-[0.5px]">
+            <WhyRequoShowcase />
+          </div>
+          <div aria-hidden="true" className="p-[0.5px]">
+            <div className="h-full rounded bg-background/75 max-lg:w-2" />
+          </div>
+        </div>
       </section>
 
       <section
@@ -198,7 +133,9 @@ export function MarketingHero() {
           title={
             <>
               Keep every{" "}
-              <span className="text-primary">opportunity moving.</span>
+              <span className="text-muted-foreground">
+                opportunity moving.
+              </span>
             </>
           }
         />
@@ -218,7 +155,7 @@ export function MarketingHero() {
           title={
             <>
               One connected workflow from inquiry to{" "}
-              <span className="text-primary">accepted quote.</span>
+              <span className="text-muted-foreground">accepted quote.</span>
             </>
           }
         />
@@ -237,8 +174,8 @@ export function MarketingHero() {
         </div>
       </section>
 
-      <section className="relative z-10 mx-auto mt-24 w-full max-w-4xl px-4 sm:mt-32 sm:px-6 lg:mt-40 lg:px-8 xl:px-0" id="faq">
-        <InViewReveal className="relative z-10 flex flex-col items-start gap-3 sm:gap-4">
+      <section className="relative z-10 mx-auto mt-24 grid w-full max-w-6xl scroll-mt-32 gap-10 px-4 sm:mt-32 sm:px-6 lg:mt-40 lg:grid-cols-[1fr_1.4fr] lg:gap-14 lg:px-8 xl:px-0" id="faq">
+        <InViewReveal className="relative z-10 flex flex-col items-start gap-3 sm:gap-4 lg:sticky lg:top-32 lg:self-start">
           <h2 className="font-heading text-2xl font-semibold tracking-tight text-balance sm:text-3xl lg:text-4xl xl:text-5xl">
             Questions you&rsquo;re probably asking.
           </h2>
@@ -278,7 +215,7 @@ export function MarketingHero() {
                       key={item.question}
                       value={`faq-${groupIndex}-${qIndex}`}
                     >
-                      <AccordionTrigger className="marketing-faq-trigger py-3.5 text-left text-sm font-medium tracking-tight text-foreground sm:py-4 sm:text-base lg:text-lg">
+                      <AccordionTrigger className="marketing-faq-trigger py-3.5 text-left text-sm font-medium tracking-tight text-muted-foreground sm:py-4 sm:text-base lg:text-lg">
                         {item.question}
                       </AccordionTrigger>
                       <AccordionContent className="marketing-faq-content pb-4 text-xs leading-snug text-muted-foreground sm:pb-5 sm:text-sm sm:leading-5 lg:text-base lg:leading-6">

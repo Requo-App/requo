@@ -20,7 +20,6 @@ import {
 } from "@/lib/db/schema";
 import { newEntityId } from "@/lib/ids";
 
-type DatabaseTransaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
 /**
  * Upsert a scope block on a draft quote. Requiredness is stamped from the
@@ -290,4 +289,3 @@ export async function waiveScopeBlockForQuote(input: {
   });
 }
 
-export type { DatabaseTransaction };

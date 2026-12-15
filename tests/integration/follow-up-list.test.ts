@@ -1,4 +1,4 @@
-import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { and, eq } from "drizzle-orm";
 
 /**
@@ -211,10 +211,7 @@ describe("features/follow-ups list", () => {
       actorUserId: ids.ownerUserId,
     });
 
-    const [inquiry] = await testDb
-      .select()
-      .from(inquiries)
-      .where(eq(inquiries.id, ids.inquiryId));
+    const [inquiry] = await testDb.select().from(inquiries).where(eq(inquiries.id, ids.inquiryId));
 
     expect(inquiry).toBeDefined();
 
@@ -257,12 +254,7 @@ describe("features/follow-ups list", () => {
     const [row] = await testDb
       .select()
       .from(followUps)
-      .where(
-        and(
-          eq(followUps.id, created.followUpId),
-          eq(followUps.businessId, ids.businessId),
-        ),
-      );
+      .where(and(eq(followUps.id, created.followUpId), eq(followUps.businessId, ids.businessId)));
 
     expect(row.deletedAt).not.toBeNull();
   });

@@ -6,7 +6,9 @@ import {
   landingFeatureItems,
 } from "@/components/marketing/marketing-data";
 import { MarketingHero } from "@/components/marketing/marketing-hero";
+import { SelfHostedLanding } from "@/components/marketing/self-hosted-landing";
 import { StructuredData } from "@/components/seo/structured-data";
+import { isMarketingEnabled } from "@/lib/config/features";
 import { isBillingEnabled } from "@/lib/deployment";
 import {
   getFaqPageStructuredData,
@@ -42,7 +44,14 @@ export const metadata: Metadata = {
   ],
 };
 
-export default async function MarketingPage() {
+export default function MarketingPage() {
+  if (!isMarketingEnabled()) {
+    return <SelfHostedLanding />;
+  }
+  return <CachedMarketingHome />;
+}
+
+async function CachedMarketingHome() {
   "use cache";
   cacheLife("hours");
   const softwareApplicationStructuredData = getSoftwareApplicationStructuredData(

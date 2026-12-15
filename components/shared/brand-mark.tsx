@@ -1,5 +1,8 @@
+"use client";
+
 import Link from "next/link";
 
+import { useBrand } from "@/components/providers/brand-provider";
 import { BrandWordmark } from "@/components/shared/brand-wordmark";
 import { brandGlyphPaths } from "@/lib/brand/glyph";
 import { cn } from "@/lib/utils";
@@ -35,38 +38,54 @@ const wordmarkNoSubtitleSizeClass: Record<BrandMarkSize, string> = {
 export function BrandMark({
   className,
   collapseLabel = false,
-  subtitle = "Service workflow",
+  subtitle,
   href = "/",
   size = "default",
 }: BrandMarkProps) {
+  const brand = useBrand();
+  const effectiveSubtitle = subtitle !== undefined ? subtitle : brand.subtitle;
+  const showGlyph = brand.logoMode === "glyph";
+  const showImage = brand.logoMode === "image" && Boolean(brand.logoUrl);
+
   return (
     <Link
       href={href}
-      aria-label="Requo"
+      aria-label={brand.productName}
       className={cn(
         "inline-flex items-center gap-2 text-foreground",
         collapseLabel && "group-data-[collapsible=icon]:gap-0",
         className,
       )}
     >
-      <span
-        className={cn(
-          "flex shrink-0 items-center justify-center text-primary",
-          logoSizeClass[size],
-        )}
-      >
-        <BrandLogoIcon className="size-full" />
-      </span>
+      {(showGlyph || showImage) && (
+        <span
+          className={cn(
+            "flex shrink-0 items-center justify-center text-primary",
+            logoSizeClass[size],
+          )}
+        >
+          {showImage && brand.logoUrl ? (
+            /* eslint-disable-next-line @next/next/no-img-element */
+            <img
+              src={brand.logoUrl}
+              alt=""
+              className="size-full object-contain"
+            />
+          ) : (
+            <BrandLogoIcon className="size-full" />
+          )}
+        </span>
+      )}
       <span
         className={cn(
           "flex min-w-0 flex-col leading-none",
           collapseLabel && "group-data-[collapsible=icon]:hidden",
         )}
       >
-        <BrandWordmark className={cn("truncate", subtitle !== null ? wordmarkSizeClass[size] : wordmarkNoSubtitleSizeClass[size])} />
-        {subtitle !== null ? (
+        <BrandWordmark className={cn("truncate", effectiveSubtitle !== null ? wordmarkSizeClass[size] : wordmarkNoSubtitleSizeClass[size])} />
+        {effectiveSubtitle !== null ? (
           <span className="mt-0.5 truncate text-[0.68rem] font-medium uppercase tracking-[0.14em] text-muted-foreground">
-            {subtitle}
+            {effectiveSubtitle}
           </span>
         ) : null}
       </span>

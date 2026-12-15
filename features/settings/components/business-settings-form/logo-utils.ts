@@ -156,12 +156,3 @@ export function getLogoCoverZoom(asset: LoadedLogoAsset) {
 
   return Math.min(4, Math.max(1, longestSide / shortestSide));
 }
-
-export function getInitials(value: string) {
-  return value
-    .split(" ")
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((segment) => segment[0]?.toUpperCase())
-    .join("");
-}

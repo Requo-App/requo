@@ -4,9 +4,7 @@ import { eq } from "drizzle-orm";
 import { cacheLife, cacheTag } from "next/cache";
 import { cache } from "react";
 
-import { detectDisplayCurrency, detectVisitorCountry } from "@/lib/billing/region";
-import { resolvePaymongoEligibility } from "@/lib/billing/paymongo-eligibility";
-import { isPaymongoConfigured } from "@/lib/env";
+import { detectDisplayCurrency } from "@/lib/billing/region";
 import { db } from "@/lib/db/client";
 import { listLockCandidatesForDowngrade } from "@/features/businesses/plan-enforcement";
 import { businesses } from "@/lib/db/schema/businesses";
@@ -120,13 +118,12 @@ export const getBusinessBillingShellOverview = cache(
       const currentPlan = subscription
         ? resolveEffectivePlanFromSubscription(subscription)
         : (businessData.plan as PlanTier);
-      const [canStartTrial, billingCurrency, countryCode] = await Promise.all([
+      const [canStartTrial, billingCurrency] = await Promise.all([
         canStartBusinessTrial({
           userId: businessData.ownerUserId,
           businessId,
         }),
         resolveBillingCurrency(subscription),
-        detectVisitorCountry().catch(() => null),
       ]);
 
       return {
@@ -136,11 +133,6 @@ export const getBusinessBillingShellOverview = cache(
         businessSlug: businessData.slug,
         currentPlan,
         billingCurrency,
-        qrPh: resolvePaymongoEligibility({
-          countryCode,
-          configured: isPaymongoConfigured,
-          subscription,
-        }),
         canStartTrial,
         downgradePreview: createEmptyDowngradePreview(),
         subscription: toBillingSubscriptionView(subscription),
@@ -175,7 +167,7 @@ export async function getBusinessBillingOverview(
     const currentPlan = subscription
       ? resolveEffectivePlanFromSubscription(subscription)
       : (businessData.plan as PlanTier);
-    const [downgradePreview, canStartTrial, billingCurrency, countryCode] =
+    const [downgradePreview, canStartTrial, billingCurrency] =
       await Promise.all([
         currentPlan === "free"
           ? listLockCandidatesForDowngrade({
@@ -192,7 +184,6 @@ export async function getBusinessBillingOverview(
           businessId,
         }),
         resolveBillingCurrency(subscription),
-        detectVisitorCountry().catch(() => null),
       ]);
 
     return {
@@ -202,11 +193,6 @@ export async function getBusinessBillingOverview(
       businessSlug: businessData.slug,
       currentPlan,
       billingCurrency,
-      qrPh: resolvePaymongoEligibility({
-        countryCode,
-        configured: isPaymongoConfigured,
-        subscription,
-      }),
       canStartTrial,
       downgradePreview: {
         targetPlan: "free",

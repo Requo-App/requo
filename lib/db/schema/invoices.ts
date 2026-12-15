@@ -182,4 +182,3 @@ export const businessPaymentCounters = pgTable(
 
 export type InvoiceStatus = (typeof invoiceStatusEnum.enumValues)[number];
 export type PaymentMethod = (typeof paymentMethodEnum.enumValues)[number];
-export type PaymentSource = (typeof paymentSourceEnum.enumValues)[number];

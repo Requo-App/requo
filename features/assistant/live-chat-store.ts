@@ -291,9 +291,6 @@ export function startNewConversation({
 }
 
 /** Re-read a conversation by key so React sees the latest store values. */
-export function getLiveConversation(key: string): LiveConversation | null {
-  return conversations.get(key) ?? null;
-}
 
 export function setConversationDraft(key: string, draft: string): void {
   const conversation = conversations.get(key);

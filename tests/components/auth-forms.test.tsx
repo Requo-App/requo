@@ -7,7 +7,7 @@ import {
   expect,
   it,
   vi,
-} from "vitest";
+} from "vite-plus/test";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
@@ -109,16 +109,15 @@ describe("auth forms", () => {
   });
 
   it("submits the login form with a safe callback and redirects after success", async () => {
-    searchParamsMock.mockReturnValue(
-      new URLSearchParams("next=/demo/home&verified=success"),
-    );
+    searchParamsMock.mockReturnValue(new URLSearchParams("next=/demo/home&verified=success"));
 
     const user = userEvent.setup();
     render(<LoginForm />);
 
-    expect(
-      screen.getByRole("link", { name: "Create an account" }),
-    ).toHaveAttribute("href", "/signup?next=%2Fdemo%2Fhome");
+    expect(screen.getByRole("link", { name: "Create an account" })).toHaveAttribute(
+      "href",
+      "/signup?next=%2Fdemo%2Fhome",
+    );
     await waitFor(() =>
       expect(toastSuccessMock).toHaveBeenCalledWith(
         "Your email is verified. Sign in to continue.",
@@ -137,17 +136,12 @@ describe("auth forms", () => {
         callbackURL: "/demo/home",
       }),
     );
-    await waitFor(() =>
-      expect(assignMock).toHaveBeenCalledWith("/demo/home"),
-    );
+    await waitFor(() => expect(assignMock).toHaveBeenCalledWith("/demo/home"));
   });
 
   it("attaches the Turnstile token to password sign-in when configured", async () => {
     const renderWidget = vi.fn(
-      (
-        _container: HTMLElement,
-        options: { callback: (token: string) => void; size: string },
-      ) => {
+      (_container: HTMLElement, options: { callback: (token: string) => void; size: string }) => {
         options.callback("turnstile-token");
         return "widget-id";
       },
@@ -204,9 +198,7 @@ describe("auth forms", () => {
   });
 
   it("submits signup with the verification callback and shows the inbox state", async () => {
-    searchParamsMock.mockReturnValue(
-      new URLSearchParams("next=/demo/home"),
-    );
+    searchParamsMock.mockReturnValue(new URLSearchParams("next=/demo/home"));
 
     const user = userEvent.setup();
     render(<SignupForm />);
@@ -231,9 +223,7 @@ describe("auth forms", () => {
       ),
     );
     expect(toastSuccessMock).not.toHaveBeenCalled();
-    await waitFor(() =>
-      expect(screen.getByLabelText("First name")).toHaveValue(""),
-    );
+    await waitFor(() => expect(screen.getByLabelText("First name")).toHaveValue(""));
   });
 
   it("requests a password reset with the reset-password redirect", async () => {
@@ -250,10 +240,9 @@ describe("auth forms", () => {
       }),
     );
     await waitFor(() =>
-      expect(toastSuccessMock).toHaveBeenCalledWith(
-        "If that email exists, we sent a reset link.",
-        { description: "Check your inbox" },
-      ),
+      expect(toastSuccessMock).toHaveBeenCalledWith("If that email exists, we sent a reset link.", {
+        description: "Check your inbox",
+      }),
     );
   });
 });

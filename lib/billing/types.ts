@@ -19,24 +19,13 @@ export type BillingInterval = "monthly" | "yearly";
 
 export type PaidPlan = Exclude<PlanTier, "free">;
 
+export function isPaidPlan(value: string | null | undefined): value is PaidPlan {
+  return value === "pro" || value === "business";
+}
+
 /**
  * A complete set of fixed local prices, in each currency's smallest unit
  * (for example cents, centavos, pence, paise, and fils).
  */
 export type PlanPricing = Record<BillingCurrency, number>;
 
-export type CheckoutResult =
-  | {
-      type: "redirect";
-      url: string;
-    }
-  | {
-      type: "error";
-      message: string;
-    };
-
-export type WebhookProcessResult = {
-  success: boolean;
-  message: string;
-  businessId?: string;
-};

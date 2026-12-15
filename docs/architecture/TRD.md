@@ -9,13 +9,13 @@ tests define exact behavior.
 
 | Area | Current implementation | Evidence |
 |---|---|---|
-| Runtime/framework | Node.js 24+, Next.js 16.4.2 App Router, React 19.2.4, TypeScript 5.9.3 | [`package.json`](../../package.json), [`.nvmrc`](../../.nvmrc), [`next.config.ts`](../../next.config.ts) |
+| Runtime/framework | Node.js 24+, Next.js 16.5.0 App Router, React 19.2.4, TypeScript 5.9.3 | [`package.json`](../../package.json), [`.nvmrc`](../../.nvmrc), [`next.config.ts`](../../next.config.ts) |
 | UI | React Server Components by default, client components where interaction requires them; Tailwind CSS 4.2.2, Radix primitives and repository-owned components | [`app/`](../../app/), [`components/`](../../components/), [`DESIGN.md`](../../DESIGN.md) |
 | Data | PostgreSQL, Drizzle ORM 0.45.2, postgres-js; SQL migrations are committed under `drizzle/` | [`lib/db/client.ts`](../../lib/db/client.ts), [`lib/db/schema/`](../../lib/db/schema/), [`drizzle/`](../../drizzle/), [`config/drizzle.config.ts`](../../config/drizzle.config.ts) |
 | Identity | Better Auth 1.7.4 with the Drizzle adapter | [`lib/auth/`](../../lib/auth/), [`auth route`](../../app/api/auth/%5B...all%5D/route.ts) |
 | Async work | Inngest 4.4.0, exposed through `/api/inngest`; Vercel Cron invokes selected route handlers | [`lib/inngest/`](../../lib/inngest/), [`Inngest route`](../../app/api/inngest/route.ts), [`vercel.json`](../../vercel.json) |
 | Storage/realtime | Supabase Storage and authenticated Realtime notification plumbing; Postgres application data uses Drizzle | [`lib/supabase/`](../../lib/supabase/), [`lib/db/`](../../lib/db/) |
-| Billing/email/AI | Polar subscriptions plus PayMongo one-time QR Ph (Philippines), provider-fallback transactional email, Vercel AI SDK 6.0.276 with a shared model router | [`lib/billing/`](../../lib/billing/), [`lib/email/`](../../lib/email/), [`lib/ai/`](../../lib/ai/) |
+| Billing/email/AI | Polar subscriptions, provider-fallback transactional email, Vercel AI SDK 6.0.276 with a shared model router | [`lib/billing/`](../../lib/billing/), [`lib/email/`](../../lib/email/), [`lib/ai/`](../../lib/ai/) |
 | Tests | Vitest, Testing Library, PostgreSQL integration tests, Playwright | [`Vitest config`](../../config/vitest.config.ts), [`Playwright config`](../../config/playwright.config.ts), [`tests/`](../../tests/) |
 
 The lockfile is `package-lock.json`; the repository is a single application,
@@ -31,7 +31,7 @@ flowchart LR
   Features --> Lib[lib: shared infrastructure]
   Lib --> DB[(PostgreSQL via Drizzle)]
   Lib --> Storage[Supabase Storage / Realtime]
-  Lib --> Providers[Email, AI, Polar, PayMongo]
+  Lib --> Providers[Email, AI, Polar]
   Features --> Jobs[Inngest events and scheduled functions]
   Jobs --> Features
 ```
@@ -313,14 +313,12 @@ enabling RLS alone must not be treated as protection for application queries.
 ## APIs, integrations, and asynchronous work
 
 Route handlers cover Better Auth, AI chat, business/public APIs, file access,
-Polar and PayMongo checkout/webhooks, push subscription/realtime tokens,
+Polar checkout/webhooks, push subscription/realtime tokens,
 exports, Inngest, and selected cron endpoints. `lib/email/` implements
 transactional provider fallback (Resend, Mailtrap, Brevo); `lib/billing/` owns
-Polar mapping, PayMongo QR Ph checkout intents and signature verification,
-subscription writes, webhook idempotency, and plan resolution. Polar manages
-recurring card/wallet subscriptions; PayMongo QR Ph is a Philippines-only,
-one-time prepaid term that never auto-renews and locks plan changes until the
-term ends. Subscriptions are business-scoped; `business_subscriptions` is
+Polar mapping, subscription writes, webhook idempotency, and plan resolution.
+Polar manages recurring card/wallet subscriptions. Subscriptions are
+business-scoped; `business_subscriptions` is
 authoritative and `businesses.plan` is a denormalized cache. The one-time Pro trial uses
 `business_subscriptions.status = "trialing"` plus `trial_ends_at`, and
 `business_trial_claims` records the owner-level claim independently of the
@@ -521,6 +519,35 @@ command applies strict migrations before `next build`. See
 [Development](../engineering/DEVELOPMENT.md) and
 [Deployment](../operations/DEPLOYMENT.md).
 
+### Deployment configuration layer
+
+[`lib/config/`](../../lib/config) is the server-only source of deployment
+decisions. It resolves inline environment values (highest precedence), a
+mounted file (`REQUO_CONFIG_FILE`), then checked-in defaults under `config/`:
+
+- `config/ai.catalog.json` — model catalog, routing, providers, embeddings,
+  extraction (generated from the pre-change TypeScript data).
+- `config/plans.json` — trial length and per-tier usage limits.
+- `config/defaults.json` — identity, features, and integrations.
+
+Schemas and inferred types live in `lib/config/schema.ts`; the loader validates
+once per process, caches the result, and fails startup with aggregated,
+field-level errors. Getters in `lib/config/{identity,features,limits,ai,
+integrations}.ts` are the typed surface; client components receive values
+through server components or providers (`BrandProvider`,
+`PlanLimitsProvider`, `DeploymentModeProvider`) and never import the loader.
+`npm run config:check` and `config:print` validate and print a redacted summary;
+`npm run audit:configurability` reports deployment-specific literals. See the
+[self-hosting configuration reference](../self-hosting/configuration.md) for
+the full key list, build-time versus runtime behavior, and secret handling.
+
+AI data flows from config into `lib/ai/catalog.ts` and `routing-profiles.ts`
+(which keep their historical exports), then into the capacity selector,
+registry, and admin pages. Plan limits flow into a client-safe store
+initialized by the root layout, so server enforcement and client display use
+the same resolved values. Marketing and legal routes are gated by feature flags
+resolved from configuration; Cloud defaults preserve the pre-change surface.
+
 ## Framework documentation
 
 Before changing Next.js code, resolve the installed `next` package from the
@@ -529,7 +556,7 @@ workspace containing the code, then read the relevant guide under its
 `node_modules/next/dist/docs/`. The generator at
 `node_modules/next/dist/server/lib/generate-agent-files.js` owns the managed
 agent block. Check version-matched docs and deprecations before using public
-online docs; this app currently pins Next.js 16.4.2.
+online docs; this app currently pins Next.js 16.5.0.
 
 ## Tests and CI
 

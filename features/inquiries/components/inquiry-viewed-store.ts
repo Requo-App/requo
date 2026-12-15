@@ -90,18 +90,6 @@ export function markInquiryViewedLocally(inquiryId: string) {
   emitViewedChange();
 }
 
-export function isInquiryViewedLocally(inquiryId: string) {
-  ensureHydrated();
-
-  return viewedIds.has(inquiryId);
-}
-
-export function getLocallyViewedInquiryIds(): ReadonlySet<string> {
-  ensureHydrated();
-
-  return new Set(viewedIds);
-}
-
 const snapshotListeners = new Set<() => void>();
 let viewedSnapshot: readonly string[] | null = null;
 const emptyViewedSnapshot: readonly string[] = [];

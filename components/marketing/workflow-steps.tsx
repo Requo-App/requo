@@ -295,7 +295,12 @@ export function WorkflowSteps() {
                 </span>
 
                 <span
-                  className="mt-1 text-marketing-card-title text-foreground"
+                  className={cn(
+                    "motion-transition mt-1 text-marketing-card-title",
+                    isActive
+                      ? "text-foreground"
+                      : "text-muted-foreground group-hover:text-foreground",
+                  )}
                   id={titleElementId}
                 >
                   {step.title}
@@ -341,7 +346,7 @@ export function WorkflowSteps() {
 
       <div
         aria-labelledby={tabId(active)}
-        className="order-1 flex h-[22rem] items-center justify-center p-5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:h-[24rem] sm:p-8 lg:order-2 lg:col-span-2 lg:h-[26rem] lg:p-10"
+        className="marketing-step-stage order-1 flex h-[22rem] items-center justify-center p-5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:h-[24rem] sm:p-8 lg:order-2 lg:col-span-2 lg:h-[26rem] lg:p-10"
         id={panelId}
         role="tabpanel"
         tabIndex={0}

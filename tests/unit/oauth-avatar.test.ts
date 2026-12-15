@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 
 import {
   fetchOAuthAvatar,
@@ -11,11 +11,7 @@ import {
 const githubAvatar = "https://avatars.githubusercontent.com/u/1?v=4";
 const googleAvatar = "https://lh3.googleusercontent.com/a/avatar";
 
-function imageResponse(
-  body: BodyInit,
-  contentType = "image/png",
-  init: ResponseInit = {},
-) {
+function imageResponse(body: BodyInit, contentType = "image/png", init: ResponseInit = {}) {
   return new Response(body, {
     ...init,
     headers: {
@@ -39,37 +35,23 @@ describe("OAuth avatar URL policy", () => {
   });
 
   it("rejects non-HTTPS, non-provider, credentialed, and non-default-port URLs", () => {
+    expect(isAllowedOAuthAvatarUrl("http://avatars.githubusercontent.com/u/1")).toBe(false);
+    expect(isAllowedOAuthAvatarUrl("https://evil.example/avatar.png")).toBe(false);
     expect(
-      isAllowedOAuthAvatarUrl("http://avatars.githubusercontent.com/u/1"),
+      isAllowedOAuthAvatarUrl("https://avatars.githubusercontent.com@evil.example/avatar.png"),
     ).toBe(false);
-    expect(isAllowedOAuthAvatarUrl("https://evil.example/avatar.png")).toBe(
+    expect(isAllowedOAuthAvatarUrl("https://user:pass@avatars.githubusercontent.com/u/1")).toBe(
       false,
     );
-    expect(
-      isAllowedOAuthAvatarUrl(
-        "https://avatars.githubusercontent.com@evil.example/avatar.png",
-      ),
-    ).toBe(false);
-    expect(
-      isAllowedOAuthAvatarUrl(
-        "https://user:pass@avatars.githubusercontent.com/u/1",
-      ),
-    ).toBe(false);
-    expect(
-      isAllowedOAuthAvatarUrl("https://avatars.githubusercontent.com:8443/u/1"),
-    ).toBe(false);
+    expect(isAllowedOAuthAvatarUrl("https://avatars.githubusercontent.com:8443/u/1")).toBe(false);
     expect(isAllowedOAuthAvatarUrl("not a url")).toBe(false);
   });
 
   it("rejects lookalike and bare googleusercontent hosts", () => {
     expect(
-      isAllowedOAuthAvatarUrl(
-        "https://avatars.githubusercontent.com.evil.example/avatar.png",
-      ),
+      isAllowedOAuthAvatarUrl("https://avatars.githubusercontent.com.evil.example/avatar.png"),
     ).toBe(false);
-    expect(
-      isAllowedOAuthAvatarUrl("https://googleusercontent.com/avatar.png"),
-    ).toBe(false);
+    expect(isAllowedOAuthAvatarUrl("https://googleusercontent.com/avatar.png")).toBe(false);
   });
 });
 
@@ -81,25 +63,17 @@ describe("OAuth avatar redirects", () => {
   });
 
   it("accepts an absolute redirect to another allowed host", () => {
-    expect(resolveOAuthAvatarRedirect(githubAvatar, googleAvatar)).toBe(
-      googleAvatar,
-    );
+    expect(resolveOAuthAvatarRedirect(githubAvatar, googleAvatar)).toBe(googleAvatar);
   });
 
   it("rejects missing, malformed, downgraded, and external redirects", () => {
     expect(resolveOAuthAvatarRedirect(githubAvatar, null)).toBeNull();
     expect(resolveOAuthAvatarRedirect(githubAvatar, "http://[")).toBeNull();
     expect(
-      resolveOAuthAvatarRedirect(
-        githubAvatar,
-        "http://avatars.githubusercontent.com/u/2",
-      ),
+      resolveOAuthAvatarRedirect(githubAvatar, "http://avatars.githubusercontent.com/u/2"),
     ).toBeNull();
     expect(
-      resolveOAuthAvatarRedirect(
-        githubAvatar,
-        "https://169.254.169.254/latest/meta-data",
-      ),
+      resolveOAuthAvatarRedirect(githubAvatar, "https://169.254.169.254/latest/meta-data"),
     ).toBeNull();
     expect(
       resolveOAuthAvatarRedirect(
@@ -113,23 +87,17 @@ describe("OAuth avatar redirects", () => {
 describe("OAuth avatar response policy", () => {
   it("accepts only raster image content types", () => {
     expect(isAllowedOAuthAvatarContentType("image/png")).toBe(true);
-    expect(isAllowedOAuthAvatarContentType("image/jpeg; charset=binary")).toBe(
-      true,
-    );
+    expect(isAllowedOAuthAvatarContentType("image/jpeg; charset=binary")).toBe(true);
     expect(isAllowedOAuthAvatarContentType("image/svg+xml")).toBe(false);
     expect(isAllowedOAuthAvatarContentType("text/html")).toBe(false);
-    expect(isAllowedOAuthAvatarContentType("application/octet-stream")).toBe(
-      false,
-    );
+    expect(isAllowedOAuthAvatarContentType("application/octet-stream")).toBe(false);
     expect(isAllowedOAuthAvatarContentType(null)).toBe(false);
   });
 
   it("reads a body inside the byte cap", async () => {
     const bytes = new Uint8Array([1, 2, 3, 4]);
 
-    await expect(readOAuthAvatarBody(imageResponse(bytes))).resolves.toEqual(
-      bytes,
-    );
+    await expect(readOAuthAvatarBody(imageResponse(bytes))).resolves.toEqual(bytes);
   });
 
   it("rejects a declared body above the cap without reading it", async () => {
@@ -149,15 +117,11 @@ describe("OAuth avatar response policy", () => {
       },
     });
 
-    await expect(
-      readOAuthAvatarBody(imageResponse(body), 10),
-    ).resolves.toBeNull();
+    await expect(readOAuthAvatarBody(imageResponse(body), 10)).resolves.toBeNull();
   });
 
   it("rejects an empty body", async () => {
-    await expect(
-      readOAuthAvatarBody(imageResponse(new Uint8Array())),
-    ).resolves.toBeNull();
+    await expect(readOAuthAvatarBody(imageResponse(new Uint8Array()))).resolves.toBeNull();
   });
 });
 
@@ -211,9 +175,7 @@ describe("fetchOAuthAvatar", () => {
   });
 
   it("refuses non-image and failed responses", async () => {
-    const html = vi.fn(async () =>
-      imageResponse(new Uint8Array([1]), "text/html"),
-    );
+    const html = vi.fn(async () => imageResponse(new Uint8Array([1]), "text/html"));
     const failed = vi.fn(async () => new Response("nope", { status: 500 }));
 
     await expect(fetchOAuthAvatar(githubAvatar, { fetchImpl: html })).resolves.toBeNull();
@@ -230,27 +192,21 @@ describe("fetchOAuthAvatar", () => {
   });
 
   it("returns null when the response body stalls past the timeout", async () => {
-    const fetchImpl = vi.fn(
-      async (_input: string | URL | Request, init?: RequestInit) => {
-        const body = new ReadableStream<Uint8Array>({
-          start(controller) {
-            controller.enqueue(new Uint8Array([1]));
-            // Model fetch rejecting a pending body read when its signal aborts.
-            init?.signal?.addEventListener(
-              "abort",
-              () => controller.error(init.signal?.reason),
-              { once: true },
-            );
-          },
-        });
+    const fetchImpl = vi.fn(async (_input: string | URL | Request, init?: RequestInit) => {
+      const body = new ReadableStream<Uint8Array>({
+        start(controller) {
+          controller.enqueue(new Uint8Array([1]));
+          // Model fetch rejecting a pending body read when its signal aborts.
+          init?.signal?.addEventListener("abort", () => controller.error(init.signal?.reason), {
+            once: true,
+          });
+        },
+      });
 
-        return imageResponse(body);
-      },
-    );
+      return imageResponse(body);
+    });
 
-    await expect(
-      fetchOAuthAvatar(githubAvatar, { fetchImpl, timeoutMs: 10 }),
-    ).resolves.toBeNull();
+    await expect(fetchOAuthAvatar(githubAvatar, { fetchImpl, timeoutMs: 10 })).resolves.toBeNull();
   });
 
   it("treats a network failure as a transient miss", async () => {

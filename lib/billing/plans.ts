@@ -8,6 +8,7 @@
  */
 
 import { billingCurrencyMeta } from "@/lib/billing/currencies";
+import { getCachedNumberFormat } from "@/lib/intl-format";
 import type {
   BillingCurrency,
   BillingInterval,
@@ -108,7 +109,7 @@ export function formatPrice(
   const roundedMinorUnits = Math.round(amountInSmallestUnit);
   const hasFraction = Math.abs(roundedMinorUnits % 100) > 0;
   const fractionDigits = hasFraction ? 2 : 0;
-  const formattedAmount = new Intl.NumberFormat(meta.locale, {
+  const formattedAmount = getCachedNumberFormat(meta.locale, {
     minimumFractionDigits: fractionDigits,
     maximumFractionDigits: fractionDigits,
   }).format(roundedMinorUnits / 100);

@@ -21,12 +21,20 @@ export type CspOptions = {
   storageUploadUrls?: Array<string | null | undefined>;
   /** Sentry DSN; its origin receives browser error envelopes. */
   sentryDsn?: string | null;
-  /** Crisp website id; when set, the chat widget origins are allowed. */
-  crispWebsiteId?: string | null;
+  /** Turnstile site key; when set, the Cloudflare challenge origin is allowed. */
+  turnstileSiteKey?: string | null;
+  /** Whether Vercel analytics/speed-insights scripts are rendered. */
+  analyticsEnabled?: boolean;
+  /** Operator-supplied extra origins (validated by the loader). */
+  extra?: {
+    scriptSrc?: string[];
+    connectSrc?: string[];
+    frameSrc?: string[];
+    styleSrc?: string[];
+    imgSrc?: string[];
+  };
 };
 
-const CRISP_CLIENT_ORIGIN = "https://client.crisp.chat";
-const CRISP_RELAY_ORIGIN = "wss://client.relay.crisp.chat";
 // The policy is generated at build time while Turnstile is enabled from
 // runtime environment variables. Keep this fixed Cloudflare origin allowed so
 // enabling the integration after a build cannot leave the widget blocked by a
@@ -71,26 +79,21 @@ function buildDirectives(options: CspOptions): string[] {
     parseOrigin,
   );
   const sentryOrigin = parseOrigin(options.sentryDsn);
-  const crispEnabled = Boolean(options.crispWebsiteId);
+  const turnstileEnabled = Boolean(options.turnstileSiteKey);
+  const analyticsEnabled = Boolean(options.analyticsEnabled);
+  const extra = options.extra ?? {};
 
   // React's development build uses eval for enhanced stack traces. Next's dev
   // server also loads the Vercel analytics/speed-insights debug scripts from
   // va.vercel-scripts.com and opens a same-host HMR socket.
-  const developmentScriptOrigins = isProduction
-    ? []
-    : [VERCEL_SCRIPTS_ORIGIN];
-  const developmentConnectOrigins = isProduction
-    ? []
-    : [
-        VERCEL_SCRIPTS_ORIGIN,
-        "ws://127.0.0.1:*",
-        "ws://localhost:*",
-      ];
-
-  const crispScriptOrigins = crispEnabled ? [CRISP_CLIENT_ORIGIN] : [];
-  const crispConnectOrigins = crispEnabled
-    ? [CRISP_CLIENT_ORIGIN, CRISP_RELAY_ORIGIN]
-    : [];
+  const developmentScriptOrigins =
+    !isProduction && analyticsEnabled ? [VERCEL_SCRIPTS_ORIGIN] : [];
+  const developmentConnectOrigins =
+    !isProduction && analyticsEnabled
+      ? [VERCEL_SCRIPTS_ORIGIN, "ws://127.0.0.1:*", "ws://localhost:*"]
+      : !isProduction
+        ? ["ws://127.0.0.1:*", "ws://localhost:*"]
+        : [];
 
   const directives: Array<[string, string[]]> = [
     ["default-src", ["'self'"]],
@@ -101,8 +104,8 @@ function buildDirectives(options: CspOptions): string[] {
         "'unsafe-inline'",
         ...(isProduction ? [] : ["'unsafe-eval'"]),
         ...developmentScriptOrigins,
-        ...crispScriptOrigins,
-        TURNSTILE_ORIGIN,
+        ...(turnstileEnabled ? [TURNSTILE_ORIGIN] : []),
+        ...(extra.scriptSrc ?? []),
       ]),
     ],
     // React attaches event handlers with addEventListener rather than inline
@@ -114,16 +117,15 @@ function buildDirectives(options: CspOptions): string[] {
       unique([
         "'self'",
         "'unsafe-inline'",
-        ...(crispEnabled ? [CRISP_CLIENT_ORIGIN] : []),
+        ...(extra.styleSrc ?? []),
       ]),
     ],
-    ["img-src", ["'self'", "data:", "blob:", "https:"]],
+    ["img-src", ["'self'", "data:", "blob:", "https:", ...(extra.imgSrc ?? [])]],
     [
       "font-src",
       unique([
         "'self'",
         "data:",
-        ...(crispEnabled ? [CRISP_CLIENT_ORIGIN] : []),
       ]),
     ],
     [
@@ -135,18 +137,18 @@ function buildDirectives(options: CspOptions): string[] {
         supabaseSocketOrigin,
         ...storageUploadOrigins,
         sentryOrigin,
-        ...crispConnectOrigins,
+        ...(extra.connectSrc ?? []),
       ]),
     ],
     ["media-src", ["'self'", "blob:"]],
-    ["worker-src", ["'self'", ...(crispEnabled ? ["blob:"] : [])]],
+    ["worker-src", ["'self'"]],
     ["manifest-src", ["'self'"]],
     [
       "frame-src",
       unique([
         "'self'",
-        ...(crispEnabled ? [CRISP_CLIENT_ORIGIN] : []),
-        TURNSTILE_ORIGIN,
+        ...(turnstileEnabled ? [TURNSTILE_ORIGIN] : []),
+        ...(extra.frameSrc ?? []),
       ]),
     ],
     ["object-src", ["'none'"]],

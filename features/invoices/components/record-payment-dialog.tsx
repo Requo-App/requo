@@ -17,6 +17,7 @@ import { useDeferredRefresh } from "@/hooks/use-deferred-refresh";
 import { paymentMethods, type OptimisticPayment, type PaymentActionState } from "@/features/invoices/types";
 import { parseMoneyToCents, paymentMethodLabels } from "@/features/invoices/utils";
 import type { PaymentMethod } from "@/lib/db/schema/invoices";
+import { getCachedNumberFormat } from "@/lib/intl-format";
 
 export function RecordPaymentDialog({ balanceInCents, currency, invoiceNumber, customerName, action, onOptimisticRecord, onOptimisticRevert, compactOnMobile = false }: { balanceInCents: number; currency: string; invoiceNumber: string; customerName: string; action: (state: PaymentActionState, formData: FormData) => Promise<PaymentActionState>; onOptimisticRecord?: (payment: OptimisticPayment) => void; onOptimisticRevert?: (key: string) => void; /**
    * Collapse the trigger to an icon-only navbar button below `lg`
@@ -68,7 +69,7 @@ export function RecordPaymentDialog({ balanceInCents, currency, invoiceNumber, c
     if (state.error && idempotencyKey) startTransition(() => onOptimisticRevert?.(idempotencyKey));
   }, [idempotencyKey, onOptimisticRevert, state.error]);
   const defaultDate = new Date().toISOString().slice(0, 10);
-  const balanceLabel = new Intl.NumberFormat(undefined, { style: "currency", currency }).format(balanceInCents / 100);
+  const balanceLabel = getCachedNumberFormat(undefined, { style: "currency", currency }).format(balanceInCents / 100);
   const notesRequired = method === "other";
 
   return (

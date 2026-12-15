@@ -2,7 +2,7 @@
 
 import { useEffect } from "react";
 
-import { recordRecentlyOpenedBusinessAction } from "@/features/businesses/actions";
+import { recordRecentlyOpenedBusinessAction } from "@/features/businesses/actions-create";
 
 type RecentBusinessTrackerProps = {
   businessSlug: string;

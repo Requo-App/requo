@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { siteName, siteDescription } from "@/lib/seo/site";
+import { siteName, siteDescription } from "../../../../lib/seo/site";
 
 export async function GET() {
   return NextResponse.json(

@@ -1,5 +1,5 @@
 import { render, screen } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 
 import { DeltaBadge } from "@/features/analytics/components/primitives/delta-badge";
 import { BarList } from "@/features/analytics/components/primitives/bar-list";
@@ -56,11 +56,7 @@ function statCells(container: HTMLElement): Element[] {
  * or its absence at each breakpoint, so the last matching class is the
  * effective one.
  */
-function hasRule(
-  cell: Element,
-  variant: string,
-  side: "border-t" | "border-l",
-): boolean {
+function hasRule(cell: Element, variant: string, side: "border-t" | "border-l"): boolean {
   const prefix = variant ? `${variant}:` : "";
   const classes = Array.from(cell.classList);
   const matches = classes.filter(
@@ -78,18 +74,12 @@ describe("DeltaBadge", () => {
 
   it("tints by sentiment rather than by the sign of the change", () => {
     render(<DeltaBadge delta="+12%" direction="up" sentiment="positive" />);
-    expect(screen.getByText("+12%").parentElement?.className).toContain(
-      "text-success-ink",
-    );
+    expect(screen.getByText("+12%").parentElement?.className).toContain("text-success-ink");
   });
 
   it("keeps direction and sentiment independent for lower-is-better metrics", () => {
-    render(
-      <DeltaBadge delta="33% faster" direction="down" sentiment="positive" />,
-    );
-    expect(screen.getByText("33% faster").parentElement?.className).toContain(
-      "text-success-ink",
-    );
+    render(<DeltaBadge delta="33% faster" direction="down" sentiment="positive" />);
+    expect(screen.getByText("33% faster").parentElement?.className).toContain("text-success-ink");
   });
 
   it("renders no change as plain muted text", () => {
@@ -101,9 +91,7 @@ describe("DeltaBadge", () => {
 
 describe("Stat", () => {
   it("renders label, value, and caption", () => {
-    render(
-      <Stat label="Win rate" value="42%" caption="Accepted ÷ decided" />,
-    );
+    render(<Stat label="Win rate" value="42%" caption="Accepted ÷ decided" />);
 
     expect(screen.getByText("Win rate")).toBeInTheDocument();
     expect(screen.getByText("42%")).toBeInTheDocument();
@@ -112,10 +100,7 @@ describe("Stat", () => {
 
   it("links the label when a drill-down href is provided", () => {
     render(<Stat label="Open" value="8" href="/acme/inquiries" />);
-    expect(screen.getByRole("link", { name: /Open/ })).toHaveAttribute(
-      "href",
-      "/acme/inquiries",
-    );
+    expect(screen.getByRole("link", { name: /Open/ })).toHaveAttribute("href", "/acme/inquiries");
   });
 
   it("separates stats with a divider instead of boxing them", () => {
@@ -229,9 +214,7 @@ describe("BarList", () => {
 
   it("renders a zero share as an empty track rather than a stub", () => {
     const { container } = render(
-      <BarList
-        items={[{ key: "zero", label: "Direct", value: "0", share: 0 }]}
-      />,
+      <BarList items={[{ key: "zero", label: "Direct", value: "0", share: 0 }]} />,
     );
     const fill = container.querySelector("div[style]");
     expect(fill?.getAttribute("style")).toContain("width: 0%");

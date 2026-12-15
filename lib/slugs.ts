@@ -19,13 +19,20 @@ export function slugifyPublicName(
     maxLength?: number;
   } = {},
 ) {
-  const normalized = normalizePublicSlugInput(value)
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, maxLength)
-    .replace(/^-+|-+$/g, "");
+  const sanitize = (input: string) =>
+    normalizePublicSlugInput(input)
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "")
+      .slice(0, maxLength)
+      .replace(/^-+|-+$/g, "");
 
-  return normalized || fallback;
+  const normalized = sanitize(value);
+  if (normalized) return normalized;
+
+  // The fallback goes through the same pipeline: an arbitrary fallback must
+  // not break the slug shape or the length bound the caller asked for.
+  const sanitizedFallback = sanitize(fallback);
+  return sanitizedFallback || "item".slice(0, Math.max(1, maxLength));
 }
 
 export function createRandomSlugSuffix(length = 5) {
@@ -49,10 +56,20 @@ export function appendRandomSlugSuffix(
   } = {},
 ) {
   const suffix = createRandomSlugSuffix(suffixLength);
+  // Requires suffixLength + 2 <= maxLength so at least one base char fits.
   const maxBaseLength = Math.max(1, maxLength - suffix.length - 1);
-  const trimmedBase = baseSlug
-    .slice(0, maxBaseLength)
-    .replace(/^-+|-+$/g, "");
+  // Sanitize like slugifyPublicName: an arbitrary base or fallback
+  // (whitespace, invalid characters, overlong) must not leak into the
+  // result or break the length bound. Identity for valid slugs.
+  const sanitizeToBaseBudget = (input: string) =>
+    normalizePublicSlugInput(input)
+      .replace(/[^a-z0-9]+/g, "-")
+      .slice(0, maxBaseLength)
+      .replace(/^-+|-+$/g, "");
 
-  return `${trimmedBase || fallback}-${suffix}`;
+  const trimmedBase = sanitizeToBaseBudget(baseSlug);
+  const effectiveBase =
+    trimmedBase || sanitizeToBaseBudget(fallback) || "x";
+
+  return `${effectiveBase}-${suffix}`;
 }

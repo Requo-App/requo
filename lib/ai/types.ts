@@ -25,12 +25,20 @@ export type AiTaskType = (typeof aiTaskTypes)[number];
 
 import type { AiRoutingProfile } from "@/lib/ai/routing-profiles";
 
-export type { AiRoutingProfile } from "@/lib/ai/routing-profiles";
-
 /** Normalized chat message shape sent to every provider. */
 export type AiChatMessage = {
   role: "system" | "user" | "assistant";
   content: string;
+};
+
+/**
+ * Context attached to fallback diagnostics. User/business IDs are optional so
+ * platform jobs can record routing events without inventing an owner.
+ */
+export type AiRoutingTelemetry = {
+  userId?: string | null;
+  businessId?: string | null;
+  taskType: string;
 };
 
 /**
@@ -49,6 +57,11 @@ export type AiCompletionRequest = {
   routingProfile?: AiRoutingProfile;
   /** Preflight token estimate (input + output) for capacity selection. */
   estimatedTokens?: number;
+  /**
+   * Persisted fallback/latency diagnostics. Supplying it enables routing
+   * events; omitting it keeps the wrapper silent (for example in tests).
+   */
+  telemetry?: AiRoutingTelemetry;
   /**
    * End-to-end budget for this request, including fallback attempts. The
    * router applies its own default when omitted. Per-candidate provider
@@ -83,20 +96,4 @@ export type AiStreamResponse = {
   provider: AiProviderName;
   model: string;
   stream: AsyncIterable<AiStreamChunk>;
-};
-
-/**
- * @deprecated Legacy provider interface — no longer used by the router.
- * The Vercel AI SDK registry handles provider management directly.
- * Retained for backward compatibility with test utilities.
- */
-export type AiProvider = {
-  name: AiProviderName;
-  isConfigured: () => boolean;
-  generateCompletion: (
-    request: AiCompletionRequest,
-  ) => Promise<AiCompletionResponse>;
-  generateStream: (
-    request: AiCompletionRequest,
-  ) => Promise<AiStreamResponse>;
 };

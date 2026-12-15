@@ -4,7 +4,6 @@ import {
   DashboardDetailFeed,
   DashboardDetailFeedItem,
   DashboardDetailHeader,
-  DashboardDetailLayout,
   DashboardSection,
   DashboardSidebarStack,
   DashboardTableContainer,
@@ -29,7 +28,6 @@ import {
   getAdminQuoteDetailPath,
 } from "@/features/admin/navigation";
 import type {
-  AdminInvoiceDetail,
   AdminInvoiceDetailCore,
   AdminInvoiceItem,
   AdminInvoicePayment,
@@ -74,49 +72,6 @@ function paymentVerdict(detail: AdminInvoiceDetailCore): string {
   }
 
   return `Unpaid — ${formatAdminMoney(detail.totalInCents, detail.currency)} due ${formatDay(detail.dueDate)}.`;
-}
-
-/**
- * Read-only admin detail view for an invoice.
- *
- * Leads with payment state — paid vs outstanding plus the recorded
- * manual payments — because that is the operational question support
- * asks first. Then amounts, line items, and the source quote. Passive
- * inspection only, no actions. Field clusters use flat `dl` rows and
- * rosters use `DashboardDetailFeed` — the same composition as the
- * business detail view.
- *
- * Thin composer over the section components below (kept so the detail
- * renders identically when the full payload is already in hand, e.g.
- * tests). Route pages stream each section behind its own Suspense
- * boundary instead.
- */
-export function AdminInvoiceDetail({
-  detail,
-}: {
-  detail: AdminInvoiceDetail;
-}) {
-  return (
-    <div className="flex min-w-0 flex-col gap-6">
-      <AdminInvoiceHeaderSection detail={detail} />
-
-      <DashboardDetailLayout className="xl:grid-cols-[minmax(0,1.1fr)_0.9fr]">
-        <div className="flex min-w-0 flex-col gap-6">
-          <AdminInvoicePaymentSection
-            detail={detail}
-            payments={detail.payments}
-          />
-          <AdminInvoiceAmountsSection detail={detail} />
-          <AdminInvoiceItemsSection
-            currency={detail.currency}
-            items={detail.items}
-          />
-        </div>
-
-        <AdminInvoiceMetaSidebar detail={detail} />
-      </DashboardDetailLayout>
-    </div>
-  );
 }
 
 export function AdminInvoiceHeaderSection({
