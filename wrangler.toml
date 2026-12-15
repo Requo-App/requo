@@ -5,6 +5,17 @@ main = ".open-next/worker.js"
 compatibility_date = "2025-05-05"
 compatibility_flags = ["nodejs_compat", "global_fetch_strictly_public"]
 
+workers_dev = true
+
+# Production custom domains (cutover from Vercel). Deploying this config
+# routes requo.app + www to this Worker; DNS records for the hostnames are
+# managed by the custom-domain routes. Vercel stays as rollback until the
+# Worker soak passes.
+routes = [
+  { pattern = "requo.app", custom_domain = true },
+  { pattern = "www.requo.app", custom_domain = true },
+]
+
 [assets]
 directory = ".open-next/assets"
 binding = "ASSETS"
@@ -67,7 +78,6 @@ crons = [
   "0 5 * * *",
 ]
 
-workers_dev = true
 
 # Workers Logs so uncaught exceptions are visible in the dashboard
 # (Observability > Logs) instead of surfacing only as bare 500/1101.
