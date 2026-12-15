@@ -1,8 +1,5 @@
 import "server-only";
 
-import { extractRawText as mammothExtractRawText } from "mammoth";
-import { extractText as unpdfExtractText } from "unpdf";
-
 import { KNOWLEDGE_MAX_EXTRACTED_CHARS } from "@/features/knowledge/types";
 
 /**
@@ -99,6 +96,7 @@ export async function extractKnowledgeText({
 async function extractDocxText(
   bytes: Buffer | Uint8Array,
 ): Promise<ExtractedKnowledgeText> {
+  const { extractRawText: mammothExtractRawText } = await import("mammoth");
   const { value } = await mammothExtractRawText({
     buffer: Buffer.isBuffer(bytes) ? bytes : Buffer.from(bytes),
   });
@@ -116,6 +114,7 @@ async function extractPdfText(
 ): Promise<ExtractedKnowledgeText> {
   // mergePages: false keeps page boundaries so we can tag chunks with
   // [Page N] markers that survive into retrieval evidence.
+  const { extractText: unpdfExtractText } = await import("unpdf");
   const { text: pages } = await unpdfExtractText(bytes, { mergePages: false });
 
   if (pages.length === 0 || pages.every((page) => !page.trim())) {
