@@ -9,11 +9,86 @@ The deployed product is aimed at service businesses that need to capture
 inquiries, turn them into quotes, share or send quotes, follow up, and track quote
 views plus customer responses from one place.
 
-Only the `main` branch deploys. Preview deployments are disabled in
-`vercel.json` (`git.deploymentEnabled`: `main: true`, `"**": false`), so
-pushes to any other branch or PRs build nothing on Vercel.
+Production runs on Cloudflare Workers (OpenNext) since 2026-12-15; see
+[Production topology](#production-topology-cloudflare-workers) below. Only
+`main` deploys, and preview deployments are disabled in the Cloudflare
+Builds settings (see [Cloudflare Git-connected
+Builds](#cloudflare-git-connected-builds)), so pushes to any other branch
+or PRs deploy nothing. The Vercel project is retained as a rollback target
+only — see [Rollback to Vercel](#rollback-to-vercel).
+
+## Production topology (Cloudflare Workers)
+
+Production runs on Cloudflare Workers via OpenNext since 2026-12-15. See
+[the OpenNext Worker design spec](../superpowers/specs/2026-12-15-proper-opennext-worker-design.md)
+for rationale; this section is the operational summary.
+
+- `requo.app` and `www.requo.app` are custom-domain routes (`routes` with
+  `custom_domain = true` in `wrangler.toml`) pointing at the `requo` Worker.
+  Deploying the config creates/manages the DNS records for those hostnames.
+- The `workers.dev` route is also enabled (`workers_dev = true`) and serves
+  the same Worker; it was used for smoke checks before cutover.
+- The Vercel project is retained as a rollback target only (see
+  [Rollback to Vercel](#rollback-to-vercel)); it no longer serves production
+  traffic. `vercel.json` is kept for that rollback.
+- Deploys run through Cloudflare's Git-connected Builds from `main`, not
+  GitHub Actions (`.github/workflows/cloudflare-workers.yml` only verifies
+  that the OpenNext bundle builds and fits the size limit).
+
+### Cloudflare Git-connected Builds
+
+Production settings (Cloudflare dashboard → Workers → `requo` → Settings →
+Builds):
+
+- Build command:
+  `npx opennextjs-cloudflare build && find .open-next -name '*.map' -delete`
+- Deploy command:
+  `npx wrangler deploy --minify --upload-source-maps=false && npx opennextjs-cloudflare populateCache remote`
+- Previews are **disabled**. Reason: with observability on, `wrangler
+  preview` uploads sourcemaps and the upload exceeds the 60 MiB limit.
+  (Production deploys pass `--upload-source-maps=false` for the same reason.)
 
 ## Environment Variables
+
+### Build-time variables (Cloudflare Builds)
+
+These are set in the Builds settings, not as Worker secrets:
+
+- Real production `NEXT_PUBLIC_*` values (see the inventory below). Anything
+  `NEXT_PUBLIC_*` is inlined into the browser bundle at build time, so a
+  runtime secret set later cannot change what was shipped — the build must
+  see the real prod values (e.g. `NEXT_PUBLIC_SUPABASE_URL`,
+  `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `NEXT_PUBLIC_TURNSTILE_SITE_KEY`).
+- Dummies so build-time env validation/prerendering passes without baking
+  real secrets into the bundle: `DATABASE_URL`, `BETTER_AUTH_SECRET`, and
+  `SUPABASE_SERVICE_ROLE_KEY`.
+- Workers build toggles: `NEXT_PPREFETCH_OFF=1`, `NEXT_INLINE_CSS_OFF=1`,
+  `NEXT_CF_BUILD=1`.
+- `CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING` as a dummy: local binding
+  resolution during builds must not demand a real local Hyperdrive string;
+  the runtime binding uses the remote Cloudflare-side config (see
+  [Bindings](#bindings-wranglertoml)).
+- `TURNSTILE_SECRET_KEY` as a build-time placeholder only (not the real
+  secret): env validation (`superRefine` in `lib/env.ts`) requires
+  `NEXT_PUBLIC_TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY` to be set
+  together, and the real site key is present at build time, so a placeholder
+  secret must be too. The real `TURNSTILE_SECRET_KEY` is a runtime secret.
+
+### Runtime secrets (Worker)
+
+Real server secrets are **not** set in Builds. They are uploaded as Worker
+secrets with `wrangler secret bulk` from a local `prod.env` at deploy time:
+
+```bash
+npx wrangler secret bulk prod.env
+```
+
+- Never commit `prod.env` or any secret value; it stays on the operator's
+  machine. `wrangler.toml` `[vars]` holds only non-secret production values
+  (e.g. `BETTER_AUTH_URL`, `NEXT_PUBLIC_APP_URL`, `POLAR_SERVER=production`).
+- To rotate a runtime secret, update `prod.env` and re-run
+  `wrangler secret bulk`. Build-time `NEXT_PUBLIC_*` values are instead
+  changed in the Builds settings and take effect on the next build.
 
 ### Core runtime
 
@@ -56,13 +131,57 @@ pushes to any other branch or PRs build nothing on Vercel.
 - Polar billing variables when checkout is enabled
 - `INNGEST_EVENT_KEY` and `INNGEST_SIGNING_KEY` for Inngest Cloud background jobs
 
+## Bindings (wrangler.toml)
+
+- `ASSETS` — Workers Static Assets serving `.open-next/assets`; doubles as
+  the incremental cache (below).
+- `HYPERDRIVE` — Hyperdrive config `requo-prod-db`
+  (`526a68600b354e4ca3dd7bdae8f3d717`) wrapping the production Supabase
+  pooler, with `remote = true` so deploys use the Cloudflare-side config
+  instead of demanding a local connection string. Workers cannot open raw
+  TCP sockets to Postgres, so the Worker reaches the database through this
+  binding; Node hosts ignore it and use `DATABASE_URL` directly.
+- `NEXT_CACHE_DO_QUEUE` — Durable Object queue for cache revalidation.
+- `NEXT_TAG_CACHE_DO_SHARDED` — Durable Object sharded tag cache
+  (`baseShardSize: 12` in `open-next.config.ts`).
+- `WORKER_SELF_REFERENCE` — service binding to this Worker (`requo`),
+  required by the cache overrides (`open-next.config.ts`).
+- `BROWSER` — Browser Run (headless Chrome) for PDF/PNG export
+  (`lib/pdf/html-to-image.ts`). Free tier: 10 browser-min/day. Node hosts
+  ignore the binding and use local Playwright.
+
+Incremental cache: Workers Static Assets (read-only) with cache
+interception enabled (`open-next.config.ts`); the tag cache and queue stay
+on Durable Objects. A KV incremental cache was tried first, but every
+deploy's `populateCache` rewrites all entries and exhausted the free-plan
+KV write quota (1000/day), failing deploys. Trade-off: prerendered entries
+refresh on deploy, not via runtime revalidation — acceptable here because
+the app has no time-based ISR and content changes via deploys. See the
+[design spec addendum](../superpowers/specs/2026-12-15-proper-opennext-worker-design.md).
+
+## Scheduled jobs (cron triggers)
+
+The five daily `/api/cron/*` jobs run on wrangler cron triggers
+(`[triggers]` in `wrangler.toml`), formerly the `vercel.json` crons:
+
+- `0 1 * * *` — `/api/cron/expire-quotes`
+- `0 2 * * *` — `/api/cron/expire-subscriptions`
+- `0 3 * * *` — `/api/cron/token-log-cleanup`
+- `0 4 * * *` — `/api/cron/expire-approvals`
+- `0 5 * * *` — `/api/cron/cleanup-inquiry-uploads`
+
+Handlers authenticate with `CRON_SECRET`, provided as a Worker runtime
+secret. `vercel.json` (including its copy of these crons) is retained only
+so the rollback deployment keeps working; do not edit it as the production
+schedule.
+
 ## Inngest Checklist
 
 - Background jobs (cron schedules, workflow defaults, push notification side effects) run through Inngest at `/api/inngest`.
 - Local development: set `INNGEST_DEV=1` and run `npm run dev` (app + Inngest); use `npm run dev:tunnel` when a public webhook URL is needed.
 - Production:
   - Create an Inngest Cloud app for Requo.
-  - Set `INNGEST_EVENT_KEY` and `INNGEST_SIGNING_KEY` in Vercel.
+  - Set `INNGEST_EVENT_KEY` and `INNGEST_SIGNING_KEY` as Worker runtime secrets (see [Runtime secrets](#runtime-secrets-worker)).
   - Sync the app URL to `https://<your-domain>/api/inngest`.
   - Confirm all cron functions appear in the Inngest dashboard with the expected schedules.
 - Do not expose `INNGEST_SIGNING_KEY` or `INNGEST_EVENT_KEY` to the browser.
@@ -73,7 +192,7 @@ pushes to any other branch or PRs build nothing on Vercel.
 - Set `BETTER_AUTH_URL` to the canonical public app origin.
 - Set `NEXT_PUBLIC_BETTER_AUTH_URL` only if you need an explicit browser-facing auth route override.
 - Keep preview and production origins aligned with Better Auth trusted origins.
-- If you deploy on Vercel, `VERCEL_URL` can be used to allow preview-origin requests.
+- `VERCEL_URL` is only set on the retained Vercel rollback deployment; there it can allow preview-origin requests. It is not set on Cloudflare Workers.
 - Add provider credentials only for the OAuth providers you want to expose:
   - `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`
   - Configure transactional email for optional magic-link sign-in.
@@ -91,6 +210,7 @@ pushes to any other branch or PRs build nothing on Vercel.
   - `DATABASE_URL` on port `6543`
   - `DATABASE_MIGRATION_URL` on port `5432`
 - Keep the host, username, password, and database the same between those two values. Only the port should change.
+- On Cloudflare Workers the runtime database path is the `HYPERDRIVE` binding, not `DATABASE_URL` (see [Bindings](#bindings-wranglertoml)); `DATABASE_URL`/`DATABASE_MIGRATION_URL` remain the direct-connection values for migrations and Node/self-hosted runs.
 - If the Connect dialog only shows the `6543` pooler string, duplicate it and change the port to `5432` for `DATABASE_MIGRATION_URL`.
 - Run the existing Drizzle migrations before exercising storage-backed features.
 - The app expects the migrations to manage the private bucket configuration for:
@@ -186,7 +306,7 @@ sites; in-app/push equivalents remain authoritative.
   - `POLAR_BUSINESS_PRODUCT_ID`
   - `POLAR_BUSINESS_YEARLY_PRODUCT_ID`
 - Add a fixed price in each supported currency (USD, PHP, GBP, CAD, AUD, EUR, NZD, SGD, AED, INR, ZAR) to all four Polar products, and set the organization's default presentment currency to USD. The price table, country mapping, and tax behavior are in `docs/setup/billing.md`.
-- `/pricing` uses Vercel's `x-vercel-ip-country` header to show local prices. Deploying on Vercel needs no extra configuration; on another host, set the same header in a proxy or the page falls back to USD. Polar still selects the checkout currency from the forwarded customer IP.
+- `/pricing` uses the `x-vercel-ip-country` request header to show local prices. That header was set by Vercel (now only on the rollback deployment); on Cloudflare Workers or another host, set the same header in a proxy or the page falls back to USD. Polar still selects the checkout currency from the forwarded customer IP.
 - Point webhooks at:
   - `/api/billing/polar/webhook`
 - Subscribe the webhook to subscription.* and order.* events (see `docs/setup/billing.md` for the full list). Refunds happen in the Polar customer portal; refund.* events fall through as `ignored` post-refactor.
@@ -202,9 +322,9 @@ by decompression — see `docs/engineering/property-invariants.md`).
 TTFB was unchanged within noise: the win is transfer bytes on real
 networks, not server time.
 
-- **Vercel (production path):** compression terminates at the Vercel
-  edge. Do not run `scripts/brotli-proxy.mjs` there — it is a
-  self-host proxy and does not apply to Vercel serving. `/pricing`
+- **Cloudflare Workers (production path):** compression terminates at the
+  Cloudflare edge. Do not run `scripts/brotli-proxy.mjs` there — it is a
+  self-host proxy and does not apply to Workers serving. `/pricing`
   carries `Cache-Control: public, s-maxage=60` (see `next.config.ts`)
   so the edge may cache it; `/login` stays `private, no-store` by
   explicit policy (session-dependent shell) and is never shared-cached.
@@ -213,7 +333,7 @@ networks, not server time.
   and confirm a brotli (or at minimum gzip) `Content-Encoding`, and
   repeat against `/` and `/login` expecting no shared-cache hit on
   `/login`.
-- **Self-host (non-Vercel):** run the included caching proxy in front
+- **Self-host (non-Workers):** run the included caching proxy in front
   of the origin and expose only the proxy port:
 
   ```bash
@@ -235,6 +355,55 @@ networks, not server time.
 - Prefer a CDN/front proxy with brotli + cache where available; the
   included proxy is the self-host fallback, sized for a single node.
 
+## Verification after deploy
+
+After a production deploy (and before trusting it):
+
+- `https://requo.app` and `https://requo.app/login` return 200; `www.requo.app`
+  also serves from the Worker.
+- Smoke the main public routes from the design spec: `/`, `/login`,
+  `/pricing`, a public inquiry page, and the login redirect.
+- Cloudflare dashboard → Workers → `requo` → Logs (Worker Logs are enabled
+  via `[observability]` in `wrangler.toml`):
+  - No request-hang cancellations.
+  - No dummy-cache errors (the DO/static-assets caches replaced the scaffold
+    dummy caches).
+  - Informational Durable Object `jsrpc` lines are normal, not errors.
+- The Builds deploy command completed, including the final
+  `populateCache remote` step, with no sourcemap-size failure
+  (`--upload-source-maps=false`).
+
+## Rollback to Vercel
+
+The Vercel project is kept only as a rollback target — do not delete it or
+its production env while the Worker is the production path.
+
+1. Remove the custom-domain routes: delete the `routes` entries for
+   `requo.app` and `www.requo.app` from `wrangler.toml` (or remove the
+   custom domains in the dashboard) and redeploy the Worker, so it stops
+   claiming those hostnames.
+2. Restore the apex and `www` DNS records to point at the retained Vercel
+   project, using the target values shown in that project's domain
+   settings. (While the custom-domain routes exist they manage these
+   records; after step 1 you recreate them by hand.)
+3. Verify `https://requo.app` and `https://requo.app/login` return 200 from
+   Vercel, and that the `vercel.json` cron schedule is live again there.
+4. Leave the Worker deployed but unrouted until the rollback is confirmed;
+   do not re-add the routes until the Workers issue is fixed and
+   [Verification after deploy](#verification-after-deploy) passes again.
+
+## Self-hosted deployments
+
+The Node/Docker self-hosted path is unchanged by the Workers move: the app
+runs under Node with `DATABASE_URL` pointing directly at Postgres (see
+[Supabase Checklist](#supabase-checklist)), PDF/PNG export uses local
+Playwright, and response compression uses the self-host proxy (see
+Response Compression above).
+
+- Do **not** set `NEXT_CF_BUILD` in a self-hosted deployment — it is a
+  Workers-build toggle. The `HYPERDRIVE` and `BROWSER` bindings are also
+  Workers-only; Node hosts ignore them.
+
 ## Rollout Order
 
 1. Provision the database and set `DATABASE_URL` plus `DATABASE_MIGRATION_URL`.
@@ -244,7 +413,7 @@ networks, not server time.
 5. Configure email providers and verify forgot-password plus quote-send flows.
 6. Configure at least one AI provider and verify the inquiry assistant.
 7. Configure Polar if checkout is part of the deployment.
-8. Configure Inngest Cloud and verify cron schedules plus event-triggered functions sync successfully.
+8. Configure Inngest Cloud, verify the wrangler cron triggers in `wrangler.toml`, and confirm event-triggered functions sync successfully.
 9. Bootstrap admin access (see Admin Access Checklist below).
 10. Run the baseline health checks and smoke-test dashboard login, non-member denial, public inquiry submission, quote send/share, and public quote response.
 
@@ -272,7 +441,8 @@ login). To make it accessible in production:
 ## Current Operational Gaps
 
 - Live provider behavior is not covered by the default automated suite.
-- Server logs are structured and correlated, but the deployment does not
-  configure a log drain, alert routing, or observability dashboard; see
+- Server logs are structured and correlated, and Worker Logs are enabled
+  in `wrangler.toml` (`[observability]`), but the deployment does not
+  configure an external log drain or alert routing; see
   [Observability and correlation IDs](../operations/OBSERVABILITY.md).
 - SQL RLS helpers and policies exist, but the app does not currently inject `app.current_user_id` into the Postgres session, so database-session RLS is not the main enforcement path for runtime queries yet.
