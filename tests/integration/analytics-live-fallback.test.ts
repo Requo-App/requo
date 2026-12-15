@@ -8,7 +8,7 @@
  * reader kept only the last of them, so quotes sent and revenue won read as
  * zero. These cases pin the fix.
  */
-import { afterAll, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { eq } from "drizzle-orm";
 
 vi.mock("@/lib/db/client", async () => {

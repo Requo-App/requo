@@ -25,7 +25,7 @@ import { readdirSync } from "node:fs";
 import path from "node:path";
 
 import { like } from "drizzle-orm";
-import { afterAll, describe, expect, it } from "vite-plus/test";
+import { afterAll, describe, expect, it } from "vitest";
 
 import {
   accountSubscriptions,

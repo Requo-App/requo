@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it } from "vitest";
 
 import { validatePublicInquiryAttachmentUpload } from "@/features/inquiries/attachments";
 import { createInquiryFormConfigDefaults } from "@/features/inquiries/form-config";

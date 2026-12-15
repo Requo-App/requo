@@ -18,7 +18,7 @@
  *   unknown types dropped, legacy "product" mapped to "quote-library".
  */
 import fc from "fast-check";
-import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   clearRecentSearchRecords,

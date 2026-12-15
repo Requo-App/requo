@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vite-plus/test";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 describe("security helpers", () => {
   it("links security.txt to the disclosure instructions", async () => {

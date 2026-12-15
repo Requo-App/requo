@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it } from "vitest";
 import { resolveInquiryAttachmentContentType } from "@/features/inquiries/attachment-content";
 
 const pdf = Buffer.from("%PDF-1.7\nA sample PDF body\n%%EOF");

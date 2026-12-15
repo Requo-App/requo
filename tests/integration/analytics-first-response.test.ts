@@ -5,7 +5,7 @@
  * be part of the measure — otherwise a business that leaves inquiries
  * unanswered reads as fast on this number.
  */
-import { afterAll, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { eq } from "drizzle-orm";
 
 vi.mock("@/lib/db/client", async () => {

@@ -1,5 +1,5 @@
 import { render, screen } from "@testing-library/react";
-import { describe, expect, it, vi } from "vite-plus/test";
+import { describe, expect, it, vi } from "vitest";
 
 import { AdminBusinessHeaderSection } from "@/features/admin/components/admin-business-detail";
 import type { AdminBusinessBilling, AdminBusinessDetailCore } from "@/features/admin/types";

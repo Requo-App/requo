@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it } from "vitest";
 
 import { computeQuoteAiReadiness } from "@/features/quotes/utils";
 import { quoteEditorSchema } from "@/features/quotes/schemas";

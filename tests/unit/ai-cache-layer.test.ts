@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 // No Upstash credentials in this environment: the layer must exercise its
 // in-memory fallback, which mirrors the Redis scripts' window semantics.

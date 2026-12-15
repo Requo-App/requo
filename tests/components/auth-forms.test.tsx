@@ -7,7 +7,7 @@ import {
   expect,
   it,
   vi,
-} from "vite-plus/test";
+} from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
