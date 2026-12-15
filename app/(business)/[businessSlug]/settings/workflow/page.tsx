@@ -35,12 +35,12 @@ async function WorkflowSettingsContent() {
 
   const assignment = await getPackAssignmentForBusiness(businessId);
 
-  const recipes: WorkflowSettingsData["recipes"] = [];
-
-  for (const kind of packRecipeKinds) {
-    const versions = await listRecipeVersionsForBusiness(businessId, kind);
-    recipes.push({ kind, versions });
-  }
+  const recipes: WorkflowSettingsData["recipes"] = await Promise.all(
+    packRecipeKinds.map(async (kind) => ({
+      kind,
+      versions: await listRecipeVersionsForBusiness(businessId, kind),
+    })),
+  );
 
   const data: WorkflowSettingsData = {
     pack: assignment?.pack ?? null,
