@@ -9,6 +9,7 @@ import * as schema from "@/lib/db/schema";
 
 const globalForDb = globalThis as unknown as {
   connection: postgres.Sql | undefined;
+  connectionUrl: string | undefined;
   db: ReturnType<typeof drizzle<typeof schema>> | undefined;
 };
 
@@ -33,14 +34,57 @@ function resolveDatabaseUrl(): string {
   }
 }
 
-const databaseUrl = resolveDatabaseUrl();
+/**
+ * The connection is created lazily, on first use, because this module can be
+ * evaluated outside a Worker request context (worker startup), where the
+ * Hyperdrive binding is not reachable yet and resolution would fall back to
+ * the unreachable TCP URL. Re-resolving on every access keeps the first real
+ * query on the Hyperdrive connection string inside the request.
+ */
+function getConnection(): postgres.Sql {
+  const databaseUrl = resolveDatabaseUrl();
 
-const connection =
-  globalForDb.connection ??
-  postgres(databaseUrl, getDatabaseConnectionOptions(databaseUrl));
+  if (
+    globalForDb.connection &&
+    globalForDb.connectionUrl === databaseUrl
+  ) {
+    return globalForDb.connection;
+  }
 
-export const db = globalForDb.db ?? drizzle(connection, { schema });
-export const dbConnection = connection;
+  const connection = postgres(
+    databaseUrl,
+    getDatabaseConnectionOptions(databaseUrl),
+  );
+  globalForDb.connection = connection;
+  globalForDb.connectionUrl = databaseUrl;
+
+  if (env.NODE_ENV === "production") {
+    console.info(`[db] postgres host=${new URL(databaseUrl).host}`);
+  }
+
+  return connection;
+}
+
+const connectionProxy = new Proxy(
+  function () {} as unknown as postgres.Sql,
+  {
+    get(_target, property) {
+      const client = getConnection();
+      const value = Reflect.get(client, property, client);
+      return typeof value === "function" ? value.bind(client) : value;
+    },
+    apply(_target, _thisArg, args) {
+      const client = getConnection() as unknown as (
+        ...a: unknown[]
+      ) => unknown;
+      return client(...args);
+    },
+  },
+);
+
+export const dbConnection = connectionProxy;
+
+export const db = drizzle(connectionProxy, { schema });
 
 /**
  * Runs raw SQL via `db.execute` and always returns the result rows as an
@@ -50,9 +94,4 @@ export const dbConnection = connection;
 export async function executeRows<T extends Record<string, unknown>>(query: SQL): Promise<T[]> {
   const result = (await db.execute<T>(query)) as T[] | { rows: T[] };
   return Array.isArray(result) ? result : result.rows;
-}
-
-if (env.NODE_ENV !== "production") {
-  globalForDb.connection = connection;
-  globalForDb.db = db;
 }
