@@ -1,5 +1,5 @@
 import { cleanup, render, screen, within } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vite-plus/test";
+import { afterEach, describe, expect, it } from "vitest";
 
 import { PublicQuotePageRenderer } from "@/features/quotes/components/public-quote-page-renderer";
 import { QuotePreview } from "@/features/quotes/components/quote-preview";

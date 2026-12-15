@@ -6,7 +6,7 @@
  * shows a step at the boundary. These cases pin the rollup's definitions to
  * the live ones.
  */
-import { afterAll, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { and, eq } from "drizzle-orm";
 
 vi.mock("@/lib/db/client", async () => {

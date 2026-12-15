@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vite-plus/test";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { runWithCorrelationId } from "@/lib/observability/correlation";
 import { logDebug, logError, logInfo, logWarn, serializeError } from "@/lib/observability/logger";

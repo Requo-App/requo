@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vite-plus/test";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 async function loadDeployment(mode: "cloud" | "self-hosted") {
   vi.stubEnv("REQUO_DEPLOYMENT_MODE", mode);

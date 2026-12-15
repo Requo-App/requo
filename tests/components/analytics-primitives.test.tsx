@@ -1,5 +1,5 @@
 import { render, screen } from "@testing-library/react";
-import { describe, expect, it, vi } from "vite-plus/test";
+import { describe, expect, it, vi } from "vitest";
 
 import { DeltaBadge } from "@/features/analytics/components/primitives/delta-badge";
 import { BarList } from "@/features/analytics/components/primitives/bar-list";

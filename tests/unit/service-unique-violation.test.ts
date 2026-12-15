@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vite-plus/test";
+import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/db/client", () => ({ db: {} }));
 vi.mock("@/lib/billing/subscription-service", () => ({}));

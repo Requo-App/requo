@@ -1,4 +1,4 @@
-#!/usr/bin/env vpx
+#!/usr/bin/env tsx
 /**
  * Audit: instant-navigation progressive data loading.
  *

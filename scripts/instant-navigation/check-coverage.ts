@@ -1,4 +1,4 @@
-#!/usr/bin/env vpx
+#!/usr/bin/env tsx
 /**
  * Migration-coverage check for the instant-navigation rollout.
  *

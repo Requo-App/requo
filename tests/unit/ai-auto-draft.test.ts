@@ -1,4 +1,4 @@
-import { beforeEach, expect, it, vi } from "vite-plus/test";
+import { beforeEach, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({ inquiry: vi.fn(), createQuote: vi.fn() }));
 vi.mock("@/lib/db/client", () => ({

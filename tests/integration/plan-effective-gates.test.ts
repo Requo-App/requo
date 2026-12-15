@@ -1,4 +1,4 @@
-import { afterAll, describe, expect, it, vi } from "vite-plus/test";
+import { afterAll, describe, expect, it, vi } from "vitest";
 import { like } from "drizzle-orm";
 
 vi.mock("@/lib/db/client", async () => {

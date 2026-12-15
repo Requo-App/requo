@@ -1,6 +1,6 @@
 import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, describe, expect, it, vi } from "vite-plus/test";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { PublicQuoteResponseForm } from "@/features/quotes/components/public-quote-response-form";
 import type { PublicQuoteResponseActionState } from "@/features/quotes/types";

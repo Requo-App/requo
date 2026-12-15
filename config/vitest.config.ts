@@ -1,7 +1,7 @@
 import path from "path";
 import { config } from "dotenv";
 import react from "@vitejs/plugin-react";
-import { defineConfig } from "vite-plus";
+import { defineConfig } from "vitest/config";
 
 import { COVERAGE_EXCLUDES } from "./vitest.shared";
 

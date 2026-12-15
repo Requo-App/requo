@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vite-plus/test";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { defaultDeploymentMode, parseDeploymentMode } from "@/lib/deployment-mode";
 import { getUnifiedSettingsNavigation } from "@/features/settings/navigation";

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it } from "vitest";
 
 import { getSafeInternalRedirectPath } from "@/lib/actions/run-record-action";
 import { getContactHandleUrl } from "@/features/inquiries/utils";

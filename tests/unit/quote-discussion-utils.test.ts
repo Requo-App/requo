@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it } from "vitest";
 
 import { renderQuoteDiscussionReplyEmail } from "@/emails/templates/quote-discussion-reply";
 import { getQuoteDiscussionGuestSessionHash } from "@/features/quote-discussions/guest-session";

@@ -1,5 +1,5 @@
 import { render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it } from "vitest";
 
 import { DashboardGreeting } from "@/features/businesses/components/dashboard-greeting";
 import type { BusinessOverviewCounts } from "@/features/businesses/types";

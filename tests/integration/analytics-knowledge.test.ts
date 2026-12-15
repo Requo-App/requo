@@ -4,7 +4,7 @@
  * `knowledge_entries`; reading it under a camelCase key silently drops every
  * manual entry from the total.
  */
-import { afterAll, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/db/client", async () => {
   const { testDb, testExecuteRows } = await import("../support/db");

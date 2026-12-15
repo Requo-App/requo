@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it } from "vitest";
 
 import { normalizeServiceSlug } from "@/features/inquiries/service-presets";
 import { servicePageSettingsSchema } from "@/features/settings/schemas";
