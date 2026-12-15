@@ -8,8 +8,6 @@ type ExtractedTextPayload = Extract<
   ExtractedPayload,
   { kind: "text" }
 >;
-import { extractText as unpdfExtractText } from "unpdf";
-
 import { env, isGeminiConfigured } from "@/lib/env";
 import { getProviderById } from "@/lib/config/ai";
 import { importerMaxExtractedChars } from "@/features/importer/types";
@@ -152,6 +150,7 @@ export async function pdfToText(base64: string): Promise<string | null> {
   try {
     const bytes = Buffer.from(base64, "base64");
     if (bytes.length === 0) return null;
+    const { extractText: unpdfExtractText } = await import("unpdf");
     const { text } = await unpdfExtractText(bytes, { mergePages: true });
     const cleaned = typeof text === "string" ? text.replace(/\s+/g, " ").trim() : "";
     if (!cleaned) return null;

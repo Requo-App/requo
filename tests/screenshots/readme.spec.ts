@@ -11,7 +11,7 @@ import {
 
 /**
  * Fallback README screenshots. Each test saves one PNG into
- * public/screenshots/.
+ * docs/assets/screenshots/.
  *
  * The committed images come from the native Windows capture
  * (`npm run screenshots`, scripts/marketing/capture-readme-screenshots.mjs);
@@ -63,7 +63,7 @@ test("landing page", async ({ page }) => {
   await page.goto("/");
   await settle(page);
   await expect(page.locator("h1").first()).toBeVisible({ timeout: 20_000 });
-  await page.screenshot({ path: "public/screenshots/landing.png" });
+  await page.screenshot({ path: "docs/assets/screenshots/landing.png" });
 });
 
 test("dashboard home", async ({ page }) => {
@@ -76,7 +76,7 @@ test("dashboard home", async ({ page }) => {
     page.getByRole("heading", { name: /^Good (morning|afternoon|evening)/ }),
   ).toBeVisible({ timeout: 20_000 });
   await settle(page);
-  await page.screenshot({ path: "public/screenshots/dashboard-home.png" });
+  await page.screenshot({ path: "docs/assets/screenshots/dashboard-home.png" });
 });
 
 test("inquiries inbox", async ({ page }) => {
@@ -98,7 +98,7 @@ test("inquiries inbox", async ({ page }) => {
     page.locator("main").getByRole("heading", { name: "Inquiries" }),
   ).toBeVisible({ timeout: 20_000 });
   await settle(page);
-  await page.screenshot({ path: "public/screenshots/inquiries.png" });
+  await page.screenshot({ path: "docs/assets/screenshots/inquiries.png" });
 });
 
 test("public quote page", async ({ page }) => {
@@ -106,5 +106,5 @@ test("public quote page", async ({ page }) => {
 
   await page.goto(`/quote/${demoQuotePublicToken}`);
   await settle(page);
-  await page.screenshot({ path: "public/screenshots/public-quote.png" });
+  await page.screenshot({ path: "docs/assets/screenshots/public-quote.png" });
 });

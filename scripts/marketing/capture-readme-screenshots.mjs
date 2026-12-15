@@ -50,7 +50,7 @@ const REPO_ROOT = path.resolve(SCRIPT_DIR, "..", "..");
 
 const DEFAULTS = {
   base: "http://localhost:3000",
-  out: "public/screenshots",
+  out: "docs/assets/screenshots",
   width: 1440,
   height: 900,
   scale: 2,
