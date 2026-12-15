@@ -46,6 +46,12 @@ id = "526a68600b354e4ca3dd7bdae8f3d717"
 # without it the deploy fails demanding a local Hyperdrive connection string.
 remote = true
 
+# Browser Run (formerly Browser Rendering): headless Chrome for PDF/PNG
+# export on Workers (see lib/pdf/html-to-image.ts). Node hosts ignore
+# the binding and use local Playwright. Free plan: 10 browser-min/day.
+[browser]
+binding = "BROWSER"
+
 # OpenNext caches: KV incremental cache (namespace requo-inc-cache, created
 # in the dashboard), DO queue + DO-sharded tag cache. The self-reference
 # service binding is required by the cache overrides.
