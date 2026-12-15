@@ -52,13 +52,10 @@ remote = true
 [browser]
 binding = "BROWSER"
 
-# OpenNext caches: KV incremental cache (namespace requo-inc-cache, created
-# in the dashboard), DO queue + DO-sharded tag cache. The self-reference
-# service binding is required by the cache overrides.
-[[kv_namespaces]]
-binding = "NEXT_INC_CACHE_KV"
-id = "e562169154e842bab69c7d5e3ed847fe"
-
+# OpenNext caches: static-assets incremental cache (in open-next.config.ts;
+# KV was dropped — deploy-time populate exhausted the free KV write quota),
+# DO queue + DO-sharded tag cache. The self-reference service binding is
+# required by the cache overrides.
 [[services]]
 binding = "WORKER_SELF_REFERENCE"
 service = "requo"

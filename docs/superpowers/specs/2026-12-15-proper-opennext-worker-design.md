@@ -89,3 +89,14 @@ one pass.
   migrate to `getDb()` opportunistically later.
 - Hyperdrive free allowance is 100k queries/day; dashboard traffic at
   current scale is far below that.
+
+
+## Addendum 2026-12-15: incremental cache is Static Assets, not KV
+
+Deploy-time populateCache rewrites every KV entry and exhausted the
+free-plan KV write quota (1000/day), failing deploys. Incremental cache now
+uses Workers Static Assets (read-only, populated via asset upload) with
+cache interception; DO tag cache and DO queue are unchanged. Trade-off:
+prerendered entries refresh on deploy, not via runtime revalidation —
+acceptable here (no time-based ISR; content changes via deploys; dynamic
+routes unaffected).
