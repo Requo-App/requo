@@ -12,7 +12,7 @@ export const contentType = socialImageContentType;
 export const size = socialImageSize;
 
 export default function OpenGraphImage() {
-  return new ImageResponse(<SocialPreviewImage />, {
+  return new ImageResponse(<SocialPreviewImage showScreenshot />, {
     ...size,
   });
 }
