@@ -8,5 +8,5 @@ export {
 } from "@/components/seo/social-preview-image";
 
 export default async function OpengraphImage() {
-  return renderSocialImage(<SocialPreviewImage />);
+  return renderSocialImage(<SocialPreviewImage showScreenshot />);
 }
