@@ -38,12 +38,6 @@ function resolveDatabaseConnection(): { url: string; viaHyperdrive: boolean } {
   return { url: env.DATABASE_URL, viaHyperdrive: false };
 }
 
-/**
- * One postgres-js client per request, per the OpenNext DB guide: pooled
- * connections must not be reused across Worker requests. React `cache()`
- * memoizes within a request on Next.js and simply creates a fresh client
- * per call outside one (scripts), which is also correct there.
- */
 function createConnection(): postgres.Sql {
   const { url, viaHyperdrive } = resolveDatabaseConnection();
   return postgres(
@@ -54,31 +48,30 @@ function createConnection(): postgres.Sql {
   );
 }
 
-const getConnection = cache(createConnection);
+// Workers: one client per request (OpenNext DB guide — pooled connections
+// must not be reused across Worker requests; Hyperdrive pools origin-side).
+const getConnectionCached = cache(createConnection);
+const getDbCached = cache((): Db => drizzle(getConnectionCached(), { schema }));
 
-const getDbCached = cache((): Db => drizzle(getConnection(), { schema }));
-
-// React cache() only memoizes inside a Next.js request. Outside one
-// (scripts, tests, seeders) it returns a fresh client per call, which would
-// leak a connection pool per db access ("too many clients already"). Detect
-// that case by cache identity and memoize at module level for the process.
-let scriptConnection: postgres.Sql | undefined;
-let scriptDb: Db | undefined;
+// Node hosts: one pooled client per process, as before. Per-request clients
+// here would leak pools (never ended) and exhaust Postgres connections.
+let nodeConnection: postgres.Sql | undefined;
+let nodeDb: Db | undefined;
 
 function resolveConnection(): postgres.Sql {
-  if (getConnection() === getConnection()) {
-    return getConnection();
+  if (resolveDatabaseConnection().viaHyperdrive) {
+    return getConnectionCached();
   }
-  scriptConnection ??= createConnection();
-  return scriptConnection;
+  nodeConnection ??= createConnection();
+  return nodeConnection;
 }
 
 export function getDb(): Db {
-  if (getConnection() === getConnection()) {
+  if (resolveDatabaseConnection().viaHyperdrive) {
     return getDbCached();
   }
-  scriptDb ??= drizzle(resolveConnection(), { schema });
-  return scriptDb;
+  nodeDb ??= drizzle(resolveConnection(), { schema });
+  return nodeDb;
 }
 
 function forwardTo<T extends object>(resolve: () => T): T {
@@ -97,8 +90,8 @@ function forwardTo<T extends object>(resolve: () => T): T {
 
 /**
  * Compatibility for existing `db` import sites: forwards every operation to
- * the current request's `getDb()` client, so callers keep working while the
- * underlying connection is per-request as the DB guide requires.
+ * the current context's client (per-request on Workers, process-wide on
+ * Node), so callers keep working without rewrites.
  */
 export const db: Db = forwardTo(getDb);
 
