@@ -1,9 +1,9 @@
 import "server-only";
 
 import { env } from "@/lib/env";
-import { LocalObjectStorage } from "./local";
-import { S3ObjectStorage } from "./s3";
-import { SupabaseObjectStorage } from "./supabase";
+import { LocalObjectStorage } from "@/lib/storage/local";
+import { S3ObjectStorage } from "@/lib/storage/s3";
+import { SupabaseObjectStorage } from "@/lib/storage/supabase";
 import type { ObjectStorage, StorageDriver } from "./types";
 
 export { toArrayBuffer } from "./types";
