@@ -1,6 +1,6 @@
 "use client";
 
-/** Marketing nav trigger/panel primitives: trigger button, panel footer, solution promo. */
+/** Marketing nav trigger/panel primitives: trigger button and panel footer. */
 import { defaultTriggerClass } from "./marketing-main-nav-data";
 
 import {
@@ -12,7 +12,6 @@ import {
 } from "lucide-react";
 import { NavigationMenu as NavigationMenuPrimitive } from "radix-ui";
 
-import { BrandLogoIcon } from "@/components/shared/brand-mark";
 import { MarketingNavFooterArrow } from "@/components/marketing/marketing-nav-icons";
 import { cn } from "@/lib/utils";
 
@@ -98,26 +97,6 @@ export function PanelFooter({
       <span className={dot ? "ml-1" : undefined}>{children}</span>
       <span className="font-medium text-foreground">{linkLabel}</span>
       <MarketingNavFooterArrow className="size-3.5" />
-    </Link>
-  );
-}
-
-export function SolutionPromo({ title }: { title: string }) {
-  return (
-    <Link
-      aria-label={title}
-      className="marketing-nav-promo group/promo"
-      href="/about"
-    >
-      <span aria-hidden="true" className="marketing-nav-promo-art">
-        <span className="marketing-nav-promo-glow" />
-      </span>
-      <span aria-hidden="true" className="marketing-nav-promo-shade" />
-      <span aria-hidden="true" className="marketing-nav-promo-brand">
-        <BrandLogoIcon className="size-9" />
-        <span>Requo</span>
-      </span>
-      <span className="marketing-nav-promo-tag">Case study</span>
     </Link>
   );
 }

@@ -64,7 +64,7 @@ const helpCenterUrl = getHelpCenterUrl();
 
 const footerColumns: FooterColumn[] = [
   {
-    title: "Platform",
+    title: "Product",
     links: [
       { label: "Inquiries", href: "/features/inquiries" },
       { label: "Quotes", href: "/features/quotes" },

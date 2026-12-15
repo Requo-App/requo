@@ -26,7 +26,6 @@ import {
 import {
   NavTrigger,
   PanelFooter,
-  SolutionPromo,
   type MenuValue,
 } from "./marketing-main-nav-panels";
 
@@ -198,8 +197,8 @@ export function MarketingMainNav({
                   onNavigate={closeMenu}
                 />
               </div>
-              <PanelFooter href="/features/ai" linkLabel="view all integrations">
-                Connect Requo to ChatGPT, Claude, API, MCP and Slack
+              <PanelFooter href="/features/ai" linkLabel="Explore AI drafting">
+                Drafts grounded in your pricing and past work
               </PanelFooter>
             </div>
           </NavigationMenuContent>
@@ -215,22 +214,18 @@ export function MarketingMainNav({
             Solutions
           </NavTrigger>
           <NavigationMenuContent className="w-[42.5rem] max-w-[calc(100vw-2rem)] px-1 pt-1 pb-1.5 md:w-[42.5rem]">
-            <div
-              className="grid grid-cols-[minmax(18rem,1fr)_18rem] gap-1"
-              ref={setPanelRef("solutions")}
-            >
+            <div className="relative" ref={setPanelRef("solutions")}>
               <div className="marketing-nav-card">
                 <span className="marketing-nav-label">Solutions</span>
                 <MarketingMenuList
-                  className="grid"
+                  className="grid grid-cols-2"
                   items={solutionItems}
                   onNavigate={closeMenu}
                 />
               </div>
-              <div className="flex flex-col gap-1">
-                <SolutionPromo title="See how service teams win with Requo" />
-                <SolutionPromo title="From first inquiry to accepted quote" />
-              </div>
+              <PanelFooter href="/solutions" linkLabel="view all solutions">
+                Six workflows, from first inquiry to final invoice
+              </PanelFooter>
             </div>
           </NavigationMenuContent>
         </NavigationMenuItem>
@@ -265,11 +260,10 @@ export function MarketingMainNav({
                 </div>
               </div>
               <PanelFooter
-                dot
                 href="/guides/inquiry-to-accepted-quote"
-                linkLabel="view live sessions"
+                linkLabel="Read the guide"
               >
-                Join our live sessions on AI search and GEO with the Requo team
+                From first inquiry to accepted quote
               </PanelFooter>
             </div>
           </NavigationMenuContent>

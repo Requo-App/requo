@@ -85,7 +85,6 @@ export function MarketingHeaderShell({
 }: MarketingHeaderShellProps) {
   const [open, setOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
-  const [navOpen, setNavOpen] = useState(false);
   const isSelfHosted = useIsSelfHostedDeployment();
 
   useEffect(() => {
@@ -113,12 +112,6 @@ export function MarketingHeaderShell({
         </Link>
       </div>
 
-      <div
-        aria-hidden="true"
-        className="marketing-nav-backdrop"
-        data-state={navOpen ? "open" : "closed"}
-      />
-
       <header className="marketing-header" data-scrolled={scrolled ? "true" : "false"}>
         <div className="marketing-pw-container">
           <div className="marketing-header-bar px-4 py-3 sm:px-6 lg:px-8 lg:py-5">
@@ -132,7 +125,6 @@ export function MarketingHeaderShell({
                 className="hidden items-center gap-1 justify-self-center lg:flex"
               >
                 <MarketingMainNav
-                  onOpenChange={setNavOpen}
                   triggerClassName={navLinkClass}
                 />
                 {isSelfHosted ? null : (

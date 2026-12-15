@@ -2237,98 +2237,6 @@
   .marketing-nav-badge {
     @apply inline-flex h-4.5 min-w-4.5 items-center justify-center gap-1 rounded bg-primary px-1 py-px text-[10px] font-medium leading-none whitespace-nowrap text-primary-foreground;
   }
-
-  .marketing-nav-promo {
-    @apply relative grid min-h-28 flex-1 overflow-hidden border border-border bg-stone-950 p-0 text-white outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50;
-    border-radius: 0.75rem;
-  }
-
-  .marketing-nav-promo-art {
-    @apply absolute inset-0 overflow-hidden;
-    background:
-      radial-gradient(
-        120% 90% at 15% 0%,
-        color-mix(in srgb, var(--primary) 78%, white) 0%,
-        transparent 60%
-      ),
-      linear-gradient(
-        140deg,
-        color-mix(in srgb, var(--primary) 88%, black) 0%,
-        color-mix(in srgb, var(--primary) 42%, black) 100%
-      );
-    transition: transform 500ms var(--marketing-ease);
-  }
-
-  .marketing-nav-promo-glow {
-    @apply absolute inset-0 opacity-40;
-    background-image:
-      radial-gradient(
-        circle at 25% 30%,
-        rgb(255 255 255 / 0.22) 0 2px,
-        transparent 2px
-      ),
-      radial-gradient(
-        circle at 70% 65%,
-        rgb(255 255 255 / 0.18) 0 1.5px,
-        transparent 1.5px
-      );
-    background-size:
-      34px 34px,
-      26px 26px;
-  }
-
-  .marketing-nav-promo-shade {
-    @apply pointer-events-none absolute inset-0;
-    background: linear-gradient(
-      to bottom,
-      rgb(0 0 0 / 0.15) 0%,
-      rgb(0 0 0 / 0.35) 50%,
-      rgb(0 0 0 / 0.8) 100%
-    );
-  }
-
-  .marketing-nav-promo-brand {
-    @apply absolute inset-0 z-10 flex items-center justify-center gap-3 text-white;
-    /* The reference promos center a ~40px-tall case-study logo; the Requo
-       placeholder wordmark matches that visual weight. */
-    font-size: 2rem;
-    font-weight: 600;
-    letter-spacing: -0.03em;
-  }
-
-  .marketing-nav-promo-tag {
-    @apply absolute top-3 right-3 z-10 rounded-full bg-white/15 px-2 py-1 text-[10px] font-medium text-white ring-1 ring-white/25 backdrop-blur;
-  }
-
-  .marketing-nav-promo:hover .marketing-nav-promo-art,
-  .marketing-nav-promo:focus-visible .marketing-nav-promo-art {
-    transform: scale(1.15);
-  }
-
-  /* The reference dims and blurs the page while a nav card is open. */
-  .marketing-nav-backdrop {
-    position: fixed;
-    inset: 6.5rem 0 0;
-    z-index: 40;
-    pointer-events: none;
-    opacity: 0;
-    visibility: hidden;
-    background: color-mix(in srgb, var(--background) 55%, transparent);
-    -webkit-backdrop-filter: blur(6px);
-    backdrop-filter: blur(6px);
-    transition:
-      opacity var(--motion-duration-fast) var(--motion-ease-standard),
-      visibility 0s linear var(--motion-duration-fast);
-  }
-
-  .marketing-nav-backdrop[data-state="open"] {
-    opacity: 1;
-    visibility: visible;
-    transition:
-      opacity var(--motion-duration-fast) var(--motion-ease-standard),
-      visibility 0s;
-  }
-
   /* Inline hero icon badge: a slightly rotated white tile with a soft ring. */
   .marketing-hero-icon {
     @apply relative mx-0.5 inline-flex size-9 rotate-6 items-center justify-center rounded-lg bg-background shadow-sm ring-1 ring-foreground/10 sm:mx-2 sm:size-12;
@@ -2667,9 +2575,6 @@
       animation: none;
     }
 
-    .marketing-nav-promo-art {
-      transition: none;
-    }
   }
 
   .marketing-header .nav-underline {

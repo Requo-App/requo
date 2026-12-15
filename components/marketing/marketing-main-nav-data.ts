@@ -82,61 +82,43 @@ export const resourceDetails: Record<string, { description: string; icon: typeof
   },
 };
 
-/*
- * Desktop hovercard content mirrors the reference card one-to-one: same item
- * order, duotone icons, descriptions, badges, and footer links. Only the brand
- * name changes, and every icon resolves to the Requo primary colour.
- */
 export const productItems: MarketingMenuItem[] = [
-  {
-    href: "/features/analytics",
-    icon: "promptTracking",
-    title: "Prompt Tracking",
-    description: "Track your brand mentions in AI search engines",
-  },
-  {
-    href: "/features/analytics",
-    icon: "promptVolumes",
-    title: "Prompt Volumes",
-    description: "See the prompts your customers actually ask",
-  },
   {
     href: "/features/inquiries",
     icon: "chatgptShopping",
-    title: "ChatGPT Shopping",
-    description: "Track your brand mentions in ChatGPT Shopping",
+    title: "Inquiries",
+    description: "Capture requests from forms, email, and DMs.",
   },
   {
-    href: "/features/analytics",
-    icon: "agentAnalytics",
-    title: "Agent Analytics",
-    description: "See how AI agents crawl your website",
-  },
-  {
-    href: "/features/inquiries",
-    icon: "redditMarketing",
-    title: "Reddit Marketing",
-    description: "See how Reddit impacts your AI search visibility",
-  },
-  {
-    href: "/features/ai",
+    href: "/features/quotes",
     icon: "factCheck",
-    title: "Fact Check",
-    description: "Verify what AI says about your brand",
-    badge: "New",
+    title: "Quotes",
+    description: "Send scoped quotes customers can accept.",
+  },
+  {
+    href: "/features/follow-ups",
+    icon: "liveSessions",
+    title: "Follow-ups",
+    description: "Nudge open quotes before they go cold.",
   },
   {
     href: "/features/ai",
     icon: "contentAgents",
-    title: "Content Agents",
-    description: "Generate content for your website",
+    title: "AI drafting",
+    description: "Drafts grounded in your pricing and past work.",
+    badge: "New",
   },
   {
-    href: "/features/ai",
-    icon: "apiMcp",
-    title: "API and MCP",
-    description: "Integrate Requo into your application",
-    external: true,
+    href: "/features/invoices",
+    icon: "promptVolumes",
+    title: "Invoices",
+    description: "Convert accepted quotes and track payments.",
+  },
+  {
+    href: "/features/analytics",
+    icon: "agentAnalytics",
+    title: "Analytics",
+    description: "See where opportunities get stuck.",
   },
 ];
 
@@ -144,118 +126,93 @@ export const solutionItems: MarketingMenuItem[] = [
   {
     href: solutionHref("contractors-home-services"),
     icon: "brands",
-    title: "Brands",
-    description: "AI search visibility for brands",
-  },
-  {
-    href: solutionHref("professional-it-services"),
-    icon: "seoProfessionals",
-    title: "SEO Professionals",
-    description: "Solutions for SEO professionals",
+    title: "Contractors & Home Services",
+    description: "Remodels, repairs, and installs quoted from site facts.",
   },
   {
     href: solutionHref("creative-marketing"),
     icon: "marketingTeams",
-    title: "Marketing Teams",
-    description: "Get your brand recommended by AI search",
+    title: "Creative & Marketing",
+    description: "Briefs, references, and deliverables priced as one project.",
+  },
+  {
+    href: solutionHref("professional-it-services"),
+    icon: "seoProfessionals",
+    title: "Professional & IT Services",
+    description: "Discovery turned into a scoped, phased proposal.",
+  },
+  {
+    href: solutionHref("photo-video"),
+    icon: "videoLibrary",
+    title: "Photo & Video",
+    description: "Dates, coverage, and deliverables approved as one package.",
   },
   {
     href: solutionHref("events-rentals"),
-    icon: "agencies",
-    title: "Agencies",
-    description: "Manage multiple clients with our agency solutions",
+    icon: "events",
+    title: "Events & Rentals",
+    description: "Guest counts, services, and change orders on one record.",
+  },
+  {
+    href: solutionHref("custom-fabrication-signage"),
+    icon: "apiMcp",
+    title: "Custom Fabrication & Signage",
+    description: "Specs, artwork, and finishing options quoted line by line.",
   },
 ];
 
-/* Left region, rendered as a two-column grid in reference DOM order. */
+/* Left region, rendered as a two-column grid. */
 export const resourceItems: MarketingMenuItem[] = [
   {
     href: "/guides/inquiry-to-accepted-quote",
     icon: "blog",
-    title: "Blog",
-    description: "Latest insights on GEO and AI search optimization",
+    title: "Guide",
+    description: "From first inquiry to an accepted quote.",
   },
   {
-    href: "/about",
-    icon: "academy",
-    title: "Academy",
-    description: "Courses and guides for AI SEO and GEO",
-  },
-  {
-    href: "/about",
-    icon: "freeTools",
-    title: "Free Tools",
-    description: "Free tools to optimize your business for AI search",
-  },
-  {
-    href: "/about",
-    icon: "dataReports",
-    title: "Data Reports",
-    description: "Public GEO & AI SEO datasets and reports",
-  },
-  {
-    href: "/about",
-    icon: "events",
-    title: "Events",
-    description: "Upcoming events Requo is attending",
-  },
-  {
-    href: "/about",
-    icon: "videoLibrary",
-    title: "Video library",
-    description: "Webinars, keynotes and panel discussions",
-  },
-  {
-    href: "/about",
-    icon: "liveSessions",
-    title: "Live Sessions",
-    description: "Live sessions on AI search and GEO with our team",
-  },
-  {
-    href: "/about",
+    href: "/compare/spreadsheets",
     icon: "geoPlatformsCompared",
-    title: "GEO platforms compared",
-    description: "Compare the best GEO and AI visibility",
+    title: "Requo vs. spreadsheets",
+    description: "When a spreadsheet stops being enough.",
   },
   {
-    href: "/about",
-    icon: "partners",
-    title: "Partners",
-    description: "Requo Partners",
+    href: "/compare/job-management-software",
+    icon: "dataReports",
+    title: "Requo vs. job-management software",
+    description: "When you need quotes and follow-up, not dispatch.",
   },
   {
-    href: "/features/ai",
-    icon: "apiDocumentation",
-    title: "API documentation",
-    description: "Build on Requo with our API and MCP",
+    href: "/pricing",
+    icon: "promptVolumes",
+    title: "Pricing",
+    description: "Plans for service businesses of every size.",
+  },
+  {
+    href: "/help",
+    icon: "contactUs",
+    title: "Help & support",
+    description: "Guides and answers for your workspace.",
   },
 ];
 
 export const companyItems: MarketingMenuItem[] = [
   {
     href: "/about",
-    icon: "contactUs",
-    title: "Contact us",
-    description: "Get in touch with our team",
-  },
-  {
-    href: "/about",
     icon: "aboutUs",
     title: "About us",
-    description: "The team and story behind the platform",
+    description: "The team and story behind Requo.",
   },
   {
-    href: "/about",
-    icon: "careers",
-    title: "Careers",
-    description: "Join us and shape the future of AI search",
-    badge: "We are hiring!",
+    href: "/help",
+    icon: "contactUs",
+    title: "Contact us",
+    description: "Get in touch with our team.",
   },
   {
-    href: "/about",
-    icon: "changelog",
-    title: "Changelog",
-    description: "New features and product updates",
+    href: "/security",
+    icon: "factCheck",
+    title: "Security",
+    description: "How Requo protects your data.",
   },
 ];
 
