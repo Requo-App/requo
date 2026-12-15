@@ -1,9 +1,10 @@
 /**
- * Detect the visitor's billing currency from Vercel geo headers.
+ * Detect the visitor's billing currency from geo headers.
  *
- * Vercel sets `x-vercel-ip-country` to an ISO 3166-1 alpha-2 country code on
- * requests it proxies. Visitors in a supported market see that market's fixed
- * local prices; every other country defaults to USD.
+ * Cloudflare sets `cf-ipcountry` to an ISO 3166-1 alpha-2 country code on
+ * requests it proxies (self-hosted installs can set GEO_COUNTRY_HEADER).
+ * Visitors in a supported market see that market's fixed local prices;
+ * every other country defaults to USD.
  *
  * This is a display and checkout-market signal only. Polar still calculates
  * tax and chooses the product price from the customer's IP at checkout.
@@ -22,7 +23,7 @@ export const countryToBillingCurrency: Readonly<
   IM: "GBP",
   JE: "GBP",
   GG: "GBP",
-  UK: "GBP", // Defensive alias; Vercel emits ISO "GB".
+  UK: "GBP", // Defensive alias; some proxies emit "UK".
 
   // Canadian dollar
   CA: "CAD",
@@ -80,7 +81,7 @@ export const countryToBillingCurrency: Readonly<
 
 /**
  * Returns the fixed pricing currency for a country code. Unknown, empty, or
- * non-country values (including Vercel's `XX` fallback) resolve to USD.
+ * non-country values (including the `XX` fallback) resolve to USD.
  */
 export function getDisplayCurrencyForCountry(
   countryCode: string | null | undefined,
@@ -102,7 +103,7 @@ export function getDisplayCurrencyForCountry(
 
 function getCountryHeaderNames() {
   const configured = process.env.GEO_COUNTRY_HEADER?.trim();
-  const defaults = ["x-vercel-ip-country", "cf-ipcountry"];
+  const defaults = ["cf-ipcountry"];
 
   return configured
     ? [configured]

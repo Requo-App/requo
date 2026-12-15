@@ -10,7 +10,7 @@ import { getAiProviders, isAiProviderConfigured } from "@/lib/config/ai";
 import type { AiProvider } from "@/lib/config/schema";
 
 // ---------------------------------------------------------------------------
-// AI Provider Registry — Vercel AI SDK
+// AI Provider Registry — AI SDK
 //
 // Providers are built from resolved configuration (`config/ai.catalog.json`
 // plus overrides). Built-in SDK adapters are selected by provider kind;

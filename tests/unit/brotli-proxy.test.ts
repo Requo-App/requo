@@ -102,31 +102,31 @@ describe("brotli proxy guards", () => {
   });
 
   it("normalizes geo country and builds per-country cache keys", () => {
-    expect(geoCountry({ "x-vercel-ip-country": "gb" })).toBe("GB");
+    expect(geoCountry({ "cf-ipcountry": "gb" })).toBe("GB");
     expect(geoCountry({ "cf-ipcountry": "de" })).toBe("DE");
-    expect(geoCountry({ "x-vercel-ip-country": "GB", "cf-ipcountry": "DE" })).toBe("GB");
-    expect(geoCountry({ "x-vercel-ip-country": ["fr"] })).toBe("FR");
-    expect(geoCountry({ "x-vercel-ip-country": "USA" })).toBe("");
+    expect(geoCountry({ "cf-ipcountry": "DE" })).toBe("DE");
+    expect(geoCountry({ "cf-ipcountry": ["fr"] })).toBe("FR");
+    expect(geoCountry({ "cf-ipcountry": "USA" })).toBe("");
     expect(geoCountry({})).toBe("");
-    expect(forwardedGeoHeaders({ "x-vercel-ip-country": " gb " })).toEqual({
-      "x-vercel-ip-country": "GB",
+    expect(forwardedGeoHeaders({ "cf-ipcountry": " gb " })).toEqual({
+      "cf-ipcountry": "GB",
     });
     expect(forwardedGeoHeaders({ "cf-ipcountry": "de" })).toEqual({
       "cf-ipcountry": "DE",
     });
     expect(forwardedGeoHeaders({})).toEqual({});
-    expect(brotliCacheKey("/pricing", { "x-vercel-ip-country": "GB" })).not.toBe(
-      brotliCacheKey("/pricing", { "x-vercel-ip-country": "US" }),
+    expect(brotliCacheKey("/pricing", { "cf-ipcountry": "GB" })).not.toBe(
+      brotliCacheKey("/pricing", { "cf-ipcountry": "US" }),
     );
-    expect(brotliCacheKey("/pricing", { "x-vercel-ip-country": "gb" })).toBe(
-      brotliCacheKey("/pricing", { "x-vercel-ip-country": "GB" }),
+    expect(brotliCacheKey("/pricing", { "cf-ipcountry": "gb" })).toBe(
+      brotliCacheKey("/pricing", { "cf-ipcountry": "GB" }),
     );
   });
 
   it("forwards geo country to the origin and caches per country", async () => {
     const origin = createServer((originReq, res) => {
       const country =
-        originReq.headers["x-vercel-ip-country"] ?? originReq.headers["cf-ipcountry"] ?? "NONE";
+        originReq.headers["cf-ipcountry"] ?? "NONE";
       res.writeHead(200, {
         "content-type": "text/html; charset=utf-8",
         "cache-control": "public, s-maxage=60",
@@ -141,19 +141,19 @@ describe("brotli proxy guards", () => {
     try {
       const gb = await requestRaw(proxyPort, "/pricing", {
         "accept-encoding": "br",
-        "x-vercel-ip-country": "GB",
+        "cf-ipcountry": "GB",
       });
       expect(gb.status).toBe(200);
       expect(gb.headers["x-brotli-cache"]).toBe("miss");
       expect((await decompressBrotli(gb.body)).toString()).toContain("price:GB:");
       const gbWarm = await requestRaw(proxyPort, "/pricing", {
         "accept-encoding": "br",
-        "x-vercel-ip-country": "GB",
+        "cf-ipcountry": "GB",
       });
       expect(gbWarm.headers["x-brotli-cache"]).toBe("hit");
       const us = await requestRaw(proxyPort, "/pricing", {
         "accept-encoding": "br",
-        "x-vercel-ip-country": "US",
+        "cf-ipcountry": "US",
       });
       expect(us.headers["x-brotli-cache"]).toBe("miss");
       expect((await decompressBrotli(us.body)).toString()).toContain("price:US:");

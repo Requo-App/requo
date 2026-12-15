@@ -82,29 +82,20 @@ const SERVERS: Record<string, McpServer> = {
     summary: "521 tools, 173 resources enabled",
     tools: ["query_insights", "list_dashboards", "capture_event", "feature_flags", "session_recordings"],
   },
-  vercel: {
-    id: "vercel",
-    name: "vercel",
-    initial: "V",
-    tileClass: "bg-neutral-950 text-white",
-    status: "connected",
-    summary: "30 tools, 13 prompts enabled",
-    tools: ["list_deployments", "get_build_logs", "promote_deployment", "env_variables"],
-  },
 };
 
 /** Per-scope server lists — switching a pill swaps the section below. */
 const SCOPES: { id: string; label: string; servers: McpServer[] }[] = [
   { id: "home", label: "Home", servers: [SERVERS.astro, SERVERS.figma] },
-  { id: "boardui", label: "boardui", servers: [SERVERS.figma, SERVERS.vercel] },
+  { id: "boardui", label: "boardui", servers: [SERVERS.figma] },
   { id: "iospoke", label: "iospoke", servers: [SERVERS.astro] },
   { id: "mideo", label: "mideo", servers: [SERVERS.posthog] },
   { id: "bereal", label: "BeReal Task", servers: [SERVERS.figma] },
   { id: "poke", label: "poke-1", servers: [] },
-  { id: "cloud", label: "Cloud", servers: [SERVERS.vercel, SERVERS.posthog] },
+  { id: "cloud", label: "Cloud", servers: [SERVERS.posthog] },
 ];
 
-const PLUGIN_SERVERS: McpServer[] = [SERVERS.paper, SERVERS.posthog, SERVERS.vercel];
+const PLUGIN_SERVERS: McpServer[] = [SERVERS.paper, SERVERS.posthog];
 
 /* ----------------------------------------------------------------- pieces */
 

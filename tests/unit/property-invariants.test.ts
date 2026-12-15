@@ -5966,19 +5966,13 @@ describe("seo site invariant", () => {
     });
   });
 
-  it("metadata base resolves through the BETTER_AUTH_URL > VERCEL_URL > dev ladder and throws otherwise", () => {
+  it("metadata base resolves through the BETTER_AUTH_URL > dev ladder and throws otherwise", () => {
     try {
       vi.stubEnv("BETTER_AUTH_URL", "https://app.example.com/some/path?x=1#frag");
       expect(getSiteUrl().toString()).toBe("https://app.example.com/");
       expect(getSiteOrigin()).toBe("https://app.example.com");
 
       vi.stubEnv("BETTER_AUTH_URL", "");
-      vi.stubEnv("VERCEL_URL", "preview.example.com");
-      expect(getSiteUrl().toString()).toBe("https://preview.example.com/");
-      vi.stubEnv("VERCEL_URL", "http://localhost:9999/base");
-      expect(getSiteUrl().toString()).toBe("http://localhost:9999/");
-
-      vi.stubEnv("VERCEL_URL", "");
       vi.stubEnv("NODE_ENV", "development");
       expect(getSiteUrl().toString()).toBe("http://localhost:3000/");
 
@@ -13092,7 +13086,7 @@ describe("config section env overrides (round 72)", () => {
         billing: true,
         ai: true,
         importerExtraction: false,
-        analytics: "vercel",
+        analytics: "none",
         legalMode: "requo",
       }) as FeaturesConfig;
     const boolEntries72 = [
@@ -13114,10 +13108,6 @@ describe("config section env overrides (round 72)", () => {
       fc.property(
         fc.record({
           mode: fc.constantFrom("cloud", "self-hosted", "bogus"),
-          vercel: fc.oneof(
-            fc.constant(undefined),
-            fc.constantFrom("1", "0", "", " 1", "true"),
-          ),
           marketingRaw: fc.oneof(
             fc.constant(undefined),
             fc.constantFrom("true", "0", " yes ", "OFF", "2", "maybe", ""),
@@ -13140,7 +13130,7 @@ describe("config section env overrides (round 72)", () => {
           ),
           analyticsRaw: fc.oneof(
             fc.constant(undefined),
-            fc.constantFrom("", "none", "vercel", "bogus", " vercel "),
+            fc.constantFrom("", "none", "bogus"),
             envText72,
           ),
           legalModeRaw: fc.oneof(
@@ -13163,7 +13153,6 @@ describe("config section env overrides (round 72)", () => {
             REQUO_ANALYTICS: input.analyticsRaw,
             REQUO_LEGAL_MODE: input.legalModeRaw,
             REQUO_BILLING_DRIVER: input.billingDriverRaw,
-            VERCEL: input.vercel,
           };
           withEnvs72(raws72, () => {
             const base = featuresBase72();
@@ -13205,7 +13194,7 @@ describe("config section env overrides (round 72)", () => {
               if (driver === undefined || driver === "none") {
                 expected.billing = false;
               }
-              if (!analytics && input.vercel !== "1") {
+              if (!analytics) {
                 expected.analytics = "none";
               }
               if (!legalMode) expected.legalMode = "external";
@@ -13233,7 +13222,6 @@ describe("config section env overrides (round 72)", () => {
         REQUO_IMPORTER_EXTRACTION_ENABLED: undefined,
         REQUO_ANALYTICS: undefined,
         REQUO_LEGAL_MODE: undefined,
-        VERCEL: undefined,
       },
       () => {
         const clobbered = applyFeaturesEnvOverrides(
@@ -13253,9 +13241,8 @@ describe("config section env overrides (round 72)", () => {
         REQUO_MARKETING_ENABLED: undefined,
         REQUO_AI_ENABLED: undefined,
         REQUO_IMPORTER_EXTRACTION_ENABLED: undefined,
-        REQUO_ANALYTICS: "vercel",
+        REQUO_ANALYTICS: "bogus",
         REQUO_LEGAL_MODE: undefined,
-        VERCEL: "1",
       },
       () => {
         const kept = applyFeaturesEnvOverrides(
@@ -13263,7 +13250,7 @@ describe("config section env overrides (round 72)", () => {
           "self-hosted",
         );
         expect(kept.billing).toBe(true);
-        expect(kept.analytics).toBe("vercel");
+        expect(kept.analytics).toBe("bogus");
         expect(kept.legalMode).toBe("external");
       },
     );
@@ -13279,7 +13266,7 @@ describe("config section env overrides (round 72)", () => {
           extraStyleSrc: [],
           extraImgSrc: [],
         },
-        analytics: "vercel",
+        analytics: "none",
         oauth: { providers: ["google"] },
         inngestAppId: "app-base",
         inngestBaseUrl: null,
@@ -13332,13 +13319,9 @@ describe("config section env overrides (round 72)", () => {
       fc.property(
         fc.record({
           mode: fc.constantFrom("cloud", "self-hosted", "bogus"),
-          vercel: fc.oneof(
-            fc.constant(undefined),
-            fc.constantFrom("1", "0", "", " 1", "true"),
-          ),
           analyticsRaw: fc.oneof(
             fc.constant(undefined),
-            fc.constantFrom("", "none", "vercel", "bogus"),
+            fc.constantFrom("", "none", "bogus"),
             envText72,
           ),
           scriptSrcRaw: listRaw72,
@@ -13369,7 +13352,6 @@ describe("config section env overrides (round 72)", () => {
             AUTH_SOCIAL_PROVIDERS: input.providersRaw,
             INNGEST_APP_ID: input.appIdRaw,
             INNGEST_BASE_URL: input.baseUrlRaw,
-            VERCEL: input.vercel,
           };
           withEnvs72(raws72, () => {
             const base = integrationsBase72();
@@ -13413,11 +13395,7 @@ describe("config section env overrides (round 72)", () => {
               inngestBaseUrl: base.inngestBaseUrl,
             } as unknown as IntegrationsConfig;
             const analytics = trimmed72(input.analyticsRaw);
-            if (
-              input.mode === "self-hosted" &&
-              !analytics &&
-              input.vercel !== "1"
-            ) {
+            if (input.mode === "self-hosted" && !analytics) {
               expected.analytics = "none";
             }
             for (const [envName, key] of cspEntries72) {
@@ -13460,12 +13438,9 @@ describe("config section env overrides (round 72)", () => {
       ),
       { numRuns: NUM_RUNS },
     );
-    // `VERCEL` is compared raw: " 1" does not suppress the self-hosted
-    // analytics default, but "1" does.
     withEnvs72(
       {
         REQUO_ANALYTICS: undefined,
-        VERCEL: " 1",
         REQUO_CSP_SCRIPT_SRC: undefined,
         REQUO_CSP_CONNECT_SRC: undefined,
         REQUO_CSP_FRAME_SRC: undefined,
@@ -13482,27 +13457,6 @@ describe("config section env overrides (round 72)", () => {
         );
         expect(result.analytics).toBe("none");
         expect(result.oauth.providers).toEqual([]);
-      },
-    );
-    withEnvs72(
-      {
-        REQUO_ANALYTICS: undefined,
-        VERCEL: "1",
-        REQUO_CSP_SCRIPT_SRC: undefined,
-        REQUO_CSP_CONNECT_SRC: undefined,
-        REQUO_CSP_FRAME_SRC: undefined,
-        REQUO_CSP_STYLE_SRC: undefined,
-        REQUO_CSP_IMG_SRC: undefined,
-        AUTH_SOCIAL_PROVIDERS: undefined,
-        INNGEST_APP_ID: undefined,
-        INNGEST_BASE_URL: undefined,
-      },
-      () => {
-        const result = applyIntegrationsEnvOverrides(
-          integrationsBase72(),
-          "self-hosted",
-        );
-        expect(result.analytics).toBe("vercel");
       },
     );
   });

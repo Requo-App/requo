@@ -118,14 +118,10 @@ function cspOrigins(name: string, allowedProtocols: string[]): string[] {
   });
 }
 
-const analyticsEnabled =
-  process.env.REQUO_ANALYTICS === "vercel" || process.env.VERCEL === "1";
-
 // Enforced after the report-only pass. New directives and third-party
 // integrations must be observed report-only first; see
 // `docs/security/SECURITY.md` before changing the policy.
 const contentSecurityPolicy = getContentSecurityPolicyHeader("enforce", {
-  analyticsEnabled,
   extra: {
     connectSrc: cspOrigins("REQUO_CSP_CONNECT_SRC", ["https:", "wss:"]),
     frameSrc: cspOrigins("REQUO_CSP_FRAME_SRC", ["https:"]),
@@ -222,7 +218,7 @@ const nextConfig: NextConfig = {
   // Cloudflare Workers prod always uses the supabase storage driver, so
   // the s3/local drivers (and @aws-sdk/client-s3) are dead weight in the
   // single-file OpenNext handler. NEXT_CF_BUILD=1 aliases their specifiers
-  // to throwing stubs; unset (Node/Vercel/self-host) resolves the real drivers.
+  // to throwing stubs; unset (Node/hosting/self-host) resolves the real drivers.
   turbopack: {
     resolveAlias:
       process.env.NEXT_CF_BUILD === "1"
@@ -261,7 +257,7 @@ const nextConfig: NextConfig = {
   },
   experimental: {
     serverActions: {
-      // Stay below Vercel's 4.5 MB request cap while allowing existing
+      // Stay below the 4.5 MB serverless request-body cap while allowing existing
       // 2 MB logo uploads plus form overhead. Inquiry attachments use
       // signed direct-storage uploads via /api/public/inquiry-upload.
       bodySizeLimit: "4mb",
@@ -508,7 +504,7 @@ const nextConfig: NextConfig = {
           },
           {
             key: "Vary",
-            value: "Accept-Encoding, x-vercel-ip-country, cf-ipcountry",
+            value: "Accept-Encoding, cf-ipcountry",
           },
         ],
       },

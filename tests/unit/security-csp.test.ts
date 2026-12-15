@@ -7,12 +7,10 @@ import {
 } from "@/lib/security/csp";
 
 const production: CspOptions = {
-  analyticsEnabled: true,
   isProduction: true,
   turnstileSiteKey: "site-key",
 };
 const development: CspOptions = {
-  analyticsEnabled: true,
   isProduction: false,
 };
 
@@ -62,17 +60,12 @@ describe("content security policy", () => {
     expect(policy).toContain("upgrade-insecure-requests");
   });
 
-  it("allows React eval and the Vercel debug scripts only in development", () => {
+  it("allows React eval and local HMR sockets only in development", () => {
     const policy = buildContentSecurityPolicy(development);
 
     expect(directive(policy, "script-src")).toContain("'unsafe-eval'");
-    expect(directive(policy, "script-src")).toContain(
-      "https://va.vercel-scripts.com",
-    );
-    expect(directive(policy, "connect-src")).toContain(
-      "https://va.vercel-scripts.com",
-    );
     expect(directive(policy, "connect-src")).toContain("ws://127.0.0.1:*");
+    expect(policy).not.toContain("va.vercel-scripts.com");
     expect(policy).not.toContain("upgrade-insecure-requests");
   });
 
@@ -140,11 +133,8 @@ describe("content security policy", () => {
     expect(disabled).not.toContain("challenges.cloudflare.com");
   });
 
-  it("omits Vercel script origins when analytics is disabled", () => {
-    const policy = buildContentSecurityPolicy({
-      ...development,
-      analyticsEnabled: false,
-    });
+  it("never includes external debug script origins", () => {
+    const policy = buildContentSecurityPolicy({ ...development });
     expect(policy).not.toContain("va.vercel-scripts.com");
   });
 

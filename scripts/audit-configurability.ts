@@ -66,7 +66,7 @@ const RULES: Array<{
   },
   {
     name: "vendor name in admin/health UI",
-    pattern: /\b(Polar|PayMongo|Resend|Mailtrap|Brevo|Vercel|Supabase|Cloudflare|Groq|Gemini|NVIDIA)\b/,
+    pattern: /\b(Polar|PayMongo|Resend|Mailtrap|Brevo|Supabase|Cloudflare|Groq|Gemini|NVIDIA)\b/,
     critical: [/^features\/admin\/components\/system\//, /^lib\/admin\/health-checks\.ts$/],
   },
 ];

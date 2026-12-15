@@ -194,7 +194,7 @@ export function log(
     level,
     event,
     service: "requo",
-    environment: process.env.VERCEL_ENV ?? process.env.NODE_ENV ?? "development",
+    environment: process.env.NODE_ENV ?? "development",
     correlationId:
       typeof explicitCorrelationId === "string"
         ? explicitCorrelationId

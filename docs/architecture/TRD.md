@@ -13,9 +13,9 @@ tests define exact behavior.
 | UI | React Server Components by default, client components where interaction requires them; Tailwind CSS 4.2.2, Radix primitives and repository-owned components | [`app/`](../../app/), [`components/`](../../components/), [`DESIGN.md`](../../DESIGN.md) |
 | Data | PostgreSQL, Drizzle ORM 0.45.2, postgres-js; SQL migrations are committed under `drizzle/` | [`lib/db/client.ts`](../../lib/db/client.ts), [`lib/db/schema/`](../../lib/db/schema/), [`drizzle/`](../../drizzle/), [`config/drizzle.config.ts`](../../config/drizzle.config.ts) |
 | Identity | Better Auth 1.7.4 with the Drizzle adapter | [`lib/auth/`](../../lib/auth/), [`auth route`](../../app/api/auth/%5B...all%5D/route.ts) |
-| Async work | Inngest 4.4.0, exposed through `/api/inngest`; Vercel Cron invokes selected route handlers | [`lib/inngest/`](../../lib/inngest/), [`Inngest route`](../../app/api/inngest/route.ts), [`vercel.json`](../../vercel.json) |
+| Async work | Inngest 4.4.0, exposed through `/api/inngest`; wrangler cron triggers invoke selected route handlers | [`lib/inngest/`](../../lib/inngest/), [`Inngest route`](../../app/api/inngest/route.ts), [`wrangler.toml`](../../wrangler.toml) |
 | Storage/realtime | Supabase Storage and authenticated Realtime notification plumbing; Postgres application data uses Drizzle | [`lib/supabase/`](../../lib/supabase/), [`lib/db/`](../../lib/db/) |
-| Billing/email/AI | Polar subscriptions, provider-fallback transactional email, Vercel AI SDK 6.0.276 with a shared model router | [`lib/billing/`](../../lib/billing/), [`lib/email/`](../../lib/email/), [`lib/ai/`](../../lib/ai/) |
+| Billing/email/AI | Polar subscriptions, provider-fallback transactional email, AI SDK 6.0.276 with a shared model router | [`lib/billing/`](../../lib/billing/), [`lib/email/`](../../lib/email/), [`lib/ai/`](../../lib/ai/) |
 | Tests | Vitest, Testing Library, PostgreSQL integration tests, Playwright | [`Vitest config`](../../config/vitest.config.ts), [`Playwright config`](../../config/playwright.config.ts), [`tests/`](../../tests/) |
 
 The lockfile is `package-lock.json`; the repository is a single application,
@@ -204,8 +204,8 @@ business-scoped records managed through `app/api/business/[slug]/analytics/*`.
 `DATABASE_URL`. Schemas are grouped by domain under `lib/db/schema/` and
 re-exported through `index.ts`. `drizzle/` contains sequential SQL migrations
 and the Drizzle journal. Edit schema sources and generate a new migration;
-never rewrite an applied migration. `npm run vercel-build` runs strict
-migrations before the Next.js build and requires `DATABASE_MIGRATION_URL`.
+never rewrite an applied migration. `npm run db:migrate:strict` runs before the new build is promoted and
+requires `DATABASE_MIGRATION_URL`.
 Because the previous deployment keeps serving while that build runs, schema
 changes must stay backward-compatible with the deployed code and destructive
 changes are deferred to a later release.
@@ -328,8 +328,8 @@ business so deletion cannot reset eligibility.
 cron functions from [`lib/inngest/functions/`](../../lib/inngest/functions/).
 These drive qualification, knowledge-file processing,
 reminders, report delivery, follow-ups, expiry, and maintenance work. Selected
-Additional scheduled tasks are exposed as Vercel Cron routes in
-[`vercel.json`](../../vercel.json). Each recurring task has exactly one
+Additional scheduled tasks are exposed as Worker cron routes in
+[`wrangler.toml`](../../wrangler.toml) (`[triggers]`). Each recurring task has exactly one
 scheduler owner; the [scheduler ownership inventory](../operations/SCHEDULER-OWNERSHIP.md)
 records the owner, schedule, re-run safety, and failure visibility for every
 task. Check registrations and provider dashboards for operational state.
@@ -496,7 +496,7 @@ logged locally and, when `NEXT_PUBLIC_SENTRY_DSN` is configured, captured by a
 lazily loaded Sentry browser SDK using Next's error digest as the reference ID.
 Without a DSN the SDK is never downloaded and logging stays on the console. See
 [Observability and correlation IDs](../operations/OBSERVABILITY.md#client-error-boundaries).
-The root layout wires Vercel Analytics and Speed Insights. Server diagnostics
+No third-party analytics scripts are wired into the root layout. Server diagnostics
 use the structured JSON logger and correlation IDs described in
 [Observability and correlation IDs](../operations/OBSERVABILITY.md): request
 boundaries accept or mint an ID, Inngest runs use the run ID, and
@@ -513,9 +513,9 @@ configuration. `.env.example` is the safe name/reference list; never copy
 environment values into documentation. Local development can run Supabase,
 Redis, and the Redis proxy in Docker while the app and Inngest run on the host
 (`npm run dev:local`), or use a hosted Supabase project with `npm run dev`.
-Vercel is
-configured for production branch deployment in `vercel.json`; the build
-command applies strict migrations before `next build`. See
+Cloudflare Workers (via Git-connected Builds) is
+configured for production branch deployment in `wrangler.toml`; strict
+migrations run before the new build is promoted. See
 [Development](../engineering/DEVELOPMENT.md) and
 [Deployment](../operations/DEPLOYMENT.md).
 

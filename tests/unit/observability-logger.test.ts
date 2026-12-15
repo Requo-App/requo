@@ -229,7 +229,7 @@ describe("structured logger", () => {
   });
 
   it("preserves environment and correlation IDs when serialization fails", () => {
-    vi.stubEnv("VERCEL_ENV", "preview");
+    vi.stubEnv("NODE_ENV", "preview");
     const info = vi.spyOn(console, "info").mockImplementation(() => {});
 
     runWithCorrelationId("ambient", () => {

@@ -21,7 +21,7 @@ export const legalConfig = {
   address: envValue("REQUO_LEGAL_ADDRESS", "Lucena City, Quezon, Philippines"),
   country: envValue("REQUO_LEGAL_COUNTRY", "Philippines"),
   effectiveDate: envValue("REQUO_LEGAL_EFFECTIVE_DATE", "October 28, 2026"),
-  hostingProvider: envValue("REQUO_HOSTING_PROVIDER", "Vercel"),
+  hostingProvider: envValue("REQUO_HOSTING_PROVIDER", "Cloudflare"),
   storageProvider: envValue("REQUO_STORAGE_PROVIDER", "Supabase"),
   paymentProvider: envValue("REQUO_PAYMENT_PROVIDER", "Polar"),
   governingLaw: envValue(

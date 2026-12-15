@@ -16,7 +16,7 @@ import type {
 
 // Cloudflare-build stand-in for the s3/local drivers. Reachable only when
 // next.config.ts aliases those specifiers here (NEXT_CF_BUILD=1); Node,
-// Vercel, and self-host builds always load the real drivers.
+// Node builds always load the real drivers.
 abstract class UnavailableObjectStorage implements ObjectStorage {
   abstract readonly driver: StorageDriver;
 

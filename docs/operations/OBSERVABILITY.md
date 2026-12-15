@@ -60,7 +60,7 @@ minified.
 |---|---|---|
 | AI Agent and Assistant chat routes | `x-correlation-id`, then `x-request-id`, else `req_*` | `x-correlation-id` response header |
 | Polar webhook | same request-header rule | `x-correlation-id` response header |
-| Vercel cron routes | same request-header rule | `x-correlation-id` response header |
+| Worker cron routes | same request-header rule | `x-correlation-id` response header |
 | Inngest function or step | `inngest_<runId>` for the whole run | Inngest run dashboard |
 | Email sent outside a request scope | new `email_*`, reused when one exists | None; use the logged `idempotencyKey` and `emailOutboxId` |
 
@@ -74,7 +74,7 @@ calls. AI fallback routing events reuse the request correlation ID and mint an
 
 ## Following a failure
 
-1. Start with the provider surface: a non-2xx Vercel cron run, a failed Inngest
+1. Start with the provider surface: a non-2xx cron run, a failed Inngest
    run, or a Polar webhook delivery.
 2. Use its path, function ID, run ID, or the response's `x-correlation-id` to
    search application logs for the matching `correlationId`. Inngest logs also
@@ -118,7 +118,7 @@ calls. AI fallback routing events reuse the request correlation ID and mint an
   the first boundary failure, is disabled without `NEXT_PUBLIC_SENTRY_DSN`, and
   does not upload source maps.
 - There is no OpenTelemetry/distributed-trace export, log drain, alert route, or
-  dashboard checked into this repository. Provider dashboards (Vercel, Inngest,
+  dashboard checked into this repository. Provider dashboards (Cloudflare, Inngest,
   Polar, email, AI) remain authoritative for external health and quotas.
 - Correlation IDs are for diagnosis only. Do not use them for authorization,
   idempotency, or billing decisions.

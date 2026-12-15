@@ -44,7 +44,7 @@ type UploadResponse = {
 /**
  * Uploads an inquiry attachment straight to storage.
  *
- * The file never travels through the inquiry server action: a Vercel
+ * The file never travels through the inquiry server action: a hosting
  * Function rejects any request body above 4.5 MB before Next.js sees it,
  * so the action could not carry the 25 MB / 50 MB plan limits. The browser
  * uploads to a signed storage URL instead, and the form carries only the

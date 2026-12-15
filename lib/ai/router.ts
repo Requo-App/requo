@@ -27,7 +27,7 @@ import type {
 } from "@/lib/ai/types";
 
 // ---------------------------------------------------------------------------
-// AI Provider + Model Fallback Router — Vercel AI SDK
+// AI Provider + Model Fallback Router — AI SDK
 //
 // Profile-driven selection (see lib/ai/routing-profiles.ts) plus a fallback
 // chain that advances through every candidate. Both entry points run through

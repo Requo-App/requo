@@ -20,7 +20,7 @@ export function collectErrorText(error: unknown): string {
       nested += ` ${errWithBody.body}`;
     }
 
-    // Vercel AI SDK errors include responseBody and data.message
+    // AI SDK errors include responseBody and data.message
     if (typeof errWithBody.responseBody === "string") {
       nested += ` ${errWithBody.responseBody}`;
     }

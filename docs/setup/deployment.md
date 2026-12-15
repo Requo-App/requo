@@ -14,8 +14,8 @@ Production runs on Cloudflare Workers (OpenNext) since 2026-12-15; see
 `main` deploys, and preview deployments are disabled in the Cloudflare
 Builds settings (see [Cloudflare Git-connected
 Builds](#cloudflare-git-connected-builds)), so pushes to any other branch
-or PRs deploy nothing. The Vercel project is retained as a rollback target
-only — see [Rollback to Vercel](#rollback-to-vercel).
+or PRs deploy nothing. Rollback uses Cloudflare Worker version rollback —
+see [Rollback](#rollback).
 
 ## Production topology (Cloudflare Workers)
 
@@ -28,9 +28,8 @@ for rationale; this section is the operational summary.
   Deploying the config creates/manages the DNS records for those hostnames.
 - The `workers.dev` route is also enabled (`workers_dev = true`) and serves
   the same Worker; it was used for smoke checks before cutover.
-- The Vercel project is retained as a rollback target only (see
-  [Rollback to Vercel](#rollback-to-vercel)); it no longer serves production
-  traffic. `vercel.json` is kept for that rollback.
+- Rollback is by Worker version (see [Rollback](#rollback)); Cloudflare
+  retains previous production versions for instant rollback.
 - Deploys run through Cloudflare's Git-connected Builds from `main`, not
   GitHub Actions (`.github/workflows/cloudflare-workers.yml` only verifies
   that the OpenNext bundle builds and fits the size limit).
@@ -110,7 +109,6 @@ npx wrangler secret bulk prod.env
 - `NEXT_PUBLIC_BETTER_AUTH_URL`
 - `NEXT_PUBLIC_TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY` (set both to enable auth bot protection)
 - `ADMIN_EMAILS`
-- `VERCEL_URL`
 - `RESEND_API_KEY`
 - `MAILTRAP_API_TOKEN`
 - `BREVO_API_KEY`
@@ -162,7 +160,7 @@ the app has no time-based ISR and content changes via deploys. See the
 ## Scheduled jobs (cron triggers)
 
 The five daily `/api/cron/*` jobs run on wrangler cron triggers
-(`[triggers]` in `wrangler.toml`), formerly the `vercel.json` crons:
+(`[triggers]` in `wrangler.toml`), which is the schedule source of truth:
 
 - `0 1 * * *` — `/api/cron/expire-quotes`
 - `0 2 * * *` — `/api/cron/expire-subscriptions`
@@ -171,9 +169,7 @@ The five daily `/api/cron/*` jobs run on wrangler cron triggers
 - `0 5 * * *` — `/api/cron/cleanup-inquiry-uploads`
 
 Handlers authenticate with `CRON_SECRET`, provided as a Worker runtime
-secret. `vercel.json` (including its copy of these crons) is retained only
-so the rollback deployment keeps working; do not edit it as the production
-schedule.
+secret.
 
 ## Inngest Checklist
 
@@ -192,7 +188,6 @@ schedule.
 - Set `BETTER_AUTH_URL` to the canonical public app origin.
 - Set `NEXT_PUBLIC_BETTER_AUTH_URL` only if you need an explicit browser-facing auth route override.
 - Keep preview and production origins aligned with Better Auth trusted origins.
-- `VERCEL_URL` is only set on the retained Vercel rollback deployment; there it can allow preview-origin requests. It is not set on Cloudflare Workers.
 - Add provider credentials only for the OAuth providers you want to expose:
   - `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`
   - Configure transactional email for optional magic-link sign-in.
@@ -306,7 +301,7 @@ sites; in-app/push equivalents remain authoritative.
   - `POLAR_BUSINESS_PRODUCT_ID`
   - `POLAR_BUSINESS_YEARLY_PRODUCT_ID`
 - Add a fixed price in each supported currency (USD, PHP, GBP, CAD, AUD, EUR, NZD, SGD, AED, INR, ZAR) to all four Polar products, and set the organization's default presentment currency to USD. The price table, country mapping, and tax behavior are in `docs/setup/billing.md`.
-- `/pricing` uses the `x-vercel-ip-country` request header to show local prices. That header was set by Vercel (now only on the rollback deployment); on Cloudflare Workers or another host, set the same header in a proxy or the page falls back to USD. Polar still selects the checkout currency from the forwarded customer IP.
+- `/pricing` uses the `cf-ipcountry` request header (set by Cloudflare) to show local prices. On a self-hosted deployment without that header the page falls back to USD, unless a proxy sets `cf-ipcountry` (or `GEO_COUNTRY_HEADER` names another header). Polar still selects the checkout currency from the forwarded customer IP.
 - Point webhooks at:
   - `/api/billing/polar/webhook`
 - Subscribe the webhook to subscription.* and order.* events (see `docs/setup/billing.md` for the full list). Refunds happen in the Polar customer portal; refund.* events fall through as `ignored` post-refactor.
@@ -349,7 +344,7 @@ networks, not server time.
   non-GET, and `private`/`no-store`/`Set-Cookie` responses. Measured
   in WSL (loopback): `/` 230,222B gzip → 107,924B brotli; `/pricing`
   287,024B → 93,489B (cache hits ~2ms locally); `/login` bypassed
-  untouched. It forwards `x-vercel-ip-country`/`cf-ipcountry` to the
+  untouched. It forwards `cf-ipcountry` to the
   origin and keys its cache by country, so each country's display
   currency on `/pricing` is cached separately.
 - Prefer a CDN/front proxy with brotli + cache where available; the
@@ -373,24 +368,20 @@ After a production deploy (and before trusting it):
   `populateCache remote` step, with no sourcemap-size failure
   (`--upload-source-maps=false`).
 
-## Rollback to Vercel
+## Rollback
 
-The Vercel project is kept only as a rollback target — do not delete it or
-its production env while the Worker is the production path.
+Production rollback is a Cloudflare Worker version rollback — the previous
+production version stays deployable; no DNS changes are involved (the
+custom-domain routes stay attached to the Worker).
 
-1. Remove the custom-domain routes: delete the `routes` entries for
-   `requo.app` and `www.requo.app` from `wrangler.toml` (or remove the
-   custom domains in the dashboard) and redeploy the Worker, so it stops
-   claiming those hostnames.
-2. Restore the apex and `www` DNS records to point at the retained Vercel
-   project, using the target values shown in that project's domain
-   settings. (While the custom-domain routes exist they manage these
-   records; after step 1 you recreate them by hand.)
-3. Verify `https://requo.app` and `https://requo.app/login` return 200 from
-   Vercel, and that the `vercel.json` cron schedule is live again there.
-4. Leave the Worker deployed but unrouted until the rollback is confirmed;
-   do not re-add the routes until the Workers issue is fixed and
-   [Verification after deploy](#verification-after-deploy) passes again.
+1. Cloudflare dashboard → Workers → `requo` → Deployments: roll back to the
+   previous production version (or run `npx wrangler rollback` with the
+   requo-account credentials).
+2. Verify `https://requo.app` and `https://requo.app/login` return 200 and
+   Worker Logs show no new errors for the rolled-back version.
+3. Fix forward on `main` (revert the offending change if needed) and let the
+   next production deploy supersede the rollback; do not leave a rolled-back
+   version serving indefinitely without a tracked follow-up.
 
 ## Self-hosted deployments
 

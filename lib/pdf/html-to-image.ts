@@ -17,7 +17,7 @@ type RenderHtmlPageElementToPngInput = {
  * The Browser Run binding on Workers, if one is configured. Mirrors the
  * defensive `getCloudflareContext()` pattern in `lib/db/client.ts`: the
  * getter throws outside a Worker request, so resolve in try/catch and
- * fall back to the Playwright path on Node hosts (self-host/Vercel/dev).
+ * fall back to the Playwright path on Node hosts (self-host/dev).
  */
 function resolveBrowserBinding(): { fetch: typeof fetch } | undefined {
   try {

@@ -19,8 +19,8 @@ UI and needs no Polar credentials. See
   production topology, bindings, and rollback procedure.
 - `wrangler.toml` cron triggers schedule the quote-expiry, subscription-
   expiry, token-log-cleanup, approval-expiry, and inquiry-upload-cleanup
-  route handlers daily. `vercel.json` (Git deploy gate + cron schedule)
-  is retained only for the Vercel rollback path.
+  route handlers daily. `wrangler.toml` cron triggers are the schedule
+  source of truth in production.
 - PostgreSQL is the application database. Supabase provides storage and
   Realtime integrations. Inngest handles registered event-driven and cron
   functions through `/api/inngest`.
@@ -29,8 +29,8 @@ UI and needs no Polar credentials. See
 
 ## Build and migrations
 
-`npm run build` runs `next build`. `package.json` defines `vercel-build` (the rollback build path) as
-`npm run db:migrate:strict && next build`; strict migration mode requires
+`npm run build` runs `next build`. `npm run db:migrate:strict` runs before the new build is promoted in the
+deploy pipeline; strict migration mode requires
 `DATABASE_MIGRATION_URL` and rejects the pooler port. Keep application runtime
 `DATABASE_URL` separate from the direct migration connection where required.
 Never edit committed migrations. Verify the selected target and migration
@@ -61,6 +61,6 @@ Worker Logs are enabled in `wrangler.toml` (`[observability]`). See
 [Observability and correlation IDs](OBSERVABILITY.md) for the fields, sources,
 and diagnosis steps. The repository does not configure a log drain or alert
 routing, and does not document a general distributed tracing setup. The
-Vercel rollback procedure is documented in
-[Deployment Setup](../setup/deployment.md#rollback-to-vercel). For provider-specific steps, see
+Worker rollback procedure is documented in
+[Deployment Setup](../setup/deployment.md#rollback). For provider-specific steps, see
 [`docs/setup/`](../README.md#setup-guides).

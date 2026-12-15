@@ -177,7 +177,7 @@ export const expireAgentSessionsCron = inngest.createFunction(
 /**
  * Repairs knowledge rows whose embedding is `null`.
  *
- * Inngest rather than Vercel Cron: this makes outbound provider calls, is
+ * Inngest rather than the cron routes: this makes outbound provider calls, is
  * rate-limit prone, and needs both per-step retries and a concurrency guard —
  * unlike the simple UPDATE-only crons that were migrated to `/api/cron/*`.
  * `concurrency: { limit: 1 }` stops an hourly run from overlapping a slow one.

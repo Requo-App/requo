@@ -109,7 +109,7 @@ describe("withRequestCorrelation", () => {
           status: 202,
           headers: { "content-type": "application/json" },
         }),
-      { scheduler: "vercel-cron" },
+      { scheduler: "worker-cron" },
     );
 
     expect(response.headers.get(CORRELATION_ID_HEADER)).toBe("caller-supplied");
@@ -123,7 +123,7 @@ describe("withRequestCorrelation", () => {
         expect.objectContaining({
           event: "cleanup.started",
           correlationId: "caller-supplied",
-          scheduler: "vercel-cron",
+          scheduler: "worker-cron",
           method: "POST",
         }),
         expect.objectContaining({
