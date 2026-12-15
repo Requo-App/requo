@@ -195,7 +195,7 @@ const nextConfig: NextConfig = {
   // App Shell (static + cached content) instead of a full per-link render.
   // <Link prefetch={true}> additionally resolves per-link runtime data
   // (params/searchParams). Requires cacheComponents.
-  partialPrefetching: true,
+  partialPrefetching: process.env.NEXT_PPREFETCH_OFF !== "1",
   // Populate entries here only when `ANALYZE=true npm run build` shows a measurable
   // bundle-size win for a specific package. Keep the block present and documented so
   // future wins (e.g., barrel-heavy icon libraries) have a clear home.

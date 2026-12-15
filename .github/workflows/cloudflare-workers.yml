@@ -21,6 +21,7 @@ jobs:
       NEXT_PUBLIC_SUPABASE_URL: http://localhost:54321
       NEXT_PUBLIC_SUPABASE_ANON_KEY: test-anon-key
       SUPABASE_SERVICE_ROLE_KEY: test-service-key
+      NEXT_PPREFETCH_OFF: "1"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -28,6 +29,5 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
-      - run: npx next build --webpack
-      - run: npx opennextjs-cloudflare build --skip-next-build
+      - run: npx opennextjs-cloudflare build
       - run: npx wrangler deploy --dry-run --outdir /tmp/wrangler-out 2>&1 | grep -E "Total Upload|ERROR" || true
