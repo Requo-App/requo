@@ -297,7 +297,11 @@ const nextConfig: NextConfig = {
     },
     // Inlining critical CSS pays off for production first paint, but in dev it
     // re-serializes the stylesheet into the HTML on every update.
-    inlineCss: isProduction,
+    // Workers builds opt out: inlined CSS lands in every route's
+    // client-reference manifest (~94% of each manifest), which OpenNext
+    // inlines into the Worker and blows the 64 MiB size limit. CSS then
+    // loads as a normal stylesheet from static assets instead.
+    inlineCss: isProduction && process.env.NEXT_INLINE_CSS_OFF !== "1",
     // Expose the instant-navigation testing API only in dedicated test builds
     // (`EXPOSE_TESTING_API=1 npm run build`), for Playwright `instant()`
     // assertions against `next start`. Dev exposes it automatically. Must live

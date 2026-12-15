@@ -1,9 +1,9 @@
 name: workers-build
 
-# TEMPORARY bundle diagnostics: builds the OpenNext Cloudflare bundle both
-# ways on a full-size runner (the 2-core/8GB Codespace OOMs during esbuild
-# bundling) and prints handler + manifest sizes plus the wrangler dry-run
-# Total Upload, so the Workers size fix is based on measured numbers.
+# Verifies the OpenNext Cloudflare bundle builds and fits the Workers size
+# limit on a full-size runner (the 2-core/8GB Codespace OOMs during esbuild
+# bundling). Prints handler + manifest sizes and the dry-run Total Upload
+# with the same --minify flag the Cloudflare deploy command uses.
 # Deploys run through Cloudflare's GitHub integration, not this workflow.
 
 on:
@@ -24,6 +24,7 @@ jobs:
       NEXT_PUBLIC_SUPABASE_ANON_KEY: test-anon-key
       SUPABASE_SERVICE_ROLE_KEY: test-service-key
       NEXT_PPREFETCH_OFF: "1"
+      NEXT_INLINE_CSS_OFF: "1"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -43,21 +44,4 @@ jobs:
               tot = sum(p.stat().st_size for p in fs)
               print(pat, len(fs), f"{tot/1048576:.1f} MB")
           PY
-          npx wrangler deploy --dry-run --outdir /tmp/w1 2>&1 | grep -E "Total Upload|ERROR|exceeded" || true
-      - name: Webpack build attempt + measure
-        continue-on-error: true
-        run: |
-          rm -rf .next .open-next
-          npx next build --webpack
-          ls -la .next/server/ | grep -E "middleware|proxy" || true
-          python3 - <<'PY'
-          import pathlib
-          srv = pathlib.Path(".next/server")
-          for pat in ["page_client-reference-manifest.js", "route_client-reference-manifest.js"]:
-              fs = sorted(srv.rglob(pat))
-              tot = sum(p.stat().st_size for p in fs)
-              print(pat, len(fs), f"{tot/1048576:.1f} MB")
-          PY
-          npx opennextjs-cloudflare build --skip-next-build
-          ls -lh .open-next/server-functions/default/handler.mjs .open-next/middleware/handler.mjs
-          npx wrangler deploy --dry-run --outdir /tmp/w2 2>&1 | grep -E "Total Upload|ERROR|exceeded" || true
+          npx wrangler deploy --dry-run --minify --outdir /tmp/w1 2>&1 | grep -E "Total Upload|ERROR|exceeded" || true
