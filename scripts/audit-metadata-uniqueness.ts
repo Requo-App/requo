@@ -1,4 +1,4 @@
-#!/usr/bin/env vpx
+#!/usr/bin/env tsx
 /**
  * Audit: metadata title/description uniqueness on static public pages
  *

@@ -1,4 +1,4 @@
-#!/usr/bin/env vpx
+#!/usr/bin/env tsx
 /**
  * Audit: status colour comes from the shared tone vocabulary.
  *
