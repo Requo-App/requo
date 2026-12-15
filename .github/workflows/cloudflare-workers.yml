@@ -25,6 +25,7 @@ jobs:
       SUPABASE_SERVICE_ROLE_KEY: test-service-key
       NEXT_PPREFETCH_OFF: "1"
       NEXT_INLINE_CSS_OFF: "1"
+      NEXT_CF_BUILD: "1"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
