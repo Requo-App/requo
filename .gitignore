@@ -17,7 +17,7 @@
 /screenshots/
 # tests/screenshots/ is tracked: `npm run screenshots`
 # (native Windows capture) regenerates the README assets in
-# public/screenshots/ from seed data; `npm run screenshots:fallback` is the
+# docs/assets/screenshots/ from seed data; `npm run screenshots:fallback` is the
 # portable Playwright path.
 # Generated test reports — regenerated on every run, and Playwright's JSON reporter even
 # serializes process.env (secrets) into its metadata. Never track them.

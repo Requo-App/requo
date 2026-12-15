@@ -40,13 +40,13 @@ defaults to Cloud for backward compatibility.
 
 ## Screenshots
 
-![Requo landing page and dashboard preview](public/screenshots/landing.png)
+![Requo landing page and dashboard preview](docs/assets/screenshots/landing.png)
 
 | Business dashboard | Inquiries inbox |
 | --- | --- |
-| ![Business dashboard with analytics and priority queue](public/screenshots/dashboard-home.png) | ![Inquiries inbox with status tracking](public/screenshots/inquiries.png) |
+| ![Business dashboard with analytics and priority queue](docs/assets/screenshots/dashboard-home.png) | ![Inquiries inbox with status tracking](docs/assets/screenshots/inquiries.png) |
 
-![Customer-facing public quote page with accept and sign](public/screenshots/public-quote.png)
+![Customer-facing public quote page with accept and sign](docs/assets/screenshots/public-quote.png)
 
 ## Who It's For
 

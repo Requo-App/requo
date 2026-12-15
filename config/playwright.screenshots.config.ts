@@ -17,7 +17,7 @@ import { defineConfig, devices } from "@playwright/test";
  * `npm run screenshots:fallback` works from a clean checkout (needs Docker
  * for the local database — see docs/setup/local.md).
  *
- * Screenshots land in public/screenshots/ via explicit paths in
+ * Screenshots land in docs/assets/screenshots/ via explicit paths in
  * tests/screenshots/*.spec.ts.
  */
 const rootDir = path.resolve(__dirname, "..");
