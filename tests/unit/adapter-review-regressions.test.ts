@@ -55,7 +55,7 @@ describe("billing provider selection", () => {
 
 it("does not trust fallback geo headers when a custom header is configured", async () => {
   vi.stubEnv("GEO_COUNTRY_HEADER", "x-trusted-country");
-  mocks.headers = new Headers({ "cf-ipcountry": "PH", "x-vercel-ip-country": "PH" });
+  mocks.headers = new Headers({ "cf-ipcountry": "PH" });
   const { detectVisitorCountry, detectDisplayCurrency } = await import("@/lib/billing/region");
   expect(await detectVisitorCountry()).toBeNull();
   expect(await detectDisplayCurrency()).toBe("USD");

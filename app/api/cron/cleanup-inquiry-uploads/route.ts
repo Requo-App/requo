@@ -4,7 +4,7 @@ import { makeCronRoute } from "@/lib/security/cron";
 export const maxDuration = 30;
 
 /**
- * Vercel Cron: Remove inquiry attachment uploads that were never attached
+ * Worker cron (wrangler trigger): Remove inquiry attachment uploads that were never attached
  * to an inquiry.
  *
  * Runs daily at 05:00 UTC. A visitor who uploads a file and then abandons

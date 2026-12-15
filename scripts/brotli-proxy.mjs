@@ -12,7 +12,7 @@
  * `public, s-maxage=60` policy in `next.config.ts` (its only per-request
  * variance is the geo display currency; Next does not emit geo `Vary`
  * values on this route, verified live). This proxy forwards the geo
- * country headers (`x-vercel-ip-country` / `cf-ipcountry`) to the origin
+ * country headers (`cf-ipcountry`) to the origin
  * and keys its cache by normalized country, so each country's display
  * currency is cached separately for up to 60s (display-only; checkout
  * recalculates from the visitor IP).
@@ -39,7 +39,7 @@
  * In production, prefer terminating brotli at the CDN/reverse proxy and
  * keep this as the self-host fallback. Termination decision and
  * measured numbers: docs/setup/deployment.md, "Response Compression
- * (Brotli)". On Vercel the edge terminates compression — do not run
+ * (Brotli)". In hosted deployments the edge terminates compression — do not run
  * this proxy there.
  */
 import { createServer } from "node:http";
@@ -60,7 +60,7 @@ const COMPRESSIBLE = [
   "image/svg+xml",
 ];
 
-const GEO_COUNTRY_HEADERS = ["x-vercel-ip-country", "cf-ipcountry"];
+const GEO_COUNTRY_HEADERS = ["cf-ipcountry"];
 
 function normalizedCountry(value) {
   const raw = Array.isArray(value) ? value[0] : value;
@@ -161,7 +161,7 @@ export function createBrotliProxy(cache = createCache(), origin = ORIGIN) {
             "content-type": hit.contentType,
             "content-encoding": "br",
             "content-length": hit.body.length,
-            "vary": "Accept-Encoding, x-vercel-ip-country, cf-ipcountry",
+            "vary": "Accept-Encoding, cf-ipcountry",
             "x-brotli-cache": "hit",
           });
           res.end(hit.body);
@@ -185,7 +185,7 @@ export function createBrotliProxy(cache = createCache(), origin = ORIGIN) {
             "content-type": headers["content-type"] ?? "text/html; charset=utf-8",
             "content-encoding": "br",
             "content-length": compressed.length,
-            "vary": "Accept-Encoding, x-vercel-ip-country, cf-ipcountry",
+            "vary": "Accept-Encoding, cf-ipcountry",
             "x-brotli-cache": "miss",
           });
           res.end(compressed);

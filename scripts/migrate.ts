@@ -5,7 +5,8 @@
  *
  * Used in:
  * - Local development: `npm run db:migrate`
- * - Production (Vercel): runs as part of `vercel-build` before `next build`
+ * - Production deploys: `npm run db:migrate:strict` runs before the new
+ *   build is promoted (see docs/setup/deployment.md)
  *
  * Connection priority: DATABASE_MIGRATION_URL > DATABASE_URL
  * The migration URL should be a DIRECT connection (not pooler) for DDL safety.

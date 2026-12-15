@@ -2,7 +2,7 @@
  * Public inquiry attachment contract.
  *
  * Attachments are uploaded **directly to storage** through a signed upload
- * URL, not through the inquiry server action. A Vercel Function rejects
+ * URL, not through the inquiry server action. A hosting runtime rejects
  * any request body above 4.5 MB with `413 FUNCTION_PAYLOAD_TOO_LARGE`
  * before Next.js ever sees it, so a file inside the action's `FormData` can
  * never reach the advertised 25 MB / 50 MB plan limits. Sending the file

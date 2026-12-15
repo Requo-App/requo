@@ -30,7 +30,7 @@ import { getObjectStorage } from "@/lib/storage";
  * Issues a signed upload URL for a public inquiry attachment.
  *
  * The file itself goes straight to storage, so it never passes through a
- * function request body (Vercel caps those at 4.5 MB). The signed URL is
+ * function request body (hosting caps those at 4.5 MB). The signed URL is
  * scoped to one path, and the returned token is what binds the upload to
  * this business when the inquiry is submitted.
  */

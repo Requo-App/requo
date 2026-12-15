@@ -71,10 +71,10 @@ const subprocessors: Subprocessor[] = [
     policyLabel: "Privacy Policy",
   },
   {
-    name: "Vercel",
-    purpose: "Hosting and deployment",
-    dataLocation: "United States",
-    policyUrl: "https://vercel.com/legal/privacy-policy",
+    name: "Cloudflare",
+    purpose: "Hosting (Workers) and DNS",
+    dataLocation: "Global",
+    policyUrl: "https://www.cloudflare.com/privacypolicy/",
     policyLabel: "Privacy Policy",
   },
 ];

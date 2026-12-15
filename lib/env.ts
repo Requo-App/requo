@@ -66,7 +66,6 @@ const envSchema = z.object({
   TURNSTILE_SECRET_KEY: emptyToUndefined(z.string().min(1)),
   APP_TOKEN_HASH_SECRET: emptyToUndefined(z.string().min(32)),
   ADMIN_EMAILS: emptyToUndefined(z.string().min(1)),
-  VERCEL_URL: emptyToUndefined(z.string().min(1)),
 
   GOOGLE_CLIENT_ID: emptyToUndefined(z.string().min(1)),
   GOOGLE_CLIENT_SECRET: emptyToUndefined(z.string().min(1)),

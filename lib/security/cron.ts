@@ -7,7 +7,7 @@ import { logWarn } from "@/lib/observability/logger";
 import { withRequestCorrelation } from "@/lib/observability/request";
 
 /**
- * Verifies Vercel Cron `Authorization: Bearer <CRON_SECRET>` using a
+ * Verifies the cron `Authorization: Bearer <CRON_SECRET>` header using a
  * timing-safe comparison. Returns true only when a secret is configured
  * and the header matches exactly. Missing secret fails closed (all requests
  * rejected) so misconfiguration never opens the endpoint.
@@ -33,7 +33,7 @@ export function isAuthorizedCronRequest(request: Request): boolean {
 }
 
 /**
- * Single factory for Vercel Cron GET routes (was copy-pasted 4×).
+ * Single factory for cron GET routes (was copy-pasted 4×).
  * Verifies the cron secret, runs `fn`, returns `{ success: true, ...result }`,
  * and gives every run a correlation ID that is also returned in the response.
  */
@@ -43,10 +43,10 @@ export function makeCronRoute<T extends Record<string, unknown>>(
   return async (request: Request) =>
     withRequestCorrelation(
       request,
-      "vercel_cron",
+      "worker_cron",
       async () => {
         if (!isAuthorizedCronRequest(request)) {
-          logWarn("vercel_cron.unauthorized", {
+          logWarn("worker_cron.unauthorized", {
             path: new URL(request.url).pathname,
           });
           return Response.json({ error: "Unauthorized" }, { status: 401 });
@@ -55,6 +55,6 @@ export function makeCronRoute<T extends Record<string, unknown>>(
         const result = await fn();
         return Response.json({ success: true, ...result });
       },
-      { scheduler: "vercel-cron" },
+      { scheduler: "worker-cron" },
     );
 }

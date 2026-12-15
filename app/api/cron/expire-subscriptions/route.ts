@@ -4,7 +4,7 @@ import { makeCronRoute } from "@/lib/security/cron";
 export const maxDuration = 30;
 
 /**
- * Vercel Cron: Expire canceled subscriptions past their period end, past-due
+ * Worker cron (wrangler trigger): Expire canceled subscriptions past their period end, past-due
  * subscriptions past the grace window, and Pro trials past `trialEndsAt`.
  * Runs daily at 02:00 UTC. Replaces the Inngest `cron-expire-subscriptions` function.
  *

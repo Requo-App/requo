@@ -36,8 +36,8 @@ export type PageMetadataOptions = {
 };
 
 /**
- * Thrown when none of the supported fallback sources (`BETTER_AUTH_URL`,
- * `VERCEL_URL`, or the dev-only `http://localhost:3000` default) can produce
+ * Thrown when none of the supported fallback sources (`BETTER_AUTH_URL` or
+ * the dev-only `http://localhost:3000` default) can produce
  * a usable `metadataBase`. This fails the build rather than letting Next emit
  * relative OG/Twitter URLs that will not resolve.
  */
@@ -58,9 +58,8 @@ function normalizeConfiguredUrl(url: string) {
 /**
  * Resolves the site's `metadataBase` using the documented fallback ladder:
  *
- * 1. `BETTER_AUTH_URL` (production, preview, and explicit local override)
- * 2. `VERCEL_URL` (automatic on preview deploys)
- * 3. `http://localhost:3000` (development only)
+ * 1. `BETTER_AUTH_URL` (production and explicit local override)
+ * 2. `http://localhost:3000` (development only)
  *
  * Throws `MetadataBaseResolutionError` when none of the sources resolves, so
  * that a permanent misconfiguration fails the Next.js build instead of
@@ -73,20 +72,12 @@ export function assertMetadataBaseResolvable(): URL {
     return normalizeConfiguredUrl(betterAuthUrl);
   }
 
-  const vercelUrl = process.env.VERCEL_URL?.trim();
-
-  if (vercelUrl) {
-    return normalizeConfiguredUrl(
-      vercelUrl.startsWith("http") ? vercelUrl : `https://${vercelUrl}`,
-    );
-  }
-
   if (process.env.NODE_ENV === "development") {
     return new URL("http://localhost:3000");
   }
 
   throw new MetadataBaseResolutionError(
-    "Set `BETTER_AUTH_URL` in production or `VERCEL_URL` on preview deploys.",
+    "Set `BETTER_AUTH_URL` in production.",
   );
 }
 

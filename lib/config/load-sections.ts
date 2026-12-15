@@ -179,8 +179,7 @@ export function applyIntegrationsEnvOverrides(
   };
   if (
     deploymentMode === "self-hosted" &&
-    !readEnv("REQUO_ANALYTICS") &&
-    process.env.VERCEL !== "1"
+    !readEnv("REQUO_ANALYTICS")
   ) {
     out.analytics = "none";
   }
@@ -234,7 +233,7 @@ export function applyFeaturesEnvOverrides(
     if (readEnv("REQUO_BILLING_DRIVER") === "none" || !readEnv("REQUO_BILLING_DRIVER")) {
       out.billing = false;
     }
-    if (!readEnv("REQUO_ANALYTICS") && process.env.VERCEL !== "1") {
+    if (!readEnv("REQUO_ANALYTICS")) {
       out.analytics = "none";
     }
     if (readEnv("REQUO_LEGAL_MODE") === undefined) out.legalMode = "external";

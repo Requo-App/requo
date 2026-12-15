@@ -24,7 +24,7 @@ import { getEmbeddingsConfig, getProviderById, isAiProviderConfigured } from "@/
 /**
  * Embedding service for knowledge retrieval.
  *
- * Uses Gemini `gemini-embedding-001` (768 dimensions) through the Vercel AI
+ * Uses Gemini `gemini-embedding-001` (768 dimensions) through the AI
  * SDK. Embeddings are cached by content hash for 24 hours to cut cost and
  * latency. Provider failure is non-fatal: callers receive `null` and must
  * fall back to lexical retrieval.

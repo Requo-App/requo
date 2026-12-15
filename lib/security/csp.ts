@@ -23,8 +23,6 @@ export type CspOptions = {
   sentryDsn?: string | null;
   /** Turnstile site key; when set, the Cloudflare challenge origin is allowed. */
   turnstileSiteKey?: string | null;
-  /** Whether Vercel analytics/speed-insights scripts are rendered. */
-  analyticsEnabled?: boolean;
   /** Operator-supplied extra origins (validated by the loader). */
   extra?: {
     scriptSrc?: string[];
@@ -40,7 +38,6 @@ export type CspOptions = {
 // enabling the integration after a build cannot leave the widget blocked by a
 // stale policy; the widget only loads when both keys are configured.
 const TURNSTILE_ORIGIN = "https://challenges.cloudflare.com";
-const VERCEL_SCRIPTS_ORIGIN = "https://va.vercel-scripts.com";
 
 function unique(values: Array<string | null | undefined>): string[] {
   return Array.from(
@@ -80,20 +77,14 @@ function buildDirectives(options: CspOptions): string[] {
   );
   const sentryOrigin = parseOrigin(options.sentryDsn);
   const turnstileEnabled = Boolean(options.turnstileSiteKey);
-  const analyticsEnabled = Boolean(options.analyticsEnabled);
   const extra = options.extra ?? {};
 
-  // React's development build uses eval for enhanced stack traces. Next's dev
-  // server also loads the Vercel analytics/speed-insights debug scripts from
-  // va.vercel-scripts.com and opens a same-host HMR socket.
-  const developmentScriptOrigins =
-    !isProduction && analyticsEnabled ? [VERCEL_SCRIPTS_ORIGIN] : [];
-  const developmentConnectOrigins =
-    !isProduction && analyticsEnabled
-      ? [VERCEL_SCRIPTS_ORIGIN, "ws://127.0.0.1:*", "ws://localhost:*"]
-      : !isProduction
-        ? ["ws://127.0.0.1:*", "ws://localhost:*"]
-        : [];
+  // React's development build uses eval for enhanced stack traces, and
+  // Next's dev server opens a same-host HMR socket.
+  const developmentScriptOrigins: string[] = [];
+  const developmentConnectOrigins = !isProduction
+    ? ["ws://127.0.0.1:*", "ws://localhost:*"]
+    : [];
 
   const directives: Array<[string, string[]]> = [
     ["default-src", ["'self'"]],

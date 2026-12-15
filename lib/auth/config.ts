@@ -47,10 +47,6 @@ function getCookieDomain(): string {
   }
 }
 
-function getTrustedVercelOrigin(value: string) {
-  return toOrigin(value.startsWith("http") ? value : `https://${value}`);
-}
-
 /**
  * Protocol of the configured base URL.
  *
@@ -74,18 +70,6 @@ function buildTrustedOrigins() {
 
   if (env.NEXT_PUBLIC_BETTER_AUTH_URL) {
     origins.add(toOrigin(env.NEXT_PUBLIC_BETTER_AUTH_URL));
-  }
-
-  if (env.VERCEL_URL) {
-    origins.add(getTrustedVercelOrigin(env.VERCEL_URL));
-  }
-
-  // Vercel auto-sets VERCEL_BRANCH_URL and VERCEL_PROJECT_PRODUCTION_URL
-  if (process.env.VERCEL_BRANCH_URL) {
-    origins.add(getTrustedVercelOrigin(process.env.VERCEL_BRANCH_URL));
-  }
-  if (process.env.VERCEL_PROJECT_PRODUCTION_URL) {
-    origins.add(getTrustedVercelOrigin(process.env.VERCEL_PROJECT_PRODUCTION_URL));
   }
 
   // Localhost aliases apply whenever a localhost-family origin is

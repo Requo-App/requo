@@ -12,7 +12,7 @@ import { z } from "zod";
 
 export const deploymentModes = ["cloud", "self-hosted"] as const;
 export const legalModes = ["requo", "generic", "external"] as const;
-export const analyticsIntegrations = ["none", "vercel"] as const;
+export const analyticsIntegrations = ["none"] as const;
 export const brandFonts = ["apfel", "none", "custom"] as const;
 
 export const quotaDimensions = ["rpm", "rpd", "tpm", "tpd"] as const;

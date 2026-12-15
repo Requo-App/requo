@@ -19,7 +19,7 @@ export type AiTaskType = (typeof aiTaskTypes)[number];
 // AI Types — shared type definitions for the AI layer
 //
 // These types are used by the router, pipeline, surface service, and
-// consuming features. The Vercel AI SDK handles provider communication;
+// consuming features. The AI SDK handles provider communication;
 // these types normalize the interface for internal app logic.
 // ---------------------------------------------------------------------------
 

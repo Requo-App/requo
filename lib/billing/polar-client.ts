@@ -58,7 +58,7 @@ export function resolveClientIp(request: Request): string | null {
 }
 
 export function resolveAppOrigin(fallbackUrl?: string): string | null {
-  const candidates = [env.BETTER_AUTH_URL, env.NEXT_PUBLIC_APP_URL, env.VERCEL_URL];
+  const candidates = [env.BETTER_AUTH_URL, env.NEXT_PUBLIC_APP_URL];
   for (const candidate of candidates) {
     if (!candidate) continue;
     const value = candidate.startsWith("http") ? candidate : `https://${candidate}`;

@@ -34,7 +34,6 @@ const CONFIG_ENV_KEYS = [
   "AI_ROUTING_PROFILES",
   "AI_PROVIDERS",
   "AI_INCLUDE_LEGACY_CUSTOM",
-  "VERCEL",
 ];
 
 describe("configuration loader", () => {

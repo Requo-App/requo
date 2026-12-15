@@ -18,7 +18,7 @@ type Db = ReturnType<typeof drizzle<typeof schema>>;
  * only reach the database through the Hyperdrive binding there. The
  * Cloudflare adapter is a devDependency whose context getter throws outside
  * a Worker request, so resolve defensively and fall back to DATABASE_URL on
- * Node hosts (Vercel, self-hosted Docker, scripts, tests).
+ * Node hosts (self-hosted Docker, scripts, tests).
  */
 function resolveDatabaseConnection(): { url: string; viaHyperdrive: boolean } {
   try {

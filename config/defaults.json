@@ -38,7 +38,7 @@
       "governingLaw": "The laws of the Republic of the Philippines",
       "venue": "the proper courts of Lucena City, Quezon, Philippines",
       "effectiveDate": "October 28, 2026",
-      "hostingProvider": "Vercel",
+      "hostingProvider": "Cloudflare",
       "storageProvider": "Supabase",
       "paymentProvider": "Polar"
     },
@@ -92,9 +92,9 @@
         "location": "United States"
       },
       {
-        "name": "Vercel",
-        "purpose": "Hosting and analytics",
-        "url": "https://vercel.com",
+        "name": "Cloudflare",
+        "purpose": "Hosting, DNS, and edge",
+        "url": "https://www.cloudflare.com",
         "location": "Global"
       }
     ]
@@ -104,7 +104,7 @@
     "billing": true,
     "ai": true,
     "importerExtraction": true,
-    "analytics": "vercel",
+    "analytics": "none",
     "legalMode": "requo"
   },
   "integrations": {
@@ -115,7 +115,7 @@
       "extraStyleSrc": [],
       "extraImgSrc": []
     },
-    "analytics": "vercel",
+    "analytics": "none",
     "oauth": {
       "providers": ["google"]
     },
