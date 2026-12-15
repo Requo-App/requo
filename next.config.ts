@@ -219,6 +219,19 @@ const nextConfig: NextConfig = {
   // Allow both localhost and 127.0.0.1 in development to prevent cross-origin dev resource blocks in E2E tests
   allowedDevOrigins: ["127.0.0.1", "localhost"],
   cacheComponents: true,
+  // Cloudflare Workers prod always uses the supabase storage driver, so
+  // the s3/local drivers (and @aws-sdk/client-s3) are dead weight in the
+  // single-file OpenNext handler. NEXT_CF_BUILD=1 aliases their specifiers
+  // to throwing stubs; unset (Node/Vercel/self-host) resolves the real drivers.
+  turbopack: {
+    resolveAlias:
+      process.env.NEXT_CF_BUILD === "1"
+        ? {
+            "@/lib/storage/local": "./lib/storage/cf-stub.ts",
+            "@/lib/storage/s3": "./lib/storage/cf-stub.ts",
+          }
+        : {},
+  },
   // Playwright drives PDF/PNG export on Node runtimes only; keep it (and its
   // chromium-bidi transitives) out of every bundle, Workers included. The
   // Workers export path will use Browser Rendering instead.
