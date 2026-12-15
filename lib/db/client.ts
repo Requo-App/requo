@@ -1,3 +1,4 @@
+import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { drizzle } from "drizzle-orm/postgres-js";
 import type { SQL } from "drizzle-orm";
 import postgres from "postgres";
@@ -11,9 +12,32 @@ const globalForDb = globalThis as unknown as {
   db: ReturnType<typeof drizzle<typeof schema>> | undefined;
 };
 
+/**
+ * Workers cannot open raw TCP sockets, so postgres-js can only reach the
+ * database through the Hyperdrive binding there; a direct DATABASE_URL
+ * connection hangs until the runtime cancels the request. The Cloudflare
+ * adapter is a devDependency whose context getter throws outside a Worker
+ * request, so resolve defensively and fall back to DATABASE_URL on Node
+ * hosts (Vercel, self-hosted Docker).
+ */
+function resolveDatabaseUrl(): string {
+  try {
+    const hyperdrive = (
+      getCloudflareContext().env as {
+        HYPERDRIVE?: { connectionString?: string };
+      }
+    ).HYPERDRIVE;
+    return hyperdrive?.connectionString ?? env.DATABASE_URL;
+  } catch {
+    return env.DATABASE_URL;
+  }
+}
+
+const databaseUrl = resolveDatabaseUrl();
+
 const connection =
   globalForDb.connection ??
-  postgres(env.DATABASE_URL, getDatabaseConnectionOptions(env.DATABASE_URL));
+  postgres(databaseUrl, getDatabaseConnectionOptions(databaseUrl));
 
 export const db = globalForDb.db ?? drizzle(connection, { schema });
 export const dbConnection = connection;

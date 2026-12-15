@@ -23,6 +23,14 @@ BETTER_AUTH_URL = "http://localhost:3000"
 NEXT_PUBLIC_APP_URL = "http://localhost:3000"
 POLAR_SERVER = "sandbox"
 
+# Workers cannot open raw TCP sockets, so postgres-js reaches the database
+# through Hyperdrive. The config wraps the production Supabase pooler; the
+# connection string lives in Cloudflare, never in this file. Node hosts
+# (Vercel, self-hosted) ignore the binding and use DATABASE_URL directly.
+[[hyperdrive]]
+binding = "HYPERDRIVE"
+id = "526a68600b354e4ca3dd7bdae8f3d717"
+
 # Daily /api/cron/* jobs (formerly vercel.json crons). Handlers authenticate
 # with CRON_SECRET, provided as a Worker secret.
 [triggers]
