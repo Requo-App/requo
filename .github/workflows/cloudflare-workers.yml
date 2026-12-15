@@ -28,4 +28,6 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
-      - run: npx opennextjs-cloudflare build
+      - run: npx next build --webpack
+      - run: npx opennextjs-cloudflare build --skip-next-build
+      - run: npx wrangler deploy --dry-run --outdir /tmp/wrangler-out 2>&1 | grep -E "Total Upload|ERROR" || true
