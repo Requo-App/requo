@@ -104,7 +104,7 @@ Annual billing is always ten times the monthly price (two months free). The pric
 
 ### Country mapping
 
-`lib/billing/region.ts` reads Vercel's `x-vercel-ip-country` header and maps the country to a display currency:
+`lib/billing/region.ts` reads Cloudflare's `cf-ipcountry` header and maps the country to a display currency:
 
 - `GB`, `IM`, `JE`, `GG` → GBP
 - `CA` → CAD
@@ -118,7 +118,7 @@ Annual billing is always ten times the monthly price (two months free). The pric
 - `ZA` → ZAR
 - Every other country, a missing header, or an unknown code → USD
 
-The header exists only on Vercel. Local development and non-Vercel deployments fall back to USD unless a proxy sets the same header. The pricing page streams the geo-aware cards and product structured data inside a Suspense boundary; metadata and the static fallback stay USD so the route remains cacheable.
+On Cloudflare Workers the header is set by Cloudflare automatically. Local development and self-hosted deployments without the header fall back to USD unless a proxy sets it (or `GEO_COUNTRY_HEADER` names another header). The pricing page streams the geo-aware cards and product structured data inside a Suspense boundary; metadata and the static fallback stay USD so the route remains cacheable.
 
 In-app plan prices use the subscription's billing currency when one exists; a business without a subscription uses the same geo header as checkout. This keeps the plan sheet, billing card, and Polar checkout on one market instead of falling back to USD.
 
@@ -212,7 +212,7 @@ Cut over only after sandbox is fully validated end-to-end (checkout, webhook rec
 1. **Create production products in Polar.** In the production Polar dashboard (not sandbox), create four products: Pro monthly, Pro yearly, Business monthly, Business yearly. Add a fixed price in every supported currency using the table above and set the organization's default presentment currency to USD. Copy each product id.
 2. **Create a production webhook endpoint.** In the production Polar dashboard, create a webhook endpoint pointing at `https://<production-origin>/api/billing/polar/webhook`. Copy the signing secret. Subscribe to the same event list documented above for sandbox.
 3. **Create a production access token.** In the production Polar dashboard, generate an access token with the scopes required for `checkouts:write`, `subscriptions:read`, `customer_portal:write`, and `customers:read`. Copy it once; it cannot be retrieved later.
-4. **Replace env values in the production deployment.** Update the production environment variable store (Vercel, your CI secrets manager, etc.) — do **not** edit `.env.local` for production:
+4. **Replace env values in the production deployment.** Update the production environment variable store (Cloudflare Builds variables and Worker secrets, your CI secrets manager, etc.) — do **not** edit `.env.local` for production:
 
    ```env
    POLAR_SERVER=production
@@ -249,7 +249,7 @@ If a production cutover fails, set `POLAR_SERVER=sandbox` plus the sandbox `POLA
 
 ### Pricing page or checkout shows USD in a supported market
 
-- Confirm the deployment runs on Vercel or that the proxy sets `x-vercel-ip-country` to the visitor's ISO country code. Locally the header is absent, so `/pricing` intentionally falls back to USD.
+- Confirm the deployment runs behind Cloudflare (`cf-ipcountry` present) or that the proxy sets `cf-ipcountry` to the visitor's ISO country code (or set `GEO_COUNTRY_HEADER`). Locally the header is absent, so `/pricing` intentionally falls back to USD.
 - Confirm the country is in the mapping above. Countries outside the supported markets intentionally use USD.
 - Confirm the Polar product has a price in the expected currency. Checkout has no explicit currency parameter; Polar selects from `customer_ip_address`, then falls back to the organization's default presentment currency (USD) when the local price is missing.
 - If the page displays the local price but checkout shows another currency, compare the forwarding IP with the visitor's real IP and audit the product's currency prices first.

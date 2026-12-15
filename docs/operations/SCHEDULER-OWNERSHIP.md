@@ -1,6 +1,6 @@
 # Scheduler Ownership
 
-Requo runs recurring work through two schedulers: Inngest and Vercel Cron.
+Requo runs recurring work through two schedulers: Inngest and Worker cron triggers.
 Both are supported, but each recurring task has exactly one owner. A task must
 never be registered in both schedulers, and a migrated task must be removed
 from the old registration rather than left behind as a disabled duplicate.
@@ -13,12 +13,12 @@ schedule, debugging a missed run, or deciding where a new job belongs.
 | Use | Scheduler |
 |---|---|
 | Multi-step work, per-step retries, concurrency limits, event fan-out, or provider calls that can rate-limit | **Inngest** |
-| A bounded maintenance sweep that is a single idempotent query or storage pass and completes well inside the route limit | **Vercel Cron** |
+| A bounded maintenance sweep that is a single idempotent query or storage pass and completes well inside the route limit | **Worker cron triggers** |
 
 Inngest functions are registered in
 [`lib/inngest/functions/`](../../lib/inngest/functions) and exposed at
-`/api/inngest`. Vercel Cron paths are declared in
-[`vercel.json`](../../vercel.json) and implemented under
+`/api/inngest`. Cron-trigger paths are declared in
+[`wrangler.toml`](../../wrangler.toml) (`[triggers]`) and implemented under
 [`app/api/cron/`](../../app/api/cron).
 
 ## Inngest recurring functions
@@ -47,19 +47,19 @@ quote drafting, knowledge-file processing, and auto follow-up enablement) are
 not recurring schedules. They are registered in the same directory and use the
 same retry policy.
 
-## Vercel Cron routes
+## Worker cron routes
 
-`vercel.json` is the schedule source of truth. Every route authenticates with
+`wrangler.toml` `[triggers]` is the schedule source of truth. Every route authenticates with
 `CRON_SECRET` through [`lib/security/cron.ts`](../../lib/security/cron.ts) and
 fails closed when the secret is missing.
 
 | Task | Path | Schedule | Re-run safety | Failure visibility |
 |---|---|---|---|---|
-| Expire stale quotes | `/api/cron/expire-quotes` | `0 1 * * *` | Conditional update of still-`sent`, still-expired rows in bounded batches | Vercel cron run log and non-2xx response |
-| Expire subscriptions and trials | `/api/cron/expire-subscriptions` | `0 2 * * *` | Expiry transition is conditional on the observed subscription state | Vercel cron run log and non-2xx response |
-| Delete AI token logs and routing events past retention | `/api/cron/token-log-cleanup` | `0 3 * * *` | Age-bounded batch deletes | Vercel cron run log and non-2xx response |
-| Expire approvals and send reminders | `/api/cron/expire-approvals` | `0 4 * * *` | Exact-version pending-state gates; `reminderSentAt` claim | Vercel cron run log and non-2xx response |
-| Remove orphaned inquiry uploads | `/api/cron/cleanup-inquiry-uploads` | `0 5 * * *` | Age cutoff plus attachment-table check before removal | Vercel cron run log and non-2xx response |
+| Expire stale quotes | `/api/cron/expire-quotes` | `0 1 * * *` | Conditional update of still-`sent`, still-expired rows in bounded batches | Worker Logs invocation log and non-2xx response |
+| Expire subscriptions and trials | `/api/cron/expire-subscriptions` | `0 2 * * *` | Expiry transition is conditional on the observed subscription state | Worker Logs invocation log and non-2xx response |
+| Delete AI token logs and routing events past retention | `/api/cron/token-log-cleanup` | `0 3 * * *` | Age-bounded batch deletes | Worker Logs invocation log and non-2xx response |
+| Expire approvals and send reminders | `/api/cron/expire-approvals` | `0 4 * * *` | Exact-version pending-state gates; `reminderSentAt` claim | Worker Logs invocation log and non-2xx response |
+| Remove orphaned inquiry uploads | `/api/cron/cleanup-inquiry-uploads` | `0 5 * * *` | Age cutoff plus attachment-table check before removal | Worker Logs invocation log and non-2xx response |
 
 ## Failure monitoring
 
@@ -67,7 +67,8 @@ fails closed when the secret is missing.
   schedule or function. Failed runs, retry attempts, and final failures are
   visible there. Configure failure notifications for the deployment's on-call
   channel; this repository does not ship an alerting integration.
-- **Vercel Cron:** inspect the project's cron run history and function logs.
+- **Worker cron:** inspect the Worker's invocation logs in the Cloudflare
+  dashboard after changing a schedule.
   A non-2xx response is a failed run. Cron routes request
   `Authorization: Bearer <CRON_SECRET>`; a missing or rotated secret produces
   `401` responses rather than silent success.

@@ -111,7 +111,7 @@ root [`SECURITY.md`](../../SECURITY.md).
   template escapes it, and `lib/csv.ts` neutralizes leading formula
   characters in every export.
 - Inquiry attachments upload straight to storage through a signed URL, not
-  through a server action — a Vercel Function rejects any request body
+  through a server action — the hosting runtime rejects any request body
   above 4.5 MB before Next.js sees it. The browser then submits a signed
   upload token, which is what binds the upload to one business; the server
   re-checks the plan limit and confirms the object exists before it
@@ -135,8 +135,7 @@ root [`SECURITY.md`](../../SECURITY.md).
   nonce would force dynamic rendering, disable PPR/CDN caching, and change the
   public SEO surface. Do not add nonces to public pages to tighten this policy.
 - Third-party CSP origins are conditional on their integrations: Turnstile only
-  when its site key is set, and
-  Vercel scripts only when analytics is enabled. Self-hosted operators may add
+  when its site key is set. Self-hosted operators may add
   validated origins through `REQUO_CSP_SCRIPT_SRC`, `REQUO_CSP_CONNECT_SRC`,
   `REQUO_CSP_FRAME_SRC`, `REQUO_CSP_STYLE_SRC`, and `REQUO_CSP_IMG_SRC`. Only
   absolute `https:` origins are accepted (`wss:` for connect); wildcards,
@@ -160,8 +159,7 @@ root [`SECURITY.md`](../../SECURITY.md).
   Realtime origins derived from `NEXT_PUBLIC_SUPABASE_URL`, the S3 upload
   origin(s) derived from `S3_ENDPOINT`/`S3_BUCKET`/`S3_REGION` when the S3
   storage driver is selected, and the Sentry ingest origin derived from
-  `NEXT_PUBLIC_SENTRY_DSN`. Vercel analytics debug
-  scripts are allowed only outside production. `img-src` includes `https:`
+  `NEXT_PUBLIC_SENTRY_DSN`. `img-src` includes `https:`
   because businesses can attach arbitrary showcase image URLs; keep that broad
   source scoped to images. When adding a new browser integration, extend the
   builder and its unit tests in the same change.
