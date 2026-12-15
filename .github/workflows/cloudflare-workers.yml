@@ -44,4 +44,4 @@ jobs:
               tot = sum(p.stat().st_size for p in fs)
               print(pat, len(fs), f"{tot/1048576:.1f} MB")
           PY
-          npx wrangler deploy --dry-run --minify --outdir /tmp/w1 2>&1 | grep -E "Total Upload|ERROR|exceeded" || true
+          npx wrangler deploy --dry-run --minify --upload-source-maps=false --outdir /tmp/w1 2>&1 | grep -E "Total Upload|ERROR|exceeded" || true
