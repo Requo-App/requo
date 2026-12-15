@@ -155,23 +155,24 @@ export async function saveScheduleForQuote(input: {
       scheduleId = created.id;
     }
 
-    let position = 0;
-    for (const item of coherence.items) {
-      await tx.insert(paymentScheduleItems).values({
-        id: newEntityId(),
-        businessId: input.businessId,
-        scheduleId,
-        position: position++,
-        category: item.category,
-        label: item.label,
-        amountCents: item.amountCents,
-        percentBps: item.percentBps,
-        computedAmountCents: item.computedAmountCents,
-        dueDate: item.dueDate,
-        dueCondition: item.dueCondition,
-        createdAt: now,
-        updatedAt: now,
-      });
+    if (coherence.items.length > 0) {
+      await tx.insert(paymentScheduleItems).values(
+        coherence.items.map((item, position) => ({
+          id: newEntityId(),
+          businessId: input.businessId,
+          scheduleId,
+          position,
+          category: item.category,
+          label: item.label,
+          amountCents: item.amountCents,
+          percentBps: item.percentBps,
+          computedAmountCents: item.computedAmountCents,
+          dueDate: item.dueDate,
+          dueCondition: item.dueCondition,
+          createdAt: now,
+          updatedAt: now,
+        })),
+      );
     }
 
     await writeAuditLog(tx, {
