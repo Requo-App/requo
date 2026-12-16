@@ -43,6 +43,64 @@ export function truncateSocialTitle(title: string, maxLength = SOCIAL_TITLE_MAX_
   return `${normalized.slice(0, maxLength - 3).trimEnd()}...`;
 }
 
+// Editorial serif for the headline (matches the reference social-card
+// typography). Loaded like the logo/screenshot above; routes pass it via
+// `socialImageFonts` so Node builds and the workerd bundle share one source.
+let serifFontData: Buffer | null = null;
+try {
+  serifFontData = readFileSync(
+    join(process.cwd(), "public/fonts/InstrumentSerif-Regular.ttf"),
+  );
+} catch {
+  serifFontData = null;
+}
+
+// Sans companion (the repo's brand grotesque) for the brand row, eyebrow,
+// and subline so only the headline runs in the editorial serif.
+function loadFontFile(name: string): Buffer | null {
+  try {
+    return readFileSync(join(process.cwd(), name));
+  } catch {
+    return null;
+  }
+}
+
+const sansMediumData = loadFontFile("public/fonts/Inter-Regular.otf");
+const sansBoldData = loadFontFile("public/fonts/Inter-SemiBold.otf");
+
+export const socialImageFonts = [
+  ...(serifFontData
+    ? [
+        {
+          name: "Instrument Serif",
+          data: serifFontData,
+          style: "normal" as const,
+          weight: 400 as const,
+        },
+      ]
+    : []),
+  ...(sansMediumData
+    ? [
+        {
+          name: "Inter",
+          data: sansMediumData,
+          style: "normal" as const,
+          weight: 400 as const,
+        },
+      ]
+    : []),
+  ...(sansBoldData
+    ? [
+        {
+          name: "Inter",
+          data: sansBoldData,
+          style: "normal" as const,
+          weight: 600 as const,
+        },
+      ]
+    : []),
+];
+
 export type SocialPreviewImageProps = {
   /** Header/brand title. Defaults to `siteName`. Truncated at 60 characters. */
   title?: string;
@@ -64,7 +122,7 @@ export function SocialPreviewImage({
   title = siteName,
   subtitle = siteTagline,
   headline = "From first inquiry to final invoice.",
-  body = siteDescription,
+  body = "Inquiries, quotes, follow-ups, and invoices — one calm workspace for service businesses.",
   showScreenshot = false,
 }: SocialPreviewImageProps = {}) {
   const displayTitle = truncateSocialTitle(title);
@@ -72,6 +130,7 @@ export function SocialPreviewImage({
   const tail = words.length > 2 ? words.slice(-2).join(" ") : "";
   const head = tail ? words.slice(0, -2).join(" ") : headline;
   const withScreenshot = showScreenshot && dashboardDataUrl !== null;
+  const showEyebrow = subtitle.trim() !== siteTagline.trim();
 
   return (
     <div
@@ -85,7 +144,7 @@ export function SocialPreviewImage({
         height: "100%",
         justifyContent: withScreenshot ? "flex-start" : "center",
         overflow: "hidden",
-        padding: "44px 56px 0",
+        padding: "40px 56px 0",
         position: "relative",
         width: "100%",
       }}
@@ -94,7 +153,7 @@ export function SocialPreviewImage({
         <div
           style={{
             background:
-              "radial-gradient(circle, rgba(244,114,182,0.55) 0%, rgba(251,146,60,0.35) 45%, rgba(251,146,60,0) 72%)",
+              "radial-gradient(circle, rgba(16,185,129,0.5) 0%, rgba(45,212,191,0.32) 45%, rgba(45,212,191,0) 72%)",
             borderRadius: "999px",
             bottom: "-72px",
             height: "260px",
@@ -109,7 +168,7 @@ export function SocialPreviewImage({
         <div
           style={{
             background:
-              "radial-gradient(circle, rgba(147,197,253,0.55) 0%, rgba(196,181,253,0.35) 45%, rgba(196,181,253,0) 72%)",
+              "radial-gradient(circle, rgba(52,211,153,0.45) 0%, rgba(110,231,183,0.3) 45%, rgba(110,231,183,0) 72%)",
             borderRadius: "999px",
             bottom: "-72px",
             height: "260px",
@@ -125,12 +184,13 @@ export function SocialPreviewImage({
         style={{
           alignItems: "center",
           display: "flex",
+          fontFamily: "'Inter', sans-serif",
           gap: "12px",
         }}
       >
         {logoDataUrl ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img alt="" height={38} src={logoDataUrl} width={38} />
+          <img alt="" height={34} src={logoDataUrl} width={34} />
         ) : (
           <span
             style={{
@@ -144,38 +204,42 @@ export function SocialPreviewImage({
         )}
         <span
           style={{
-            fontSize: "30px",
-            fontWeight: 700,
-            letterSpacing: "-0.03em",
+            fontSize: "27px",
+            fontWeight: 600,
+            letterSpacing: "-0.02em",
           }}
         >
           {displayTitle}
         </span>
       </div>
 
-      <div
-        style={{
-          color: FAINT,
-          fontSize: "15px",
-          fontWeight: 600,
-          letterSpacing: "0.18em",
-          marginTop: "26px",
-          textTransform: "uppercase",
-        }}
-      >
-        {subtitle}
-      </div>
+      {showEyebrow ? (
+        <div
+          style={{
+            color: FAINT,
+            fontFamily: "'Inter', sans-serif",
+            fontSize: "13px",
+            fontWeight: 600,
+            letterSpacing: "0.18em",
+            marginTop: "22px",
+            textTransform: "uppercase",
+          }}
+        >
+          {subtitle}
+        </div>
+      ) : null}
 
       <div
         style={{
           display: "flex",
           flexWrap: "wrap",
-          fontSize: "66px",
-          fontWeight: 700,
+          fontFamily: "'Instrument Serif', serif",
+          fontSize: "72px",
+          fontWeight: 400,
           justifyContent: "center",
-          letterSpacing: "-0.04em",
-          lineHeight: 1.05,
-          marginTop: "12px",
+          letterSpacing: "-0.01em",
+          lineHeight: 1.04,
+          marginTop: showEyebrow ? "14px" : "26px",
           maxWidth: "940px",
           textAlign: "center",
         }}
@@ -191,10 +255,12 @@ export function SocialPreviewImage({
       <div
         style={{
           color: MUTED,
-          fontSize: "24px",
-          lineHeight: 1.45,
-          marginTop: "16px",
-          maxWidth: "780px",
+          fontFamily: "'Inter', sans-serif",
+          fontSize: "23px",
+          fontWeight: 400,
+          lineHeight: 1.42,
+          marginTop: "18px",
+          maxWidth: "820px",
           textAlign: "center",
         }}
       >
