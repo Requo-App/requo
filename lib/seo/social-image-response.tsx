@@ -6,6 +6,7 @@ import { ImageResponse } from "next/og";
 
 import {
   socialImageContentType,
+  socialImageFonts,
   socialImageSize,
 } from "@/components/seo/social-preview-image";
 
@@ -19,7 +20,7 @@ try {
 /** Render an OG image with file fallback. Shared by all `opengraph-image.tsx` routes. */
 export async function renderSocialImage(element: ReactElement) {
   try {
-    return new ImageResponse(element, { ...socialImageSize });
+    return new ImageResponse(element, { ...socialImageSize, fonts: socialImageFonts });
   } catch {
     if (fallbackBytes) {
       return new Response(new Uint8Array(fallbackBytes), {

@@ -3,6 +3,7 @@ import { ImageResponse } from "next/og";
 import {
   socialImageAlt,
   socialImageContentType,
+  socialImageFonts,
   socialImageSize,
   SocialPreviewImage,
 } from "@/components/seo/social-preview-image";
