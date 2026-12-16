@@ -1,19 +1,12 @@
-import { ImageResponse } from "next/og";
+import { SocialPreviewImage } from "@/components/seo/social-preview-image";
+import { renderSocialImage } from "@/lib/seo/social-image-response";
 
-import {
-  socialImageAlt,
-  socialImageContentType,
-  socialImageFonts,
-  socialImageSize,
-  SocialPreviewImage,
+export {
+  socialImageAlt as alt,
+  socialImageContentType as contentType,
+  socialImageSize as size,
 } from "@/components/seo/social-preview-image";
 
-export const alt = socialImageAlt;
-export const contentType = socialImageContentType;
-export const size = socialImageSize;
-
-export default function TwitterImage() {
-  return new ImageResponse(<SocialPreviewImage showScreenshot />, {
-    ...size,
-  });
+export default async function TwitterImage() {
+  return renderSocialImage(<SocialPreviewImage showScreenshot />);
 }
