@@ -123,7 +123,7 @@
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "cmdk": "^1.1.1",
-    "country-to-currency": "^2.0.3",
+    "country-to-currency": "^3.0.2",
     "currency-codes": "^2.2.0",
     "date-fns": "^4.1.0",
     "drizzle-orm": "^0.45.2",
