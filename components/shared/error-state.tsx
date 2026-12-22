@@ -89,8 +89,7 @@ export const errorStateVariants = {
   unavailable: {
     status: 503,
     title: "Service unavailable",
-    description:
-      "Requo is temporarily unavailable. Try again in a moment, and if it keeps happening, let us know.",
+    description: `${legalConfig.productName} is temporarily unavailable. Try again in a moment, and if it keeps happening, let us know.`,
   },
 } satisfies Record<ErrorStateVariant, ErrorStateCopy>;
 
@@ -224,7 +223,7 @@ export function ErrorState({
   actions,
   referenceId,
   homeHref = "/",
-  homeLabel = "Go to Requo",
+  homeLabel = `Go to ${legalConfig.productName}`,
   onRetry,
   retryLabel = "Try again",
   focusOnMount = false,
@@ -257,7 +256,7 @@ export function ErrorState({
         className="text-xs font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
         href="/"
       >
-        Powered by Requo
+        Powered by {legalConfig.productName}
       </Link>
     ) : null;
 

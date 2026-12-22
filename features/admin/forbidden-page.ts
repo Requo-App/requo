@@ -21,15 +21,12 @@
  * `app/forbidden.tsx`; both read their copy from the same wording as the
  * `forbidden` variant in `components/shared/error-state.tsx`.
  */
-import { errorStateDocumentCss } from "@/components/shared/error-state-document";
 /**
- * Edge-safe: this module is imported by `proxy.ts`, so it must not pull in the
- * server-only config loader. Build-time env values are inlined by Next.
+ * Edge-safe: this module is imported by `proxy.ts`, so it reads the
+ * env-mirrored `legalConfig` instead of the server-only config loader.
  */
-const edgeProductName =
-  process.env.NEXT_PUBLIC_REQUO_PRODUCT_NAME?.trim() || "Requo";
-const edgeSupportEmail =
-  process.env.REQUO_SUPPORT_EMAIL?.trim() || "support@requo.app";
+import { errorStateDocumentCss } from "@/components/shared/error-state-document";
+import { legalConfig } from "@/features/legal/config";
 
 /** Copy for the proxy HTML. Mirrors the `forbidden` error-state variant. */
 export const ADMIN_FORBIDDEN_COPY = {
@@ -37,10 +34,10 @@ export const ADMIN_FORBIDDEN_COPY = {
   title: "You don't have access",
   description:
     "Your account doesn't have permission to view this. If that seems wrong, ask the business owner to update your access.",
-  homeLabel: `Go to ${edgeProductName}`,
+  homeLabel: `Go to ${legalConfig.productName}`,
   homeHref: "/",
   supportLabel: "Contact support",
-  supportHref: `mailto:${edgeSupportEmail}`,
+  supportHref: `mailto:${legalConfig.supportEmail}`,
 } as const;
 
 export function renderAdminForbiddenPageHtml(): string {
@@ -60,7 +57,7 @@ export function renderAdminForbiddenPageHtml(): string {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow, noarchive">
-<title>${title} · ${edgeProductName}</title>
+<title>${title} · ${legalConfig.productName}</title>
 <style>${errorStateDocumentCss}</style>
 </head>
 <body>

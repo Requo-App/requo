@@ -2,18 +2,21 @@
 
 ## Jobs and cron
 
-`vercel.json` defines the Cloud schedule. The same endpoints exist as routes
-protected by `CRON_SECRET`. On a non-Vercel host, schedule them with your
-system scheduler:
+`wrangler.toml` (`[triggers]`) defines the Cloud schedule. The same endpoints
+exist on every host as `GET` routes protected by `Authorization: Bearer
+$CRON_SECRET`. On a self-hosted host, schedule them with your system scheduler
+(systemd timer, Kubernetes CronJob, and so on):
 
 ```bash
-curl -fsS -X POST -H "Authorization: Bearer $CRON_SECRET" \
+curl -fsS -H "Authorization: Bearer $CRON_SECRET" \
   https://quotes.example.com/api/cron/expire-quotes
 ```
 
 Routes: `expire-quotes`, `expire-subscriptions`, `token-log-cleanup`,
-`expire-approvals`, `cleanup-inquiry-uploads`. A systemd timer or Kubernetes
-CronJob can call these on the same cadence as `vercel.json`.
+`expire-approvals`, `cleanup-inquiry-uploads`. Use the same daily cadence as
+`wrangler.toml`. Each recurring task has exactly one scheduler owner; see
+[scheduler ownership](../operations/SCHEDULER-OWNERSHIP.md) and do not register
+the same task in both Inngest and the external scheduler.
 
 Use `INNGEST_APP_ID` to avoid collisions when several installs share an Inngest
 account. `INNGEST_BASE_URL` targets a self-hosted Inngest server where the SDK
@@ -21,9 +24,8 @@ supports it.
 
 ## Analytics
 
-`@vercel/analytics` and `@vercel/speed-insights` render only when
-`REQUO_ANALYTICS=vercel` or `VERCEL=1`. The default on self-hosted installs is
-`none`. To add another analytics script, expose its origin through
+`REQUO_ANALYTICS` currently supports only `none`; no analytics scripts render
+in any deployment. To add another analytics script, expose its origin through
 `REQUO_CSP_SCRIPT_SRC` and render a small component; no generic analytics
 adapter is included.
 

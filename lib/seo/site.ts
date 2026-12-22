@@ -20,6 +20,9 @@ export const siteSameAs = identity.socialLinks;
 
 const defaultSocialImagePath = "/opengraph-image";
 
+export const siteIconUrl = identity.iconUrl ?? "/logo.svg";
+export const siteOgImageUrl = identity.ogImageUrl ?? defaultSocialImagePath;
+
 export type PageMetadataOptions = {
   title?: string;
   absoluteTitle?: string;
@@ -93,6 +96,19 @@ export function normalizePathname(pathname: string) {
     : withLeadingSlash;
 }
 
+function isAbsoluteHttpUrl(value: string) {
+  try {
+    const url = new URL(value);
+    return url.protocol === "http:" || url.protocol === "https:";
+  } catch {
+    return false;
+  }
+}
+
+function normalizeAssetUrl(value: string) {
+  return isAbsoluteHttpUrl(value) ? value : normalizePathname(value);
+}
+
 export function getSiteUrl() {
   return assertMetadataBaseResolvable();
 }
@@ -102,6 +118,10 @@ export function getSiteOrigin() {
 }
 
 export function absoluteUrl(pathname = "/") {
+  if (isAbsoluteHttpUrl(pathname)) {
+    return pathname;
+  }
+
   return new URL(normalizePathname(pathname), getSiteUrl()).toString();
 }
 
@@ -127,8 +147,8 @@ export function createPageMetadata({
   description,
   pathname,
   noIndex = false,
-  imagePath = defaultSocialImagePath,
-  twitterImagePath = "/twitter-image",
+  imagePath = identity.ogImageUrl ?? defaultSocialImagePath,
+  twitterImagePath = identity.ogImageUrl ?? "/twitter-image",
   imageAlt = `${siteName} social preview`,
   brandTitle = true,
   openGraphType = "website",
@@ -150,7 +170,7 @@ export function createPageMetadata({
       {
         alt: imageAlt,
         height: 630,
-        url: normalizePathname(imagePath),
+        url: normalizeAssetUrl(imagePath),
         width: 1200,
       },
     ],
@@ -165,7 +185,7 @@ export function createPageMetadata({
     card: "summary_large_image",
     creator: siteTwitterHandle,
     description,
-    images: [normalizePathname(twitterImagePath)],
+    images: [normalizeAssetUrl(twitterImagePath)],
     site: siteTwitterHandle,
     title: socialTitle,
     ...(twitterOverrides ?? {}),

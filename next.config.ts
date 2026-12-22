@@ -1,6 +1,7 @@
 import withBundleAnalyzer from "@next/bundle-analyzer";
 import type { NextConfig } from "next";
 
+import { resolveGeoCountryHeader } from "./lib/billing/geo-header.mjs";
 import { getContentSecurityPolicyHeader } from "./lib/security/csp";
 
 const isProduction = process.env.NODE_ENV === "production";
@@ -504,7 +505,8 @@ const nextConfig: NextConfig = {
           },
           {
             key: "Vary",
-            value: "Accept-Encoding, cf-ipcountry",
+            // Build-time header list: set GEO_COUNTRY_HEADER before `next build`.
+            value: `Accept-Encoding, ${resolveGeoCountryHeader()}`,
           },
         ],
       },

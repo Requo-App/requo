@@ -14,8 +14,8 @@ UI and needs no Polar credentials. See
 
 - The application is a Next.js App Router deployment. Production runs on
   Cloudflare Workers via OpenNext (`requo.app` custom-domain routes);
-  self-hosted installs run under Node. See
-  [Deployment Setup](../setup/deployment.md) for the authoritative
+  self-hosted installs run as Node.js 24 via Docker or VPS (root `Dockerfile`).
+  See [Deployment Setup](../setup/deployment.md) for the authoritative
   production topology, bindings, and rollback procedure.
 - `wrangler.toml` cron triggers schedule the quote-expiry, subscription-
   expiry, token-log-cleanup, approval-expiry, and inquiry-upload-cleanup

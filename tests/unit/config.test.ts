@@ -117,6 +117,26 @@ describe("configuration loader", () => {
     expect(getConfig().identity.productName).toBe("File Product");
   });
 
+  it("lets a mounted config file override self-hosted neutral identity defaults", () => {
+    vi.stubEnv("REQUO_DEPLOYMENT_MODE", "self-hosted");
+    const file = path.join(tempDir, "requo.json");
+    writeFileSync(
+      file,
+      JSON.stringify({
+        identity: {
+          productName: "File Product",
+          supportEmail: "help@file.example",
+        },
+      }),
+    );
+    vi.stubEnv("REQUO_CONFIG_FILE", file);
+    const config = getConfig();
+    expect(config.identity.productName).toBe("File Product");
+    expect(config.identity.supportEmail).toBe("help@file.example");
+    expect(config.identity.helpCenterUrl).toBeNull();
+    expect(config.features.marketing).toBe(false);
+  });
+
   it("supports partial plan-limit overrides including null unlimited", () => {
     vi.stubEnv(
       "REQUO_PLAN_LIMITS",

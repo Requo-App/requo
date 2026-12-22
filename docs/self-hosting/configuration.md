@@ -9,8 +9,15 @@ them by name.
 > generated pages or `NEXT_PUBLIC_*` variables are baked at build time.
 > Integration credentials and most runtime values are read at request time and
 > need only a process restart. Changing identity after a build requires a
-> rebuild. `npm run config:check` prints a public brand fingerprint so a build
-> can be compared with the runtime config.
+> rebuild. `GEO_COUNTRY_HEADER` is also read at build time for the `/pricing`
+> cache `Vary` header, so set it before building as well as at runtime.
+> `npm run config:check` prints a public brand fingerprint so a build can be
+> compared with the runtime config.
+>
+> Legal page bodies and client/edge surfaces that read `legalConfig` directly
+> from environment variables do not see mounted config-file identity overrides;
+> mirror those values in env. Brand-font selection is not yet wired into the
+> root layout; see [branding](./branding.md#fonts).
 
 ## Precedence
 
@@ -52,7 +59,7 @@ configured.
 | `REQUO_DOMAIN` | `https://requo.app` | Canonical domain |
 | `REQUO_LOGO_URL`, `REQUO_LOGO_MODE` | built-in glyph | Brand mark (`glyph`/`image`/`none`) |
 | `REQUO_ICON_URL`, `REQUO_OG_IMAGE_URL` | generated | Metadata icons/OG |
-| `REQUO_BRAND_FONT` | `apfel` | Build-time font; use `none` for fallback stack |
+| `REQUO_BRAND_FONT` | `apfel` | Not wired into the layout yet; currently bundled ApfelGrotezk |
 | `REQUO_LEGAL_MODE` | `requo` | `requo` / `generic` / `external` |
 | `REQUO_TERMS_URL`, `REQUO_PRIVACY_URL`, `REQUO_DPA_URL`, `REQUO_SECURITY_URL` | unset | External legal documents |
 | `REQUO_LEGAL_ADDRESS`, `REQUO_LEGAL_COUNTRY`, `REQUO_GOVERNING_LAW`, `REQUO_VENUE`, `REQUO_LEGAL_EFFECTIVE_DATE` | current | Legal pages |
@@ -73,7 +80,7 @@ pages.
 | `REQUO_BILLING_ENABLED` | `true` | `false` | Pricing/checkout UI |
 | `REQUO_AI_ENABLED` | `true` | `true` | AI surfaces |
 | `REQUO_IMPORTER_EXTRACTION_ENABLED` | `true` | `true` | AI-assisted import |
-| `REQUO_ANALYTICS` | `vercel` | `none` | Vercel analytics/speed insights |
+| `REQUO_ANALYTICS` | `none` | `none` | Only `none` is supported; no analytics scripts render |
 | `REQUO_LEGAL_MODE` | `requo` | `external` | Legal page behavior |
 
 See [marketing](./marketing.md) and [legal](./legal.md) for the route matrix.

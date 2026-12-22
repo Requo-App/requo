@@ -13,7 +13,12 @@ schedule, debugging a missed run, or deciding where a new job belongs.
 | Use | Scheduler |
 |---|---|
 | Multi-step work, per-step retries, concurrency limits, event fan-out, or provider calls that can rate-limit | **Inngest** |
-| A bounded maintenance sweep that is a single idempotent query or storage pass and completes well inside the route limit | **Worker cron triggers** |
+| A bounded maintenance sweep that is a single idempotent query or storage pass and completes well inside the route limit | **Cron routes** (Cloudflare Worker cron triggers on Cloud; an external scheduler on self-hosted) |
+
+On a self-hosted installation the Cloudflare Worker cron triggers do not run.
+The operator runs exactly one external scheduler that sends `GET` requests to
+the same `/api/cron/*` routes with `Authorization: Bearer $CRON_SECRET`. The
+one-owner rule still applies: do not also register those tasks in Inngest.
 
 Inngest functions are registered in
 [`lib/inngest/functions/`](../../lib/inngest/functions) and exposed at

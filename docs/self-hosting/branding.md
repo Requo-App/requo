@@ -20,9 +20,12 @@ The built-in Requo glyph is a Cloud default. Self-hosted installs default to
 
 ## Fonts
 
-`REQUO_BRAND_FONT=apfel|none|custom` selects the brand font.
-`REQUO_BRAND_FONT_URL` points to a licensed font for `custom`. When no brand
-font is configured, the fallback stack is Geist, Inter, then system UI.
+`REQUO_BRAND_FONT=apfel|none|custom` and `REQUO_BRAND_FONT_URL` are part of the
+configuration schema, but the current root layout hardcodes the bundled
+ApfelGrotezk `localFont()` files under `public/fonts/` and does not consume
+these settings yet. Changing the brand font requires a code change and rebuild;
+setting these variables alone has no effect. The fallback stack is Geist, Inter,
+then system UI.
 
 The ApfelGrotezk files under `public/fonts/` are a Requo brand asset. Confirm
 their license before shipping them in a self-hosted distribution; do not imply
@@ -33,8 +36,14 @@ trademark permission. Font selection is a build-time decision because Next.js
 
 | Class | Examples | Change requires |
 | --- | --- | --- |
-| Build-time branding | `NEXT_PUBLIC_REQUO_PRODUCT_NAME`, static metadata, OG images, sitemap, fonts | Rebuild |
+| Build-time branding | `NEXT_PUBLIC_REQUO_PRODUCT_NAME`, static metadata, OG images, sitemap | Rebuild |
 | Runtime identity | support email, legal page contents, email sender, `security.txt` | Restart |
+
+Mounted config-file identity overrides do not reach legal page bodies or
+client/edge surfaces that read `legalConfig` from environment variables directly
+(generic error states and the admin forbidden page); mirror those values in
+env. Server metadata, email, and `security.txt` use the resolved config identity.
+See [legal](./legal.md).
 
 `npm run config:check` reports the public brand fingerprint. Compare it across
 build and runtime to detect drift.

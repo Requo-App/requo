@@ -6,6 +6,8 @@ coverage
 playwright-report
 test-results
 reports
-.env*.local
+.git
+.env*
+*.env
 .vercel
 *.tsbuildinfo
