@@ -9,7 +9,6 @@ import {
   Ellipsis,
   FileText,
   Pencil,
-  Printer,
 } from "lucide-react";
 
 import { downloadExport } from "@/components/shared/download-export";
@@ -29,7 +28,6 @@ import type { InvoiceActionState } from "@/features/invoices/types";
 
 type InvoiceManageDropdownProps = {
   editHref: string | null;
-  printHref: string | null;
   canVoid: boolean;
   voidAction: (
     state: InvoiceActionState,
@@ -43,7 +41,6 @@ const initialState: InvoiceActionState = {};
 
 export function InvoiceManageDropdown({
   editHref,
-  printHref,
   canVoid,
   voidAction,
   pdfHref,
@@ -108,14 +105,6 @@ export function InvoiceManageDropdown({
               <Link href={editHref}>
                 <Pencil />
                 Edit draft
-              </Link>
-            </DropdownMenuItem>
-          ) : null}
-          {printHref ? (
-            <DropdownMenuItem asChild>
-              <Link href={printHref}>
-                <Printer />
-                Print
               </Link>
             </DropdownMenuItem>
           ) : null}
