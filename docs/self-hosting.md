@@ -453,18 +453,33 @@ The root `Dockerfile` builds a thin Node.js 24 image for a VPS or container
 host:
 
 - The build stage runs `npm ci` and `npm run build` with `ARG`/`ENV`
-  placeholders. Pass real values with `--build-arg` for anything inlined at
-  build time: `NEXT_PUBLIC_*`, static metadata/identity values, and
-  `GEO_COUNTRY_HEADER` when you use a custom geo header.
+  placeholders. Pass real values with `--build-arg` for the build-time values
+  the Dockerfile declares: `BETTER_AUTH_URL`, `NEXT_PUBLIC_APP_URL`,
+  `NEXT_PUBLIC_BETTER_AUTH_URL`, `REQUO_PRODUCT_NAME`,
+  `NEXT_PUBLIC_REQUO_PRODUCT_NAME`, `NEXT_PUBLIC_REQUO_TRIAL_DAYS`,
+  `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`,
+  `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `NEXT_PUBLIC_TURNSTILE_SITE_KEY`,
+  `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `NEXT_PUBLIC_SENTRY_DSN`,
+  `GOOGLE_SITE_VERIFICATION`, `GEO_COUNTRY_HEADER`, and the storage/CSP values
+  `REQUO_STORAGE_DRIVER`, `REQUO_REALTIME_DRIVER`, `S3_ENDPOINT`,
+  `S3_BUCKET`, `S3_REGION`, `S3_FORCE_PATH_STYLE`, `REQUO_CSP_SCRIPT_SRC`,
+  `REQUO_CSP_CONNECT_SRC`, `REQUO_CSP_FRAME_SRC`, `REQUO_CSP_STYLE_SRC`, and
+  `REQUO_CSP_IMG_SRC`. Do not pass secrets as build args; supply real
+  `BETTER_AUTH_SECRET` and `DATABASE_URL` only at runtime. For other build-time
+  static identity/metadata values, build on a Node 24 host with those variables
+  set, or add the matching builder `ARG`/`ENV` lines to the Dockerfile.
 - The runtime stage runs `npm ci --omit=dev`, installs Playwright Chromium
   under `/ms-playwright` for PNG/PDF exports, runs as the non-root `node` user,
   writes local storage under `LOCAL_STORAGE_ROOT=/data/storage` (mount a
   persistent volume there), listens on `0.0.0.0:3000`, and starts with
   `npm run start`.
 - PostgreSQL, Redis, Inngest, and the cron scheduler are external services, not
-  bundled in the image. Apply migrations with `npm run db:migrate:strict`
-  before promoting a new image; the container does not run migrations on
-  startup.
+  bundled in the image. The runtime image contains only the built app and
+  production dependencies — no `scripts/`, `drizzle/`, or `tsx` — so run
+  bootstrap and migrations (`npm run db:bootstrap:vanilla`, then
+  `npm run db:migrate:strict`) from a checkout or CI job with the repository
+  and dev dependencies installed before promoting a new image. The app
+  container does not run migrations on startup.
 
 ```bash
 docker build \
@@ -473,12 +488,19 @@ docker build \
   --build-arg BETTER_AUTH_URL=https://quotes.example.com \
   -t requo:local .
 docker run --env-file .env.production -p 3000:3000 \
+  -e LOCAL_STORAGE_ROOT=/data/storage \
   -v requo-storage:/data/storage requo:local
+# Optional mounted config: add
+#   -v /etc/requo/requo.config.json:/etc/requo/requo.config.json:ro \
+#   -e REQUO_CONFIG_FILE=/etc/requo/requo.config.json
 ```
 
 Set runtime variables in the container environment, point the reverse proxy,
 cron scheduler, and Inngest at the public origin, and keep the storage volume
-across upgrades. Any Node.js 24+ host can also run the build directly:
+across upgrades. If you derive `.env.production` from `.env.example`, remove or
+comment `LOCAL_STORAGE_ROOT=.data/storage` (or set `/data/storage`) so the env
+file does not override the image default and bypass the mounted volume. Any
+Node.js 24+ host can also run the build directly:
 
 ```bash
 npm ci
@@ -503,6 +525,10 @@ npm run start
 - Brand-font selection (`REQUO_BRAND_FONT` / `REQUO_BRAND_FONT_URL`) is not yet
   wired into the root layout: the build currently loads the bundled ApfelGrotezk
   font files. See [branding](self-hosting/branding.md#fonts).
+- Cache and security headers: the `/pricing` `Vary` geo header and CSP origins
+  (Supabase, S3 upload host, Sentry, Turnstile, and `REQUO_CSP_*`) are generated
+  from build-time environment values in `next.config.ts`. Set them before
+  building as well as at runtime, and rebuild after changing those origins.
 
 Health checks are available to administrators in the admin console. The
 storage row probes the selected driver, and the billing row reports `Not used`

@@ -20,7 +20,9 @@ the same task in both Inngest and the external scheduler.
 
 Use `INNGEST_APP_ID` to avoid collisions when several installs share an Inngest
 account. `INNGEST_BASE_URL` targets a self-hosted Inngest server where the SDK
-supports it.
+supports it. On a Docker/VPS host, the scheduler runs outside the app container
+(for example a host systemd timer, host cron, or Kubernetes CronJob) because the
+container does not schedule its own jobs.
 
 ## Analytics
 

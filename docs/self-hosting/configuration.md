@@ -38,10 +38,12 @@ npm run config:check   # validate, print a redacted summary and fingerprint
 npm run config:print   # print the redacted resolved configuration
 ```
 
-Invalid configuration fails with a field-level error at process start. Unknown
-keys fail by default; set `REQUO_CONFIG_STRICT=0` to warn and drop them. Secrets
-are never printed — `config:print` reports only whether a referenced key is
-configured.
+Invalid configuration fails validation with a field-level error when the app
+first resolves configuration (for example on the first request or job). Run
+`npm run config:check` before starting or deploying to validate eagerly; it
+also prints a redacted summary and fingerprint. Unknown keys fail by default;
+set `REQUO_CONFIG_STRICT=0` to silently drop them. Secrets are never printed —
+`config:print` reports only whether a referenced key is configured.
 
 ## Sections
 

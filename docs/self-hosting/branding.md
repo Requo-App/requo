@@ -16,7 +16,10 @@ The product name appears in:
 `REQUO_LOGO_URL` switches the brand mark to an image (`logoMode: image`).
 `REQUO_LOGO_MODE=none` hides the mark entirely; `glyph` uses the built-in mark.
 The built-in Requo glyph is a Cloud default. Self-hosted installs default to
-`none` and should supply their own logo.
+`none` and should supply their own logo. Bundled Requo artwork remains in
+`public/logo.svg`, `app/icon.svg`, the generated social-preview image, and push
+notification fallback icons; supply `REQUO_LOGO_URL` / `REQUO_ICON_URL` /
+`REQUO_OG_IMAGE_URL` or replace those assets in source for a different brand.
 
 ## Fonts
 

@@ -9,5 +9,4 @@ reports
 .git
 .env*
 *.env
-.vercel
 *.tsbuildinfo
