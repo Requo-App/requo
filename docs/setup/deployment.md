@@ -31,8 +31,9 @@ for rationale; this section is the operational summary.
 - Rollback is by Worker version (see [Rollback](#rollback)); Cloudflare
   retains previous production versions for instant rollback.
 - Deploys run through Cloudflare's Git-connected Builds from `main`, not
-  GitHub Actions (`.github/workflows/cloudflare-workers.yml` only verifies
-  that the OpenNext bundle builds and fits the size limit).
+  GitHub Actions (`.github/workflows/cloudflare-workers.yml` verifies on
+  pull requests and `main` that the OpenNext bundle builds and fits the
+  Workers size limit; a failed or oversized build fails the check).
 
 ### Cloudflare Git-connected Builds
 
