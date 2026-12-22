@@ -46,6 +46,7 @@ export function SendQuoteReadyStep({
   detectedChannel,
   copiedField,
   onCopyMessage,
+  onGoToScopeSection,
   editedMessage,
   setEditedMessage,
   previewHref,
@@ -83,6 +84,7 @@ export function SendQuoteReadyStep({
   detectedChannel: QuoteSendChannel;
   copiedField: string | null;
   onCopyMessage: () => void;
+  onGoToScopeSection?: (kind: string) => void;
   editedMessage: string;
   setEditedMessage: Dispatch<SetStateAction<string>>;
   previewHref?: string;
@@ -113,6 +115,13 @@ export function SendQuoteReadyStep({
   clickedAction: "requo" | "manual" | null;
   formRef: RefObject<HTMLFormElement | null>;
 }) {
+  const scopeSectionKind = sendError?.match(/scope section "([^"]+)"/i)?.[1];
+  const scopeSectionLabel = scopeSectionKind
+    ? scopeSectionKind
+        .replaceAll("_", " ")
+        .replace(/^\w/, (c) => c.toUpperCase())
+    : null;
+
   return (
             <>
               <ResponsiveOverlayHeader>
@@ -127,6 +136,17 @@ export function SendQuoteReadyStep({
                   <Alert variant="destructive">
                     <AlertTitle>Quote not sent</AlertTitle>
                     <AlertDescription>{sendError}</AlertDescription>
+                    {scopeSectionKind && scopeSectionLabel && onGoToScopeSection ? (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="mt-3"
+                        onClick={() => onGoToScopeSection(scopeSectionKind)}
+                      >
+                        Go to {scopeSectionLabel} section
+                      </Button>
+                    ) : null}
                   </Alert>
                 ) : null}
 

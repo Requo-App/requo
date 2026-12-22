@@ -84,6 +84,28 @@ describe("send quote dialog feedback", () => {
     expect(screen.queryByText("Quote sent")).not.toBeInTheDocument();
   });
 
+  it("offers a jump to the missing scope section when the send is pack-gated", async () => {
+    const sendAction = vi.fn(
+      async (): Promise<QuoteSendActionState> => ({
+        error:
+          'Required scope section "deliverables" is missing. Add it or waive it with manager approval before sending.',
+      }),
+    );
+
+    const testUser = userEvent.setup();
+    renderDialog(sendAction);
+    await testUser.click(screen.getByRole("button", { name: "Send" }));
+    await testUser.click(await screen.findByRole("button", { name: "Send now" }));
+
+    const goToSection = await screen.findByRole("button", {
+      name: "Go to Deliverables section",
+    });
+    await testUser.click(goToSection);
+
+    // The dialog closes so the page section can receive focus/scroll.
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  });
+
   it("shows the sent confirmation only after the server confirms success", async () => {
     let resolveSend!: (state: QuoteSendActionState) => void;
     const sendAction = vi.fn(
