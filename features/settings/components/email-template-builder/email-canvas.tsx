@@ -38,6 +38,7 @@ type EmailCanvasProps = {
   templateKind?: "quote" | "invoice" | "follow-up";
   businessName?: string;
   currency?: string;
+  businessType?: string;
   onReorder: (next: EmailTemplateBlock[]) => void;
   onSelect: (id: string | null) => void;
   onEdit: (id: string | null) => void;
@@ -67,6 +68,7 @@ export function EmailCanvas({
   templateKind = "quote",
   businessName,
   currency,
+  businessType,
   onReorder,
   onSelect,
   onEdit,
@@ -157,6 +159,7 @@ export function EmailCanvas({
                     prefersReducedMotion={prefersReducedMotion}
                     templateKind={templateKind}
                     businessName={businessName}
+                    businessType={businessType}
                     currency={currency}
                     onSelect={onSelect}
                     onEdit={onEdit}
@@ -201,6 +204,7 @@ export function EmailCanvas({
             <BlockContent
               block={activeBlock}
               businessName={businessName}
+              businessType={businessType}
               currency={currency}
               templateKind={templateKind}
             />

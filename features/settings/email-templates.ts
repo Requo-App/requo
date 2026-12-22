@@ -62,6 +62,7 @@ export {
   emailBlockTypes,
   emailTemplateSampleItems,
   formatEmailTemplateSampleMoney,
+  getEmailTemplateSampleItemsForBusinessType,
   getInvoiceEmailSampleMergeValues,
   getQuoteEmailSampleMergeValues,
   invoiceEmailMergeTags,

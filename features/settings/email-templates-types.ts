@@ -109,6 +109,32 @@ export const emailTemplateSampleItems: Array<{
   { description: "Quartz countertop install", quantity: 1, totalInCents: 70_000 },
 ];
 
+/**
+ * Sample line items matched to the business type, so the canvas preview
+ * reads like the owner's own work instead of a generic kitchen remodel.
+ * Totals stay at the same 180k/70k split as the generic set.
+ */
+export function getEmailTemplateSampleItemsForBusinessType(
+  businessType: string | null | undefined,
+): Array<{ description: string; quantity: number; totalInCents: number }> {
+  switch (businessType) {
+    case "contractor_home_improvement":
+    case "repair_services":
+      return [
+        { description: "Aircon general cleaning (per unit)", quantity: 1, totalInCents: 180_000 },
+        { description: "Plumbing repair callout", quantity: 1, totalInCents: 70_000 },
+      ];
+    case "print_signage":
+    case "fabrication_custom_build":
+      return [
+        { description: "Tarpaulin printing (per sq ft)", quantity: 1, totalInCents: 180_000 },
+        { description: "Sticker label printing (per sheet)", quantity: 1, totalInCents: 70_000 },
+      ];
+    default:
+      return emailTemplateSampleItems;
+  }
+}
+
 export const invoiceEmailSampleMergeValues: InvoiceEmailMergeValues = {
   businessName: "Northline Home Services",
   customerName: "Alex Rivera",

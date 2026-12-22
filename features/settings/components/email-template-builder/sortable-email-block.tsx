@@ -41,6 +41,7 @@ type SortableEmailBlockProps = {
   templateKind?: EmailTemplateKind;
   businessName?: string;
   currency?: string;
+  businessType?: string;
   onSelect: (id: string | null) => void;
   onEdit: (id: string | null) => void;
   onUpdate?: (id: string, patch: Partial<EmailTemplateBlock>) => void;
@@ -69,6 +70,7 @@ export function SortableEmailBlock({
   templateKind = "quote",
   businessName,
   currency,
+  businessType,
   onSelect,
   onEdit,
   onToggleVisibility,
@@ -210,6 +212,7 @@ export function SortableEmailBlock({
           <BlockContent
             block={block}
             businessName={businessName}
+            businessType={businessType}
             currency={currency}
             templateKind={templateKind}
           />
