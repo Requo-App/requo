@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, eq, isNull, sql } from "drizzle-orm";
+import { and, eq, gt, isNull, sql } from "drizzle-orm";
 
 import { getPublicQuoteUrl } from "@/features/quotes/utils";
 import { getLocalDateString } from "@/features/follow-ups/utils";
@@ -28,6 +28,12 @@ export type AutoFollowUpsSummary = {
   sent: number;
   skipped: number;
   errors: number;
+  nextCursor: string | null;
+};
+
+export type QuoteAutoFollowUpsOptions = {
+  cursor?: string | null;
+  limit?: number;
 };
 
 /** Remaining sending budget for one business in the current day/month. */
@@ -36,19 +42,24 @@ type AutoFollowUpBudget = {
   monthlyRemaining: number;
 };
 
-export async function processQuoteAutoFollowUps(): Promise<AutoFollowUpsSummary> {
+export async function processQuoteAutoFollowUps(
+  options: QuoteAutoFollowUpsOptions = {},
+): Promise<AutoFollowUpsSummary> {
   // Low-email deployments disable unattended auto-follow-up sends via
   // configuration instead of deleting the feature. Per-quote
   // autoFollowUpEnabled still controls non-low-email deployments.
   if (!isQuoteAutoFollowUpEmailEnabled) {
-    return { processed: 0, sent: 0, skipped: 0, errors: 0 };
+    return { processed: 0, sent: 0, skipped: 0, errors: 0, nextCursor: null };
   }
 
   const now = new Date();
+  const maxSends = options.limit ?? Number.POSITIVE_INFINITY;
   let sent = 0;
   let processed = 0;
   let skipped = 0;
   let errors = 0;
+  let lastSeenId: string | null = null;
+  let reachedSendCap = false;
 
   // Load each business's remaining budget once per run, then decrement as we
   // send so a single batch can never overshoot the plan allowance.
@@ -133,11 +144,14 @@ export async function processQuoteAutoFollowUps(): Promise<AutoFollowUpsSummary>
         isNull(quotes.customerRespondedAt),
         isNull(quotes.deletedAt),
         sql`${quotes.autoFollowUpAttempts} < ${quotes.autoFollowUpMaxAttempts}`,
+        ...(options.cursor ? [gt(quotes.id, options.cursor)] : []),
       ),
     )
+    .orderBy(quotes.id)
     .limit(50);
 
   for (const row of eligibleQuotes) {
+    lastSeenId = row.quoteId;
     const referenceDate = row.autoFollowUpLastSentAt ?? row.sentAt;
 
     if (!referenceDate) {
@@ -257,7 +271,17 @@ export async function processQuoteAutoFollowUps(): Promise<AutoFollowUpsSummary>
     }
 
     processed++;
+
+    if (sent >= maxSends) {
+      reachedSendCap = true;
+      break;
+    }
   }
 
-  return { processed, sent, skipped, errors };
+  // A full page or a hit send cap means more work may be waiting; the next
+  // step resumes after the last row examined, including skipped rows.
+  const nextCursor =
+    reachedSendCap || eligibleQuotes.length === 50 ? lastSeenId : null;
+
+  return { processed, sent, skipped, errors, nextCursor };
 }

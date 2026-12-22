@@ -52,6 +52,20 @@ quote drafting, knowledge-file processing, and auto follow-up enablement) are
 not recurring schedules. They are registered in the same directory and use the
 same retry policy.
 
+## Batched job steps
+
+Inngest runs each `step.run` as a separate Worker request, so one step gets
+the free plan's CPU and external-request limits. Jobs that send customer email
+or call AI providers use [`runBatchedJobSteps`](../../lib/inngest/job-steps.ts)
+to process at most 40 sends per step and stop after the first step when no work
+is due. A step returns `nextCursor: null` when nothing remains; completed steps
+are memoized by Inngest, and rows keep their own lock or idempotency guards, so
+a run resumed after a Worker stop does not send twice.
+
+Batched jobs: follow-up reminders, automatic follow-up sends, quote auto
+follow-ups, analytics digest, scheduled analytics reports and embedding
+backfill.
+
 ## Legacy cron routes
 
 The `/api/cron/*` routes are kept for one release after the migration to
@@ -105,7 +119,9 @@ secret is missing.
    side effect: use a conditional transition, a dedupe marker, an idempotency
    key, or an upsert. Do not rely on a scheduler's retry count for correctness.
 3. Bound the work per run. Long sweeps must batch and either resume next run or
-   report the remaining backlog.
+   report the remaining backlog. Workers on the free plan should process at
+   most 40 sends per step using `runBatchedJobSteps` and return a `nextCursor`
+   only while work remains.
 4. Set the retry and concurrency policy deliberately. Any job that sends email,
    push, or other customer-visible output needs an overlap guard or a
    row-level claim.
