@@ -403,6 +403,7 @@ export function BusinessEmailTemplateForm({
               <div className="mx-auto w-full max-w-[640px] min-w-0 lg:mx-0">
                 <EmailCanvas
                   businessName={settings.name}
+                  businessType={settings.businessType}
                   currency={settings.defaultCurrency}
                   blocks={draft.blocks}
                   selectedBlockId={selectedBlockId}

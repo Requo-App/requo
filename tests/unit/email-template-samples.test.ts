@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   formatEmailTemplateSampleMoney,
+  getEmailTemplateSampleItemsForBusinessType,
   getInvoiceEmailSampleMergeValues,
   getQuoteEmailSampleMergeValues,
 } from "@/features/settings/email-templates-types";
@@ -29,5 +30,21 @@ describe("email template sample values", () => {
 
   it("falls back to dollar formatting for unknown currency codes", () => {
     expect(formatEmailTemplateSampleMoney(100, "XX")).toBe("$1.00");
+  });
+
+  it("picks sample line items by business type", () => {
+    expect(
+      getEmailTemplateSampleItemsForBusinessType("contractor_home_improvement")[0]
+        .description,
+    ).toContain("Aircon");
+    expect(
+      getEmailTemplateSampleItemsForBusinessType("print_signage")[0].description,
+    ).toContain("Tarpaulin");
+    expect(
+      getEmailTemplateSampleItemsForBusinessType(undefined)[0].description,
+    ).toContain("Kitchen");
+    expect(
+      getEmailTemplateSampleItemsForBusinessType("unknown_type")[0].description,
+    ).toContain("Kitchen");
   });
 });

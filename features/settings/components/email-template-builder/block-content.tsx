@@ -1,9 +1,9 @@
 "use client";
 
 import {
-  emailTemplateSampleItems,
   formatEmailTemplateSampleMoney,
   getDefaultContentForBlockType,
+  getEmailTemplateSampleItemsForBusinessType,
   getInvoiceEmailSampleMergeValues,
   getQuoteEmailSampleMergeValues,
   replaceInvoiceMergeTags,
@@ -66,11 +66,13 @@ export function BlockContent({
   templateKind = "quote",
   businessName,
   currency = "USD",
+  businessType,
 }: {
   block: EmailTemplateBlock;
   templateKind?: EmailTemplateKind;
   businessName?: string;
   currency?: string;
+  businessType?: string;
 }) {
   const align = blockAlign(block.style?.align);
   const marginTop = blockSpacing(block.style?.spacing);
@@ -190,7 +192,7 @@ export function BlockContent({
         className="overflow-hidden rounded-xl border border-border/60"
         style={{ marginTop }}
       >
-        {emailTemplateSampleItems.map((item) => (
+        {getEmailTemplateSampleItemsForBusinessType(businessType).map((item) => (
           <div
             key={item.description}
             className="flex items-center justify-between gap-2 border-b border-border/50 px-4 py-2.5 text-xs last:border-0"
