@@ -103,9 +103,9 @@ function getPushStatusContent(setupState: PushSetupState) {
       };
     case "not-configured":
       return {
-        title: "Push delivery is not configured",
+        title: "Push notifications aren't available yet",
         description:
-          "Add VAPID keys to this environment before saving push channels.",
+          "Push alerts aren't set up for this workspace yet. In-app notifications still work as usual.",
       };
     case "unsupported":
       return {
