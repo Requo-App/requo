@@ -572,7 +572,7 @@ installation. Budget for provider costs directly.
 
 | Symptom | Check |
 | --- | --- |
-| Startup fails with `REQUO_DEPLOYMENT_MODE must be "cloud" or "self-hosted"` | Use exactly `cloud` or `self-hosted`; empty values default to `cloud`. |
+| `npm run config:check` or a request fails with `REQUO_DEPLOYMENT_MODE must be "cloud" or "self-hosted"` | Use exactly `cloud` or `self-hosted`; empty values default to `cloud`. |
 | `/pricing` or `/settings/billing` returns 404 | Expected when billing is disabled (`REQUO_BILLING_DRIVER=none`). |
 | Checkout or billing webhook returns 404 | Expected when billing is disabled. |
 | AI features show a configuration message | Set at least one provider key and restart/redeploy. |
