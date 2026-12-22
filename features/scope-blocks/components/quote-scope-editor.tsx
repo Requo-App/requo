@@ -169,7 +169,10 @@ export function QuoteScopeEditor({
     JSON.stringify(initialDraft) === JSON.stringify(draft);
 
   return (
-    <section className="rounded-xl border border-border/70 p-4">
+    <section
+      id={`quote-scope-${kind}`}
+      className="scroll-mt-24 rounded-xl border border-border/70 p-4"
+    >
       <header className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="text-sm font-semibold">{title}</h3>
         <p className={persisted ? "text-xs text-success-ink" : "text-xs text-muted-foreground"}>

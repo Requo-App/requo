@@ -142,6 +142,20 @@ export function SendQuoteDialog({
     }
   }
 
+  function handleGoToScopeSection(kind: string) {
+    handleOpenChange(false);
+    window.requestAnimationFrame(() => {
+      const el = document.getElementById(`quote-scope-${kind}`);
+      if (!el) return;
+      el.scrollIntoView({ behavior: "smooth", block: "center" });
+      el.classList.add("ring-2", "ring-destructive/60");
+      window.setTimeout(
+        () => el.classList.remove("ring-2", "ring-destructive/60"),
+        2500,
+      );
+    });
+  }
+
   function handleCopyLink() {
     if (!customerQuoteUrl) return;
     void copyText(customerQuoteUrl, "Link", "copied_link");
@@ -347,6 +361,7 @@ export function SendQuoteDialog({
             onAcknowledgePricing={handleAcknowledgePricing}
             onCopyLink={handleCopyLink}
             onCopyMessage={handleCopyMessage}
+            onGoToScopeSection={handleGoToScopeSection}
             onMarkAsSent={handleMarkAsSent}
             onOpenEmailApp={handleOpenEmailApp}
             onSendWithRequo={handleSendWithRequo}
