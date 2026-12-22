@@ -233,7 +233,7 @@ export function SendQuoteReadyStep({
                 {/* Quick actions row */}
                 <div className="flex items-center gap-2">
                   {previewHref ? (
-                    <Button asChild className="flex-1" size="sm" variant="outline">
+                    <Button asChild size="sm" variant="ghost">
                       <a href={previewHref} target="_blank" rel="noopener noreferrer">
                         <Eye data-icon="inline-start" className="size-3.5" />
                         Preview
@@ -241,11 +241,10 @@ export function SendQuoteReadyStep({
                     </Button>
                   ) : previewData ? (
                     <Button
-                      className="flex-1"
                       onClick={() => onShowPreview()}
                       size="sm"
                       type="button"
-                      variant="outline"
+                      variant="ghost"
                     >
                       <Eye data-icon="inline-start" className="size-3.5" />
                       Preview
@@ -257,7 +256,7 @@ export function SendQuoteReadyStep({
                     onClick={onCopyLink}
                     size="sm"
                     type="button"
-                    variant="outline"
+                    variant="secondary"
                   >
                     {copiedField === "Link" ? (
                       <Check data-icon="inline-start" className="size-3.5" />
@@ -268,7 +267,7 @@ export function SendQuoteReadyStep({
                   </Button>
 
                   {pdfExportHref ? (
-                    <Button asChild className="flex-1" size="sm" variant="outline">
+                    <Button asChild size="sm" variant="ghost">
                       <a
                         href={pdfExportHref}
                         onClick={(event) => {
@@ -380,7 +379,7 @@ export function SendQuoteReadyStep({
                         >
                           <a href={mailtoUrl} target="_blank" rel="noopener noreferrer">
                             <Mail data-icon="inline-start" />
-                            Email app
+                            Open in email app
                           </a>
                         </Button>
                       ) : null}
@@ -396,7 +395,7 @@ export function SendQuoteReadyStep({
                         ) : (
                           <Check data-icon="inline-start" />
                         )}
-                        {isPending && clickedAction === "manual" ? "Sending..." : "I'll send it myself"}
+                        {isPending && clickedAction === "manual" ? "Sending..." : "Mark as sent manually"}
                       </Button>
                     </div>
                   </>
@@ -426,7 +425,7 @@ export function SendQuoteReadyStep({
                       ) : (
                         <Check data-icon="inline-start" />
                       )}
-                      {isPending && clickedAction === "manual" ? "Sending..." : "I'll send it myself"}
+                      {isPending && clickedAction === "manual" ? "Sending..." : "Mark as sent manually"}
                     </Button>
                   </div>
                 )}
