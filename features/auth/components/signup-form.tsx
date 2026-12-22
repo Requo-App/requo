@@ -49,11 +49,18 @@ type SignupFormProps = {
   socialProviders?: SocialAuthProvider[];
   /** Renders the optional Turnstile challenge when bot protection is configured. */
   turnstileSiteKey?: string;
+  /**
+   * Whether this install requires email verification before sign-in.
+   * When false, a successful signup signs in immediately and continues
+   * to the post-auth destination instead of the check-email page.
+   */
+  verificationRequired?: boolean;
 };
 
 export function SignupForm({
   socialProviders = [],
   turnstileSiteKey,
+  verificationRequired = true,
 }: SignupFormProps) {
   const searchParams = useSearchParams();
   const router = useRouter();
@@ -121,8 +128,24 @@ export function SignupForm({
       }
 
       form.reset();
-      // Client-side push: verification completes via the emailed link, so no
-      // session exists yet and a full reload would gain nothing.
+
+      // When verification is not required, sign in right away and land
+      // on the post-auth destination (full-page load so server
+      // components read the fresh session cookie, like the login form).
+      // When it is required, verification completes via the emailed
+      // link, so no session exists yet and a full reload gains nothing.
+      if (!verificationRequired) {
+        const signInResult = await authClient.signIn.email({
+          email: validationResult.data.email,
+          password: validationResult.data.password,
+          ...getTurnstileFetchOptions(turnstileToken),
+        });
+        if (!signInResult.error) {
+          window.location.assign(nextPath);
+          return;
+        }
+      }
+
       const checkEmailParams = new URLSearchParams({
         email: validationResult.data.email,
       });
