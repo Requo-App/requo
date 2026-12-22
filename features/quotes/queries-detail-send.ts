@@ -74,6 +74,7 @@ async function getCachedQuoteSendPayloadForBusiness({
       taxLabel: quotes.taxLabel,
       totalInCents: quotes.totalInCents,
       validUntil: quotes.validUntil,
+      version: quotes.version,
       status: getEffectiveQuoteStatus,
       updatedAt: quotes.updatedAt,
       aiReadiness: quotes.aiReadiness,

@@ -184,6 +184,7 @@ export async function sendQuoteAction(
         customerName: quote.customerName,
         customerEmail: quote.customerEmail,
         quoteNumber: quote.quoteNumber,
+        version: quote.version,
         title: quote.title,
         publicQuoteUrl,
         currency: quote.currency,
