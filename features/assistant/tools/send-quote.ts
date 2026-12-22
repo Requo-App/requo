@@ -321,6 +321,7 @@ export async function executeSendQuote(
           customerName: quote.customerName,
           customerEmail: quote.customerEmail,
           quoteNumber: quote.quoteNumber,
+          version: quote.version,
           title: quote.title,
           publicQuoteUrl,
           currency: quote.currency,

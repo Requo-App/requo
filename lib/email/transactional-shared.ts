@@ -61,6 +61,7 @@ export type SendQuoteEmailInput = {
   customerContactMethod?: string;
   customerContactHandle?: string;
   quoteNumber: string;
+  version: number;
   title: string;
   publicQuoteUrl: string;
   currency: string;

@@ -1,7 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useActionState } from "react";
+import { useActionState, useEffect } from "react";
 import { toast } from "@/components/shared/notify";
 
 import { DashboardSidebarStack } from "@/components/shared/dashboard-layout";
@@ -114,6 +114,20 @@ export function QuoteEditor({
     totals,
     visibleItems,
   } = useQuoteEditorDerived({ showFloatingUnsavedChanges, values });
+
+  // The header Send button lives outside this form, so surface the dirty
+  // state on <html> for the send dialog to guard against sending unsaved
+  // (stale) quote values.
+  useEffect(() => {
+    if (hasUnsavedChanges) {
+      document.documentElement.dataset.quoteEditorDirty = "true";
+    } else {
+      delete document.documentElement.dataset.quoteEditorDirty;
+    }
+    return () => {
+      delete document.documentElement.dataset.quoteEditorDirty;
+    };
+  }, [hasUnsavedChanges]);
 
   const [state, formAction, isPending] = useActionState(
     async (prevState: QuoteEditorActionState, formData: FormData) => {
