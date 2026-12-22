@@ -14,6 +14,7 @@ import {
   ShieldCheck,
 } from "lucide-react";
 
+import { downloadExport } from "@/components/shared/download-export";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -268,7 +269,13 @@ export function SendQuoteReadyStep({
 
                   {pdfExportHref ? (
                     <Button asChild className="flex-1" size="sm" variant="outline">
-                      <a href={pdfExportHref} target="_blank" rel="noopener noreferrer">
+                      <a
+                        href={pdfExportHref}
+                        onClick={(event) => {
+                          event.preventDefault();
+                          void downloadExport(pdfExportHref);
+                        }}
+                      >
                         <ExternalLink data-icon="inline-start" className="size-3.5" />
                         PDF
                       </a>
