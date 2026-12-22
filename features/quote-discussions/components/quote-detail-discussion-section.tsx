@@ -52,6 +52,11 @@ export async function QuoteDetailDiscussionSection({
     );
   }
 
+  // Archived threads are read-only (quote accepted/declined/expired), so
+  // their unread count is unactionable noise — don't surface it here.
+  const showUnread =
+    discussion.unreadCount > 0 && discussion.state !== "archived";
+
   return (
     <DashboardSection
       action={<QuoteDiscussionStateBadge state={discussion.state} />}
@@ -60,7 +65,7 @@ export async function QuoteDetailDiscussionSection({
     >
       <div className="flex flex-col gap-4">
         <div className="flex flex-wrap items-center gap-2">
-          {discussion.unreadCount > 0 ? (
+          {showUnread ? (
             <Badge variant="secondary">{discussion.unreadCount} unread</Badge>
           ) : null}
           {discussion.lastMessage ? (
@@ -84,7 +89,7 @@ export async function QuoteDetailDiscussionSection({
         <Button asChild className="w-full" variant="outline">
           <Link href={getBusinessDiscussionPath(businessSlug, discussion.id)}>
             <MessageSquare aria-hidden="true" data-icon="inline-start" />
-            {discussion.unreadCount > 0
+            {showUnread
               ? `Open discussion (${discussion.unreadCount} unread)`
               : "Open discussion"}
           </Link>
