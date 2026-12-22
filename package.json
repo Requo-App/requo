@@ -181,7 +181,7 @@
     "eslint": "^9",
     "eslint-config-next": "16.5.0",
     "fast-check": "^4.6.0",
-    "inngest-cli": "^1.56.0",
+    "inngest-cli": "^1.59.0",
     "jsdom": "^29.0.2",
     "ngrok": "^5.0.0-beta.2",
     "pg": "^8.20.0",
