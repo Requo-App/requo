@@ -13,6 +13,7 @@ import {
   AppLoadingOverlay,
   getAppLoadingInitScript,
 } from "@/components/shared/app-loading-overlay";
+import { BuildWatchdog } from "@/components/shared/build-watchdog";
 import { ScrollToTop } from "@/components/shared/scroll-to-top";
 import { WebMCPProvider } from "@/components/providers/webmcp-provider";
 import { StructuredData } from "@/components/seo/structured-data";
@@ -37,6 +38,7 @@ import {
   siteSameAs,
   siteTagline,
 } from "@/lib/seo/site";
+import { getBuildId } from "@/lib/build-id";
 
 const geistMono = Geist_Mono({
   variable: "--font-geist-mono",
@@ -158,6 +160,7 @@ export default function RootLayout({
     name: siteName,
     url: siteUrl.toString(),
   });
+  const buildId = getBuildId();
 
   return (
     <html
@@ -207,6 +210,7 @@ export default function RootLayout({
                 <MotionProvider>
                   <TooltipProvider>{children}</TooltipProvider>
                   <Toaster />
+                  <BuildWatchdog buildId={buildId} />
                 </MotionProvider>
               </DeploymentModeProvider>
             </ThemeProvider>
