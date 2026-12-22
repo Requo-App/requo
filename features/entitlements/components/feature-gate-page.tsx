@@ -12,7 +12,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { UpgradeButton } from "@/features/billing/components/upgrade-button";
-import type { PlanTier } from "@/lib/plans/plans";
+import { planMeta, type PlanTier } from "@/lib/plans/plans";
 import {
   type PlanFeature,
 } from "@/lib/plans/entitlements";
@@ -79,6 +79,9 @@ export function PageGate({
                 <p className="mt-1 text-sm text-muted-foreground">
                   {featureDescription}
                 </p>
+                <p className="mt-2 text-xs text-muted-foreground">
+                  You&apos;re currently on the {planMeta[plan].label} plan.
+                </p>
               </div>
             </div>
             {ctaText && upgradeAction ? (
@@ -118,6 +121,10 @@ export function PageGate({
               <Badge variant="secondary">{planLabel}</Badge>
             </div>
             <p className="text-sm text-muted-foreground">{featureDescription}</p>
+            <p className="mt-2 text-xs text-muted-foreground">
+              You&apos;re currently on the {planMeta[plan].label} plan.{" "}
+              {featureLabel} is included in {planLabel} and above.
+            </p>
           </div>
         </CardHeader>
         <CardContent className="flex flex-col items-center gap-4 pt-0">
