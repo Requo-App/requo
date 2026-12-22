@@ -18,7 +18,7 @@ gains the following defaults:
 | Legal pages | Requo Cloud copy | `external` mode | `REQUO_LEGAL_MODE=requo` (only if you are Requo) |
 | Brand | Requo wordmark/glyph | Neutral "Service Hub", no glyph | Set `REQUO_PRODUCT_NAME`, `REQUO_LOGO_URL`/`REQUO_LOGO_MODE=glyph` |
 | Email domain | `test.requo.app` fallback | No default | Set `EMAIL_DOMAIN` or `EMAIL_FROM_DEFAULT` |
-| Analytics | Vercel scripts rendered | None | `REQUO_ANALYTICS=vercel` |
+| Analytics | No scripts | No scripts | Not applicable (`REQUO_ANALYTICS` supports only `none`) |
 | Entitlement policy | Derived from billing | `full` without billing | `REQUO_ENTITLEMENT_POLICY=plans` |
 | CSP vendor origins | Always allowed | Conditional on integrations | `REQUO_CSP_*` extra origins |
 

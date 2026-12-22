@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { createServer, request, type IncomingHttpHeaders } from "node:http";
 import type { AddressInfo } from "node:net";
@@ -17,6 +17,10 @@ import {
 } from "../../scripts/brotli-proxy.mjs";
 
 const decompressBrotli = promisify(brotliDecompress);
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
 
 const req = (overrides: Record<string, unknown> = {}) =>
   ({
@@ -121,6 +125,48 @@ describe("brotli proxy guards", () => {
     expect(brotliCacheKey("/pricing", { "cf-ipcountry": "gb" })).toBe(
       brotliCacheKey("/pricing", { "cf-ipcountry": "GB" }),
     );
+  });
+
+  it("reads and forwards a configured geo header", () => {
+    expect(geoCountry({ "x-trusted-country": "gb" }, "x-trusted-country")).toBe("GB");
+    expect(geoCountry({ "cf-ipcountry": "PH" }, "x-trusted-country")).toBe("");
+    expect(
+      forwardedGeoHeaders({ "x-trusted-country": " de " }, "x-trusted-country"),
+    ).toEqual({ "x-trusted-country": "DE" });
+    expect(
+      brotliCacheKey("/pricing", { "x-trusted-country": "GB" }, "x-trusted-country"),
+    ).toBe("GB\n/pricing");
+  });
+
+  it("honors GEO_COUNTRY_HEADER in the proxy", async () => {
+    vi.stubEnv("GEO_COUNTRY_HEADER", "x-trusted-country");
+    const origin = createServer((originReq, res) => {
+      res.writeHead(200, {
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "public, s-maxage=60",
+      });
+      res.end(
+        `<html>price:${originReq.headers["x-trusted-country"] ?? "NONE"}:${"p".repeat(2000)}</html>`,
+      );
+    });
+    await new Promise<void>((resolve) => origin.listen(0, "127.0.0.1", resolve));
+    const originPort = (origin.address() as AddressInfo).port;
+    const proxy = createBrotliProxy(createCache(), `http://127.0.0.1:${originPort}`);
+    await new Promise<void>((resolve) => proxy.listen(0, "127.0.0.1", resolve));
+    const proxyPort = (proxy.address() as AddressInfo).port;
+    try {
+      const response = await requestRaw(proxyPort, "/pricing", {
+        "accept-encoding": "br",
+        "x-trusted-country": "GB",
+        "cf-ipcountry": "PH",
+      });
+      expect(response.status).toBe(200);
+      expect(response.headers.vary).toBe("Accept-Encoding, x-trusted-country");
+      expect((await decompressBrotli(response.body)).toString()).toContain("price:GB:");
+    } finally {
+      proxy.close();
+      origin.close();
+    }
   });
 
   it("forwards geo country to the origin and caches per country", async () => {

@@ -1,6 +1,6 @@
-import withBundleAnalyzer from "@next/bundle-analyzer";
 import type { NextConfig } from "next";
 
+import { resolveGeoCountryHeader } from "./lib/billing/geo-header.mjs";
 import { getContentSecurityPolicyHeader } from "./lib/security/csp";
 
 const isProduction = process.env.NODE_ENV === "production";
@@ -504,7 +504,8 @@ const nextConfig: NextConfig = {
           },
           {
             key: "Vary",
-            value: "Accept-Encoding, cf-ipcountry",
+            // Build-time header list: set GEO_COUNTRY_HEADER before `next build`.
+            value: `Accept-Encoding, ${resolveGeoCountryHeader()}`,
           },
         ],
       },
@@ -567,6 +568,13 @@ const nextConfig: NextConfig = {
   },
 };
 
-export default withBundleAnalyzer({ enabled: process.env.ANALYZE === "true" })(
-  nextConfig,
-);
+// Loaded lazily so production installs (`npm ci --omit=dev`) can start
+// without the dev-only analyzer package installed.
+export default async function config(): Promise<NextConfig> {
+  if (process.env.ANALYZE !== "true") {
+    return nextConfig;
+  }
+
+  const { default: withBundleAnalyzer } = await import("@next/bundle-analyzer");
+  return withBundleAnalyzer({ enabled: true })(nextConfig);
+}

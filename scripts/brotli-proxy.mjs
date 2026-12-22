@@ -11,8 +11,9 @@
  * and cached (`/` and `/pricing`). `/pricing` carries an explicit
  * `public, s-maxage=60` policy in `next.config.ts` (its only per-request
  * variance is the geo display currency; Next does not emit geo `Vary`
- * values on this route, verified live). This proxy forwards the geo
- * country headers (`cf-ipcountry`) to the origin
+ * values on this route, verified live). This proxy forwards the configured
+ * geo country header (`cf-ipcountry` by default, `GEO_COUNTRY_HEADER` to
+ * override) to the origin
  * and keys its cache by normalized country, so each country's display
  * currency is cached separately for up to 60s (display-only; checkout
  * recalculates from the visitor IP).
@@ -45,6 +46,8 @@
 import { createServer } from "node:http";
 import { brotliCompress, constants as zlibConstants } from "node:zlib";
 
+import { resolveGeoCountryHeader } from "../lib/billing/geo-header.mjs";
+
 const PORT = Number(process.env.PORT ?? 3101);
 const ORIGIN = process.env.ORIGIN ?? "http://127.0.0.1:3100";
 const MAX_ENTRIES = 256;
@@ -60,33 +63,32 @@ const COMPRESSIBLE = [
   "image/svg+xml",
 ];
 
-const GEO_COUNTRY_HEADERS = ["cf-ipcountry"];
-
 function normalizedCountry(value) {
   const raw = Array.isArray(value) ? value[0] : value;
   const trimmed = typeof raw === "string" ? raw.trim().toUpperCase() : "";
   return /^[A-Z]{2}$/.test(trimmed) ? trimmed : "";
 }
 
-export function geoCountry(headers) {
-  for (const name of GEO_COUNTRY_HEADERS) {
-    const country = normalizedCountry(headers?.[name]);
-    if (country) return country;
-  }
-  return "";
+function readGeoHeader(headers, headerName) {
+  if (!headers) return undefined;
+  return headers[headerName] ?? headers[headerName.toLowerCase()];
 }
 
-export function forwardedGeoHeaders(headers) {
-  const forwarded = {};
-  for (const name of GEO_COUNTRY_HEADERS) {
-    const country = normalizedCountry(headers?.[name]);
-    if (country) forwarded[name] = country;
-  }
-  return forwarded;
+export function geoCountry(headers, headerName = resolveGeoCountryHeader()) {
+  return normalizedCountry(readGeoHeader(headers, headerName));
 }
 
-export function brotliCacheKey(path, headers) {
-  return `${geoCountry(headers)}\n${path}`;
+export function forwardedGeoHeaders(headers, headerName = resolveGeoCountryHeader()) {
+  const country = geoCountry(headers, headerName);
+  return country ? { [headerName]: country } : {};
+}
+
+export function brotliCacheKey(path, headers, headerName = resolveGeoCountryHeader()) {
+  return `${geoCountry(headers, headerName)}\n${path}`;
+}
+
+function geoVaryHeader() {
+  return `Accept-Encoding, ${resolveGeoCountryHeader()}`;
 }
 
 export function isCacheableRequest(req) {
@@ -161,7 +163,7 @@ export function createBrotliProxy(cache = createCache(), origin = ORIGIN) {
             "content-type": hit.contentType,
             "content-encoding": "br",
             "content-length": hit.body.length,
-            "vary": "Accept-Encoding, cf-ipcountry",
+            "vary": geoVaryHeader(),
             "x-brotli-cache": "hit",
           });
           res.end(hit.body);
@@ -185,7 +187,7 @@ export function createBrotliProxy(cache = createCache(), origin = ORIGIN) {
             "content-type": headers["content-type"] ?? "text/html; charset=utf-8",
             "content-encoding": "br",
             "content-length": compressed.length,
-            "vary": "Accept-Encoding, cf-ipcountry",
+            "vary": geoVaryHeader(),
             "x-brotli-cache": "miss",
           });
           res.end(compressed);

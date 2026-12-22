@@ -6,6 +6,7 @@ import { Suspense } from "react";
 
 import "./globals.css";
 import { DeploymentModeProvider } from "@/components/providers/deployment-mode-provider";
+import { BrandProvider } from "@/components/providers/brand-provider";
 import { ThemeProvider } from "@/components/providers/theme-provider";
 import { MotionProvider } from "@/components/providers/motion-provider";
 import {
@@ -18,7 +19,7 @@ import { StructuredData } from "@/components/seo/structured-data";
 import { Toaster } from "@/components/ui/sonner";
 import { getThemeInitScript } from "@/features/theme/init-script";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { legalConfig } from "@/features/legal/config";
+import { getIdentity } from "@/lib/config/identity";
 import { getDeploymentMode } from "@/lib/deployment";
 import { env } from "@/lib/env";
 import { themeCookieKey, themeStorageKey } from "@/features/theme/types";
@@ -30,7 +31,9 @@ import {
   absoluteUrl,
   getSiteUrl,
   siteDescription,
+  siteIconUrl,
   siteName,
+  siteOgImageUrl,
   siteSameAs,
   siteTagline,
 } from "@/lib/seo/site";
@@ -73,6 +76,7 @@ export const viewport: Viewport = {
 };
 
 const siteUrl = getSiteUrl();
+const identity = getIdentity();
 
 export const metadata: Metadata = {
   applicationName: siteName,
@@ -87,7 +91,7 @@ export const metadata: Metadata = {
       {
         alt: `${siteName} social preview`,
         height: 630,
-        url: "/opengraph-image",
+        url: siteOgImageUrl,
         width: 1200,
       },
     ],
@@ -113,14 +117,14 @@ export const metadata: Metadata = {
     template: `%s | ${siteName}`,
   },
   icons: {
-    apple: "/logo.svg",
-    icon: "/logo.svg",
-    shortcut: "/logo.svg",
+    apple: siteIconUrl,
+    icon: siteIconUrl,
+    shortcut: siteIconUrl,
   },
   twitter: {
     card: "summary_large_image",
     description: siteDescription,
-    images: ["/twitter-image"],
+    images: [identity.ogImageUrl ?? "/twitter-image"],
     title: siteName,
   },
   ...(env.GOOGLE_SITE_VERIFICATION
@@ -139,13 +143,12 @@ export default function RootLayout({
 }>) {
   const organizationStructuredData = getOrganizationStructuredData({
     address: {
-      addressCountry: legalConfig.country,
-      addressLocality: "Lucena City",
-      addressRegion: "Quezon",
+      addressCountry: identity.legal.country,
+      streetAddress: identity.legal.address,
     },
     description: siteTagline,
-    email: legalConfig.supportEmail,
-    logoUrl: absoluteUrl("/logo.svg"),
+    email: identity.supportEmail,
+    logoUrl: absoluteUrl(identity.logoUrl ?? "/logo.svg"),
     name: siteName,
     sameAs: siteSameAs,
     url: siteUrl.toString(),
@@ -163,43 +166,52 @@ export default function RootLayout({
       className={`${geistMono.variable} ${brandFont.variable} ${mittelFont.variable} ${inter.variable} h-full antialiased`}
     >
       <body suppressHydrationWarning className="min-h-screen bg-background text-foreground selection:bg-primary selection:text-primary-foreground">
-        <AppLoadingOverlay />
-        <Script id="requo-theme-init" strategy="beforeInteractive">
-          {getThemeInitScript({
-            cookieKey: themeCookieKey,
-            storageKey: themeStorageKey,
-          })}
-        </Script>
-        <Script id="requo-app-loading-init" strategy="beforeInteractive">
-          {getAppLoadingInitScript()}
-        </Script>
-        <div id="app-root-content">
-          <StructuredData
-            data={organizationStructuredData}
-            id="requo-organization-structured-data"
-          />
-          <StructuredData
-            data={websiteStructuredData}
-            id="requo-website-structured-data"
-          />
-          <ThemeProvider
-            defaultTheme="system"
-            disableTransitionOnChange
-            enableSystem
-            storageKey={themeStorageKey}
-          >
-            <DeploymentModeProvider mode={getDeploymentMode()}>
-              <Suspense fallback={null}>
-                <ScrollToTop />
-                <WebMCPProvider />
-              </Suspense>
-              <MotionProvider>
-                <TooltipProvider>{children}</TooltipProvider>
-                <Toaster />
-              </MotionProvider>
-            </DeploymentModeProvider>
-          </ThemeProvider>
-        </div>
+        <BrandProvider
+          value={{
+            logoMode: identity.logoMode,
+            logoUrl: identity.logoUrl,
+            productName: identity.productName,
+            subtitle: "Service workflow",
+          }}
+        >
+          <AppLoadingOverlay />
+          <Script id="requo-theme-init" strategy="beforeInteractive">
+            {getThemeInitScript({
+              cookieKey: themeCookieKey,
+              storageKey: themeStorageKey,
+            })}
+          </Script>
+          <Script id="requo-app-loading-init" strategy="beforeInteractive">
+            {getAppLoadingInitScript()}
+          </Script>
+          <div id="app-root-content">
+            <StructuredData
+              data={organizationStructuredData}
+              id="requo-organization-structured-data"
+            />
+            <StructuredData
+              data={websiteStructuredData}
+              id="requo-website-structured-data"
+            />
+            <ThemeProvider
+              defaultTheme="system"
+              disableTransitionOnChange
+              enableSystem
+              storageKey={themeStorageKey}
+            >
+              <DeploymentModeProvider mode={getDeploymentMode()}>
+                <Suspense fallback={null}>
+                  <ScrollToTop />
+                  <WebMCPProvider />
+                </Suspense>
+                <MotionProvider>
+                  <TooltipProvider>{children}</TooltipProvider>
+                  <Toaster />
+                </MotionProvider>
+              </DeploymentModeProvider>
+            </ThemeProvider>
+          </div>
+        </BrandProvider>
       </body>
     </html>
   );

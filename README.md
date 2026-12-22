@@ -17,11 +17,16 @@
 
 ## Two Ways to Use Requo
 
+| Target | Deployment mode | Hosting |
+| --- | --- | --- |
+| Requo Cloud | `cloud` | Cloudflare Workers via OpenNext (`wrangler.toml`) |
+| Requo Self-Hosted | `self-hosted` | Node.js 24 on Docker or a VPS (root `Dockerfile`) |
+
 ### Requo Cloud
 
 The managed hosted service at <https://requo.app>. It includes the Free, Pro,
-and Business plans, Polar and PayMongo subscription billing, and the hosted
-marketing site. Nothing to install or operate.
+and Business plans, Polar subscription billing, and the hosted marketing site.
+Nothing to install or operate.
 
 ### Requo Self-Hosted
 
@@ -33,10 +38,13 @@ dependency. It still includes inquiries, quotes, customers, invoices, manual
 customer payment records, AI workflows, email, files, and notifications.
 
 You provide your own PostgreSQL database, storage, auth secret, and optional
-AI/email provider credentials. See **[docs/self-hosting.md](docs/self-hosting.md)**
-for infrastructure, configuration, migrations, scheduling, deployment, and
-backups. Requo Cloud sets `REQUO_DEPLOYMENT_MODE=cloud`; a missing value also
-defaults to Cloud for backward compatibility.
+AI/email provider credentials. The root `Dockerfile` builds a Node.js 24 image
+with Playwright Chromium for PNG/PDF exports; PostgreSQL, Redis, Inngest, and
+the cron scheduler stay external. See
+**[docs/self-hosting.md](docs/self-hosting.md)** for hosts, infrastructure,
+configuration, migrations, scheduling, deployment, and backups. Requo Cloud
+sets `REQUO_DEPLOYMENT_MODE=cloud`; a missing value also defaults to Cloud for
+backward compatibility. Vercel is not a first-class target.
 
 ## Screenshots
 
@@ -68,7 +76,7 @@ defaults to Cloud for backward compatibility.
 - **Quote work:** drafting and revisions, reusable product/quote library, version snapshots, public quote pages, customer responses (accept / reject / revision), and email templates.
 - **Follow-up and visibility:** owner reminder tasks, supported automatic follow-up emails, conversion and workflow analytics, CSV, PDF, and PNG exports, in-app notifications, web push, activity/audit records, and business membership.
 - **Commercial continuation:** invoices from accepted quotes, manually recorded payments, quote acceptance records, approval flows, typed scope blocks, payment schedules, and change orders.
-- **Business management:** business onboarding templates, multiple businesses per account, role-aware membership, and plan entitlements. Requo Cloud adds Polar/PayMongo subscriptions (Free, Pro, Business); self-hosted installations run without them.
+- **Business management:** business onboarding templates, multiple businesses per account, role-aware membership, and plan entitlements. Requo Cloud adds Polar subscriptions (Free, Pro, Business); self-hosted installations run without them.
 
 > **Agent vs Assistant:** the **Agent** is public customer-facing chat — its proposed inquiry needs customer confirmation before creation. The **Assistant** is the authenticated, business-scoped owner chat — it needs confirmation for customer-visible or pipeline-mutating work. AI drafts quote text grounded in business knowledge files, but **models never emit prices**: quote candidates return `unitPriceInCents: 0` and the server hydrates real prices from the database.
 
@@ -90,7 +98,7 @@ No dispatch/job management, general calendar or crew scheduling, mobile app, mar
 | Email | Resend, with Mailtrap then Brevo fallbacks |
 | AI | AI SDK with capacity-aware free-tier-first routing (Groq, Gemini, Cloudflare Workers AI, NVIDIA NIM, OpenRouter; NVIDIA hosted NIM is a documented production exception). Self-hosted installations can prepend any OpenAI-compatible provider with `AI_CUSTOM_BASE_URL` + `AI_CUSTOM_MODEL`. |
 | Background work | Inngest (local Dev Server) plus Worker cron-trigger route handlers |
-| Billing | Requo Cloud only: Polar subscriptions/checkout and PayMongo QR Ph; role authorization stays separate from plan entitlement, enforced server-side |
+| Billing | Requo Cloud only: Polar subscriptions/checkout; role authorization stays separate from plan entitlement, enforced server-side |
 
 ## Quick Start
 

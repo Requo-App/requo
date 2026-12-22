@@ -7,10 +7,9 @@ compatibility_flags = ["nodejs_compat", "global_fetch_strictly_public"]
 
 workers_dev = true
 
-# Production custom domains (cutover from Vercel). Deploying this config
-# routes requo.app + www to this Worker; DNS records for the hostnames are
-# managed by the custom-domain routes. Vercel stays as rollback until the
-# Worker soak passes.
+# Production custom domains. Deploying this config routes requo.app + www to
+# this Worker; DNS records for the hostnames are managed by the custom-domain
+# routes. Rollback uses Worker versions; see docs/setup/deployment.md.
 routes = [
   { pattern = "requo.app", custom_domain = true },
   { pattern = "www.requo.app", custom_domain = true },
@@ -37,7 +36,7 @@ POLAR_SERVER = "sandbox"
 # Workers cannot open raw TCP sockets, so postgres-js reaches the database
 # through Hyperdrive. The config wraps the production Supabase pooler; the
 # connection string lives in Cloudflare, never in this file. Node hosts
-# (Vercel, self-hosted) ignore the binding and use DATABASE_URL directly.
+# (self-hosted) ignore the binding and use DATABASE_URL directly.
 [[hyperdrive]]
 binding = "HYPERDRIVE"
 id = "526a68600b354e4ca3dd7bdae8f3d717"
@@ -70,8 +69,9 @@ bindings = [
 tag = "v1"
 new_sqlite_classes = ["DOQueueHandler", "DOShardedTagCache"]
 
-# Daily /api/cron/* jobs (formerly vercel.json crons). Handlers authenticate
-# with CRON_SECRET, provided as a Worker secret.
+# Daily /api/cron/* jobs. Handlers are GET routes and authenticate with
+# CRON_SECRET, provided as a Worker secret. Self-hosted installs schedule the
+# same routes with an external scheduler; see docs/self-hosting.md.
 [triggers]
 crons = [
   "0 1 * * *",

@@ -36,7 +36,8 @@ describe("redirectToPath", () => {
 
 describe("legacy dashboard redirects", () => {
   it("keeps the products redirect scoped away from public business routes", async () => {
-    const redirects = await nextConfig.redirects?.();
+    const config = await nextConfig();
+    const redirects = await config.redirects?.();
 
     expect(redirects).not.toEqual(
       expect.arrayContaining([expect.objectContaining({ source: "/:businessSlug/products" })]),

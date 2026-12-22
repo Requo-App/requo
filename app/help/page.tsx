@@ -16,14 +16,13 @@ import {
 import { getFaqPageStructuredData } from "@/lib/seo/structured-data";
 import { createPageMetadata } from "@/lib/seo/site";
 
-const helpDescription =
-  "Find quick answers about inquiries, quotes, billing, and accounts, or contact Requo support directly.";
-
-export const metadata: Metadata = createPageMetadata({
-  description: helpDescription,
-  pathname: "/help",
-  title: "Help & Support",
-});
+export function generateMetadata(): Metadata {
+  return createPageMetadata({
+    description: `Find quick answers about inquiries, quotes, billing, and accounts, or contact ${getProductName()} support directly.`,
+    pathname: "/help",
+    title: "Help & Support",
+  });
+}
 
 export default function HelpPage() {
   const helpCenterUrl = getHelpCenterUrl();

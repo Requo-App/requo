@@ -16,9 +16,17 @@ Open inconsistencies plus resolved items kept as a record. Only the **Remaining*
   Cloud marketing routes are gated by `REQUO_MARKETING_ENABLED` (default off for
   self-hosted), with a minimal landing at `/` and external/generic legal modes.
 - **Resolved — Phase 5/6 limits and integrations.** Plan limits, trial length,
-  and entitlement policy are configurable; CSP origins, Vercel analytics,
-  social providers, the Inngest app ID, and admin health labels are derived
-  from resolved config. A read-only resolved-config panel is shown in admin.
+  and entitlement policy are configurable; CSP origins, analytics settings
+  (`none` only), social providers, the Inngest app ID, and admin health labels
+  are derived from resolved config. A read-only resolved-config panel is shown
+  in admin.
+- **Remaining — identity wiring gaps.** `REQUO_BRAND_FONT` /
+  `REQUO_BRAND_FONT_URL` are resolved in config but `app/layout.tsx` still
+  hardcodes the ApfelGrotezk `localFont()` files. Client/edge surfaces that
+  import `legalConfig` (`features/legal/config.ts`) read `REQUO_*` env vars
+  directly with Requo defaults instead of `lib/config`, so mounted config-file
+  identity overrides do not reach them. Documented in
+  `docs/self-hosting/branding.md` and `legal.md`.
 - **Resolved — Phase 7/8 embeddings and docs.** Embeddings resolve the provider
   from config (Google and OpenAI-compatible). Migration `0050_embedding_metadata`
   adds nullable model/dimension columns; retrieval skips mismatched vectors,

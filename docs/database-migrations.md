@@ -59,19 +59,21 @@ git commit -m "feat: ..."
 Production should never generate new migrations.
 It should only apply committed ones.
 
-`vercel-build` runs:
+Run migrations in the deploy pipeline before building and promoting the app:
 
 ```bash
-npm run db:migrate:strict && next build
+npm run db:migrate:strict && npm run build
 ```
 
-`db:migrate:strict` fails if `DATABASE_MIGRATION_URL` is missing.
+`db:migrate:strict` fails if `DATABASE_MIGRATION_URL` is missing. Neither
+Cloudflare Workers nor the self-hosted Docker image applies migrations on
+startup; run this step before starting the new container or Worker version.
 
 ### 3) Deployment order and backward compatibility
 
-The production build applies migrations before `next build`. While that build
-runs, the previous deployment is still serving traffic, and it must keep
-working against the migrated schema. A failed build leaves that previous
+The deploy pipeline applies migrations before `next build` and promotion. While
+the build runs, the previous deployment is still serving traffic, and it must
+keep working against the migrated schema. A failed build leaves that previous
 deployment in place against the new schema; it does not roll the database back.
 Treat every migration as a change the currently deployed code must survive.
 

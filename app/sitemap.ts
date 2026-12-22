@@ -10,7 +10,7 @@ import {
 import { isMarketingEnabled } from "@/lib/config/features";
 import { getLegalMode } from "@/lib/config/identity";
 import { isBillingEnabled } from "@/lib/deployment";
-import { absoluteUrl } from "@/lib/seo/site";
+import { absoluteUrl, siteOgImageUrl } from "@/lib/seo/site";
 
 
 
@@ -333,7 +333,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
       // can associate `/` with the OG image (R4 AC 5).
 
-      entry.images = [absoluteUrl("/opengraph-image")];
+      entry.images = [absoluteUrl(siteOgImageUrl)];
 
     }
 

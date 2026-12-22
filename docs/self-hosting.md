@@ -1,5 +1,3 @@
-
-
 # Requo Self-Hosted
 
 Requo is one open-source application (AGPL-3.0-only) with two deployment
@@ -33,8 +31,24 @@ REQUO_DEPLOYMENT_MODE=self-hosted
 The value is independent of `NODE_ENV`. A production build can be either mode.
 If the variable is missing, Requo keeps the historical **Cloud** behavior so
 existing deployments do not change on upgrade. Requo Cloud sets it explicitly
-to `cloud` in local development and in Vercel; independent installations should
-set it to `self-hosted`.
+to `cloud` in its Cloudflare Workers deployment; independent installations
+should set it to `self-hosted`. The deployment mode is independent of the
+host: see [Hosting targets](#hosting-targets) for the two supported hosts.
+
+## Hosting targets
+
+Two hosts are first-class:
+
+| Host | Role | Runtime |
+| --- | --- | --- |
+| Cloudflare Workers via OpenNext | Requo Cloud | Hyperdrive for PostgreSQL, Browser Run for Chromium exports, `cf-ipcountry`, and routes/cron triggers in `wrangler.toml`. See [deployment setup](setup/deployment.md). |
+| Node.js 24 via Docker or VPS | Supported self-host path | The root `Dockerfile` builds a standard Next.js image. Run PostgreSQL, Redis (optional), Inngest, a cron scheduler, and a reverse proxy yourself. |
+
+Vercel is not a first-class target. There is no `vercel.json` or
+Vercel-specific geo order, and no analytics scripts render. A Vercel
+deployment would need an external scheduler and a proxy-supplied geo header
+(`GEO_COUNTRY_HEADER`, set at build time), and cannot use local-disk storage
+or local Chromium exports.
 
 Infrastructure is selected separately from the deployment mode. Storage,
 Realtime, billing, and email each have an explicit driver variable, and the
@@ -88,10 +102,11 @@ Cloud credentials or infrastructure.
 | Web push (VAPID) | Optional | Browser push is disabled when the key pair is not configured. |
 | Cron scheduler | Required for timed jobs | Five route handlers under `/api/cron/*`; see [Scheduled work](#scheduled-work). |
 
-Google OAuth, Sentry browser reporting, Cloudflare Turnstile
-auth bot protection, and Vercel Analytics/Speed Insights are optional
-integrations. They are only active when their own environment variables or
-hosting platform enable them. They do not send data to Requo Cloud.
+Google OAuth, Sentry browser reporting, and Cloudflare Turnstile auth bot
+protection are optional integrations. They are only active when their own
+environment variables configure them. `REQUO_ANALYTICS` currently accepts only
+`none`; no analytics scripts are rendered. Optional integrations do not send
+data to Requo Cloud.
 
 ## Required environment variables
 
@@ -192,8 +207,10 @@ npm run db:bootstrap:vanilla   # once per plain PostgreSQL database
 npm run db:migrate
 ```
 
-`npm run db:migrate:strict` is the production form used by the Vercel build. It
-requires `DATABASE_MIGRATION_URL` and rejects a pooler port. Never edit SQL
+`npm run db:migrate:strict` is the production form for your deploy pipeline
+before a new build is promoted; neither the Cloudflare deploy nor the
+self-hosted container applies migrations on startup. It requires
+`DATABASE_MIGRATION_URL` and rejects a pooler port. Never edit SQL
 migrations that are already committed. Self-hosted installations do not need
 `business_subscriptions` or `business_trial_claims` records, but the
 tables stay in the schema so the same codebase and migrations serve both modes.
@@ -273,11 +290,8 @@ file extraction is unavailable.
 
 ### Use your own OpenAI-compatible provider
 
-
-
 Self-hosted mode can use an OpenAI-compatible API, including OpenAI, Ollama,
 vLLM, LiteLLM, Together, Fireworks, and similar services.
-
 
 ```env
 AI_CUSTOM_BASE_URL=http://127.0.0.1:11434/v1
@@ -288,19 +302,13 @@ AI_CUSTOM_MODEL=qwen3:8b
 `AI_CUSTOM_BASE_URL` and `AI_CUSTOM_MODEL` must be set together.
 `AI_CUSTOM_API_KEY` is optional for local endpoints that do not authenticate.
 
-
 When `AI_CUSTOM_API_KEY` is set, requests include the key as a Bearer token,
 so use an `https://` base URL for remote endpoints. Plain `http://` is suitable
 for loopback or another trusted local path.
 
-
-
 Cloud does not register the custom provider, but still validates the custom
 provider environment variables. In particular, `AI_CUSTOM_BASE_URL` and
 `AI_CUSTOM_MODEL` must be set together in Cloud mode too.
-
-
-
 
 The custom model is prepended to every chat and completion routing profile.
 It is not always tried first: capacity and health ranking can select a built-in
@@ -309,7 +317,6 @@ router prefers the model that last succeeded. The same cooldown, fallback
 chain, and invocation logging apply as for built-in providers. If the endpoint
 is at capacity, over its context window, or failing, routing can advance to
 the configured free-tier providers. Configure its behaviour with:
-
 
 ```env
 AI_CUSTOM_TOOLS=true
@@ -376,10 +383,6 @@ do not crash unrelated features; the affected send path reports that email is
 not configured. See [Billing and Polar](setup/billing.md) only for Cloud
 billing; it is not required here.
 
-
-
-
-
 SMTP requires STARTTLS unless implicit TLS is enabled, regardless of authentication.
 `SMTP_ALLOW_INSECURE_AUTH=true` permits cleartext only for trusted loopback relays
 (`localhost`, `127.0.0.1`, or `::1`). The connected peer must be a loopback address;
@@ -387,13 +390,13 @@ otherwise the connection is rejected before authentication or delivery, even if
 `localhost` resolves to a remote address. Remote relays always require TLS.
 Certificate validation remains enabled.
 
-
-
-For country detection, set `GEO_COUNTRY_HEADER` to a header supplied by your
-trusted proxy. When configured, only that header is read; otherwise
-`x-vercel-ip-country` and `cf-ipcountry` are checked in order. The trusted proxy
-must overwrite the configured header and strip untrusted default country
-headers from incoming requests.
+For country detection the default header is `cf-ipcountry` (set by Cloudflare).
+Set `GEO_COUNTRY_HEADER` to use a header supplied by your trusted proxy instead;
+it is the sole override, and when set only that header is read. The trusted
+proxy must overwrite the configured header and strip untrusted default country
+headers from incoming requests. `GEO_COUNTRY_HEADER` is also read at build time
+to bake the `/pricing` cache `Vary` header, so set it before `next build` as
+well as at runtime. Without a matching header, `/pricing` displays USD.
 
 ## Scheduled work
 
@@ -401,7 +404,7 @@ The application registers event-driven functions through Inngest at
 `/api/inngest`. Configure your Inngest environment with the same
 `INNGEST_EVENT_KEY` and `INNGEST_SIGNING_KEY`.
 
-Timed route handlers need a scheduler that sends
+Timed route handlers are `GET` routes protected by
 `Authorization: Bearer $CRON_SECRET`:
 
 - `/api/cron/expire-quotes`
@@ -410,10 +413,13 @@ Timed route handlers need a scheduler that sends
 - `/api/cron/token-log-cleanup`
 - `/api/cron/expire-subscriptions` (returns a no-op summary when billing is disabled)
 
-`vercel.json` contains the Cloud schedule. On another host, reproduce the same
-paths and frequencies or let Inngest cron functions handle the equivalent work
-where one is defined. An unauthenticated or secret-less cron request fails
-closed.
+The Cloud schedule lives in `wrangler.toml` (`[triggers]`). On a self-hosted
+VPS, schedule `GET` requests to the same paths and frequencies with your system
+scheduler (for example a systemd timer or Kubernetes CronJob), or let an Inngest
+cron function handle an equivalent task where one is defined. Each recurring
+task has exactly one scheduler owner; do not register the same task in both
+systems. See [scheduler ownership](operations/SCHEDULER-OWNERSHIP.md). An
+unauthenticated or secret-less cron request fails closed.
 
 ## Local startup
 
@@ -441,17 +447,88 @@ local development only.
 
 ## Independent deployment
 
-The application is a standard Next.js App Router build:
+### Docker and VPS
+
+The root `Dockerfile` builds a thin Node.js 24 image for a VPS or container
+host:
+
+- The build stage runs `npm ci` and `npm run build` with `ARG`/`ENV`
+  placeholders. Pass real values with `--build-arg` for the build-time values
+  the Dockerfile declares: `BETTER_AUTH_URL`, `NEXT_PUBLIC_APP_URL`,
+  `NEXT_PUBLIC_BETTER_AUTH_URL`, `REQUO_PRODUCT_NAME`,
+  `NEXT_PUBLIC_REQUO_PRODUCT_NAME`, `NEXT_PUBLIC_REQUO_TRIAL_DAYS`,
+  `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`,
+  `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `NEXT_PUBLIC_TURNSTILE_SITE_KEY`,
+  `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `NEXT_PUBLIC_SENTRY_DSN`,
+  `GOOGLE_SITE_VERIFICATION`, `GEO_COUNTRY_HEADER`, and the storage/CSP values
+  `REQUO_STORAGE_DRIVER`, `REQUO_REALTIME_DRIVER`, `S3_ENDPOINT`,
+  `S3_BUCKET`, `S3_REGION`, `S3_FORCE_PATH_STYLE`, `REQUO_CSP_SCRIPT_SRC`,
+  `REQUO_CSP_CONNECT_SRC`, `REQUO_CSP_FRAME_SRC`, `REQUO_CSP_STYLE_SRC`, and
+  `REQUO_CSP_IMG_SRC`. Do not pass secrets as build args; supply real
+  `BETTER_AUTH_SECRET` and `DATABASE_URL` only at runtime. For other build-time
+  static identity/metadata values, build on a Node 24 host with those variables
+  set, or add the matching builder `ARG`/`ENV` lines to the Dockerfile.
+- The runtime stage runs `npm ci --omit=dev`, installs Playwright Chromium
+  under `/ms-playwright` for PNG/PDF exports, runs as the non-root `node` user,
+  writes local storage under `LOCAL_STORAGE_ROOT=/data/storage` (mount a
+  persistent volume there), listens on `0.0.0.0:3000`, and starts with
+  `npm run start`.
+- PostgreSQL, Redis, Inngest, and the cron scheduler are external services, not
+  bundled in the image. The runtime image contains only the built app and
+  production dependencies — no `scripts/` or `drizzle/` directories — so run
+  bootstrap and migrations (`npm run db:bootstrap:vanilla`, then
+  `npm run db:migrate:strict`) from a checkout or CI job with the repository
+  and dev dependencies installed before promoting a new image. The app
+  container does not run migrations on startup.
 
 ```bash
+docker build \
+  --build-arg REQUO_PRODUCT_NAME="Acme Quotes" \
+  --build-arg NEXT_PUBLIC_REQUO_PRODUCT_NAME="Acme Quotes" \
+  --build-arg BETTER_AUTH_URL=https://quotes.example.com \
+  -t requo:local .
+docker run --env-file .env.production -p 3000:3000 \
+  -e LOCAL_STORAGE_ROOT=/data/storage \
+  -v requo-storage:/data/storage requo:local
+# Optional mounted config: add
+#   -v /etc/requo/requo.config.json:/etc/requo/requo.config.json:ro \
+#   -e REQUO_CONFIG_FILE=/etc/requo/requo.config.json
+```
+
+Set runtime variables in the container environment, point the reverse proxy,
+cron scheduler, and Inngest at the public origin, and keep the storage volume
+across upgrades. If you derive `.env.production` from `.env.example`, remove or
+comment `LOCAL_STORAGE_ROOT=.data/storage` (or set `/data/storage`) so the env
+file does not override the image default and bypass the mounted volume. Any
+Node.js 24+ host can also run the build directly:
+
+```bash
+npm ci
 npm run build
 npm run start
 ```
 
-Set the environment variables in the hosting provider, apply migrations
-before promoting the build, and point the scheduler and Inngest at the public
-origin. Any Node.js 24+ host that can run Next.js works; Vercel is supported
-but not required.
+### Identity and build-time limits
+
+- Static metadata, `sitemap.xml`, `robots.txt`, `llms.txt`, and
+  `NEXT_PUBLIC_*` values are baked at build time. Set identity variables (for
+  example `REQUO_PRODUCT_NAME` and `NEXT_PUBLIC_REQUO_PRODUCT_NAME`) before
+  building; changing them at runtime requires a rebuild. `npm run config:check`
+  prints a public brand fingerprint to compare build and runtime config.
+- Legal pages and client/edge surfaces that use `legalConfig` (legal copy,
+  generic error states, the admin forbidden page) read `REQUO_*` environment
+  variables directly with Requo defaults rather than `lib/config`. Mounted
+  config-file identity overrides do not reach those surfaces; mirror identity
+  values in environment variables when you rely on them. Server metadata,
+  email, and `security.txt` use the resolved config identity. See
+  [legal pages](self-hosting/legal.md).
+- Brand-font selection (`REQUO_BRAND_FONT` / `REQUO_BRAND_FONT_URL`) is not yet
+  wired into the root layout: the build currently loads the bundled ApfelGrotezk
+  font files. See [branding](self-hosting/branding.md#fonts).
+- Cache and security headers: the `/pricing` `Vary` geo header and CSP origins
+  (Supabase, S3 upload host, Sentry, Turnstile, and `REQUO_CSP_*`) are generated
+  from build-time environment values in `next.config.ts`. Set them before
+  building as well as at runtime, and rebuild after changing those origins.
 
 Health checks are available to administrators in the admin console. The
 storage row probes the selected driver, and the billing row reports `Not used`
@@ -495,7 +572,7 @@ installation. Budget for provider costs directly.
 
 | Symptom | Check |
 | --- | --- |
-| Startup fails with `REQUO_DEPLOYMENT_MODE must be "cloud" or "self-hosted"` | Use exactly `cloud` or `self-hosted`; empty values default to `cloud`. |
+| `npm run config:check` or a request fails with `REQUO_DEPLOYMENT_MODE must be "cloud" or "self-hosted"` | Use exactly `cloud` or `self-hosted`; empty values default to `cloud`. |
 | `/pricing` or `/settings/billing` returns 404 | Expected when billing is disabled (`REQUO_BILLING_DRIVER=none`). |
 | Checkout or billing webhook returns 404 | Expected when billing is disabled. |
 | AI features show a configuration message | Set at least one provider key and restart/redeploy. |
