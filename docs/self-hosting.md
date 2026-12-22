@@ -398,6 +398,29 @@ headers from incoming requests. `GEO_COUNTRY_HEADER` is also read at build time
 to bake the `/pricing` cache `Vary` header, so set it before `next build` as
 well as at runtime. Without a matching header, `/pricing` displays USD.
 
+For client IP detection (rate limits, auth, admin audit, billing), Requo Cloud
+reads only `cf-connecting-ip`. Self-hosted installs read only the header named
+by `REQUO_CLIENT_IP_HEADER` (default `x-real-ip`); other headers such as
+`x-forwarded-for` are ignored, and lists or placeholder values are rejected. The
+reverse proxy must overwrite the configured header and strip untrusted copies:
+
+```caddyfile
+# Caddy (example.com block)
+reverse_proxy 127.0.0.1:3000 {
+  header_up X-Real-IP {remote_host}
+  header_up Cf-Connecting-Ip ""
+}
+```
+
+```nginx
+# nginx location / block
+proxy_set_header X-Real-IP $remote_addr;
+proxy_set_header Cf-Connecting-Ip "";
+```
+
+If `REQUO_CLIENT_IP_HEADER` names another single-value header, configure the
+proxy to overwrite that header instead.
+
 ## Scheduled work
 
 The application registers event-driven functions through Inngest at

@@ -4,6 +4,7 @@ import { createHash } from "node:crypto";
 import { headers } from "next/headers";
 import { and, count, eq, gte, sql } from "drizzle-orm";
 
+import { getClientIpAddress } from "@/lib/client-ip";
 import { db } from "@/lib/db/client";
 import { publicActionEvents } from "@/lib/db/schema";
 import { newEntityId } from "@/lib/ids";
@@ -42,42 +43,8 @@ type AssertPublicActionRateLimitInput = {
 
 type HeaderStore = Pick<Headers, "get">;
 
-const zeroedIpv6Address = "0000:0000:0000:0000:0000:0000:0000:0000";
-
-export function isUsableClientIp(headerValue: string | null | undefined) {
-  if (!headerValue) {
-    return false;
-  }
-
-  const normalizedValue = headerValue.trim().toLowerCase();
-
-  return Boolean(
-    normalizedValue &&
-      normalizedValue !== "unknown" &&
-      normalizedValue !== "::" &&
-      normalizedValue !== zeroedIpv6Address,
-  );
-}
-
-export function getForwardedIpAddress(headerValue: string | null): string | null {
-  if (!headerValue) {
-    return null;
-  }
-
-  return headerValue
-    .split(",")
-    .map((segment) => segment.trim())
-    .find(isUsableClientIp) ?? null;
-}
-
 export function getPublicActionClientIpAddress(headerStore: HeaderStore) {
-  const ipAddressCandidates = [
-    getForwardedIpAddress(headerStore.get("x-forwarded-for")),
-    headerStore.get("cf-connecting-ip"),
-    headerStore.get("x-real-ip"),
-  ];
-
-  return ipAddressCandidates.find(isUsableClientIp) ?? "unknown";
+  return getClientIpAddress(headerStore) ?? "unknown";
 }
 
 async function getPublicActionFingerprint(scope: string) {
