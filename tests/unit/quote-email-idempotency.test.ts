@@ -38,7 +38,7 @@ describe("sendQuoteEmail idempotency", () => {
     });
 
     expect(sendBrandedEmail).toHaveBeenCalledTimes(1);
-    const [input] = sendBrandedEmail.mock.calls[0] as [
+    const [input] = sendBrandedEmail.mock.calls[0] as unknown as [
       { idempotencyKey: string; metadata?: { version?: number } },
     ];
     expect(input.idempotencyKey).toBe(
