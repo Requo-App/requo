@@ -192,6 +192,7 @@ async function InvoiceHeaderRegion({ params }: InvoiceDetailPageProps) {
           {showPrimaryPrint ? (
             <Button
               asChild
+              variant="outline"
               aria-label="Print invoice"
               title="Print invoice"
               size="sm"
