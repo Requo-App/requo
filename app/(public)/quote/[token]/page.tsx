@@ -15,7 +15,7 @@ import {
 import { getPublicQuoteByToken } from "@/features/quotes/queries";
 import { quotePublicRouteParamsSchema } from "@/features/quotes/schemas";
 
-// CDN cache headers in next.config.ts (s-maxage=60, stale-while-revalidate=300).
+// Private/no-store headers for `/quote/*` live in next.config.ts.
 // `runtime = "edge"` is incompatible with `cacheComponents: true`.
 
 export async function generateMetadata({

@@ -44,6 +44,9 @@ is out of scope.
 
 ## Health checks
 
+For orchestrator and load-balancer liveness probes, `GET /api/health` returns
+`200 {"status":"ok"}` with no configuration details.
+
 Admin health checks report generic categories (`database`, `storage`, `email`,
 `ai`, `jobs`, `cache`, `billing`, `push`) with `pass`/`fail`/`warn`/`skip` and a
 safe message. AI reports configured provider IDs and model counts, not vendor

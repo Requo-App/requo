@@ -366,6 +366,8 @@ After a production deploy (and before trusting it):
 
 - `https://requo.app` and `https://requo.app/login` return 200; `www.requo.app`
   also serves from the Worker.
+- `https://requo.app/api/health` returns 200 with `{"status":"ok"}` and no
+  configuration details.
 - Smoke the main public routes from the design spec: `/`, `/login`,
   `/pricing`, a public inquiry page, and the login redirect.
 - Cloudflare dashboard → Workers → `requo` → Logs (Worker Logs are enabled
