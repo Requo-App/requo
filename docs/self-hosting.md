@@ -475,7 +475,7 @@ host:
   `npm run start`.
 - PostgreSQL, Redis, Inngest, and the cron scheduler are external services, not
   bundled in the image. The runtime image contains only the built app and
-  production dependencies — no `scripts/`, `drizzle/`, or `tsx` — so run
+  production dependencies — no `scripts/` or `drizzle/` directories — so run
   bootstrap and migrations (`npm run db:bootstrap:vanilla`, then
   `npm run db:migrate:strict`) from a checkout or CI job with the repository
   and dev dependencies installed before promoting a new image. The app
