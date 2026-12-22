@@ -82,6 +82,7 @@ async function AuditLogShell({
       <FeatureGate
         feature="auditLogs"
         plan={business.plan}
+        previewContent={<AuditLogPreviewStatic />}
         variant="page"
         upgradeAction={{
           userId: user.id,
@@ -124,6 +125,35 @@ async function AuditLogShell({
         <AuditLogTableContent pagePromise={pagePromise} />
       </Suspense>
     </>
+  );
+}
+
+/** Static preview shown behind the Business-plan gate (no audit rows). */
+function AuditLogPreviewStatic() {
+  const rows = [
+    { action: "Quote sent", actor: "Ana Reyes", when: "Dec 22, 5:06 PM" },
+    { action: "Quote accepted", actor: "Pedro Santos", when: "Dec 22, 5:09 PM" },
+    { action: "Payment recorded", actor: "Ana Reyes", when: "Dec 22, 5:12 PM" },
+  ];
+
+  return (
+    <div className="flex flex-col" aria-hidden="true">
+      <div className="hidden grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,0.8fr)] items-center gap-4 border-b border-border py-2 md:grid">
+        <span className="meta-label">Action</span>
+        <span className="meta-label">Actor</span>
+        <span className="meta-label">When</span>
+      </div>
+      {rows.map((row) => (
+        <div
+          className="grid grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] items-center gap-4 border-b border-border py-3 md:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,0.8fr)]"
+          key={`${row.action}-${row.when}`}
+        >
+          <span className="truncate text-sm font-medium text-foreground">{row.action}</span>
+          <span className="truncate text-sm text-muted-foreground">{row.actor}</span>
+          <span className="hidden text-sm text-muted-foreground md:inline">{row.when}</span>
+        </div>
+      ))}
+    </div>
   );
 }
 

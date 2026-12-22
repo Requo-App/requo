@@ -56,6 +56,43 @@ export default function BusinessMembersSettingsPage({
   );
 }
 
+/** Static preview shown behind the Business-plan gate (no member data). */
+function MembersPreviewStatic() {
+  const rows = [
+    { name: "Jordan Rivera", email: "jordan@yourbusiness.com", role: "Owner" },
+    { name: "Sam Lee", email: "sam@yourbusiness.com", role: "Admin" },
+    { name: "Priya Nair", email: "priya@yourbusiness.com", role: "Member" },
+  ];
+
+  return (
+    <div className="flex flex-col" aria-hidden="true">
+      <div className="hidden grid-cols-[minmax(0,1.2fr)_minmax(0,1.4fr)_minmax(0,0.8fr)_auto] items-center gap-4 border-b border-border py-2 md:grid">
+        <span className="meta-label">Name</span>
+        <span className="meta-label">Email</span>
+        <span className="meta-label">Role</span>
+        <span />
+      </div>
+      {rows.map((row) => (
+        <div
+          className="flex items-center gap-3 border-b border-border py-3"
+          key={row.email}
+        >
+          <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-medium text-muted-foreground">
+            {row.name.split(" ").map((part) => part[0]).join("")}
+          </div>
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-sm font-medium text-foreground">{row.name}</p>
+            <p className="truncate text-xs text-muted-foreground">{row.email}</p>
+          </div>
+          <span className="hidden shrink-0 rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground md:inline-block">
+            {row.role}
+          </span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 export function MembersSettingsHeading() {
   return (
     <div className="flex flex-col gap-1">
@@ -105,6 +142,7 @@ async function MembersRegion({
     <FeatureGate
       feature="members"
       plan={businessContext.business.plan}
+      previewContent={<MembersPreviewStatic />}
       variant="page"
       upgradeAction={
         billingOverview
