@@ -32,15 +32,44 @@ const invoiceAction = async () => ({});
 const pdfHref = "/businesses/acme/inquiries/inquiry-1/export?format=pdf";
 const pngHref = "/businesses/acme/inquiries/inquiry-1/export?format=png";
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
 
 async function expectExportLinks() {
   const user = userEvent.setup();
+  const fetchMock = vi.fn(async () => ({
+    ok: true,
+    status: 200,
+    blob: async () => new Blob(["export"], { type: "application/pdf" }),
+    headers: {
+      get: (name: string) =>
+        name.toLowerCase() === "content-disposition"
+          ? 'attachment; filename="export.pdf"'
+          : null,
+    },
+  }));
+  vi.stubGlobal("fetch", fetchMock);
+  vi.stubGlobal("URL", {
+    ...URL,
+    createObjectURL: vi.fn(() => "blob:mock-url"),
+    revokeObjectURL: vi.fn(),
+  });
+  vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+
   await user.click(screen.getByRole("button", { name: "More actions" }));
 
-  expect(await screen.findByLabelText("Export PDF")).toHaveAttribute("href", pdfHref);
-  expect(screen.getByLabelText("Export PNG")).toHaveAttribute("href", pngHref);
+  const pdfItem = await screen.findByRole("menuitem", { name: "Export PDF" });
+  expect(pdfItem).toBeInTheDocument();
+  expect(screen.getByRole("menuitem", { name: "Export PNG" })).toBeInTheDocument();
   expect(screen.queryByText("Export (Pro feature)")).not.toBeInTheDocument();
+
+  // Selecting Export PDF downloads through the fetch helper (failures toast
+  // instead of opening a blank error tab — see download-export.test.ts).
+  await user.click(pdfItem);
+  expect(fetchMock).toHaveBeenCalledWith(pdfHref);
 }
 
 describe("record export dropdowns", () => {

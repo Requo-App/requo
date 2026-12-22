@@ -12,6 +12,7 @@ import {
   Trash2,
 } from "lucide-react";
 
+import { downloadExport } from "@/components/shared/download-export";
 import { OptimisticPendingIndicator } from "@/components/shared/optimistic-pending-indicator";
 import {
   ConfirmationDialog,
@@ -246,19 +247,21 @@ export function InquiryManageDropdown({
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-56">
           {pdfHref ? (
-            <DropdownMenuItem asChild>
-              <a aria-label="Export PDF" href={pdfHref}>
-                <Download />
-                Export PDF
-              </a>
+            <DropdownMenuItem
+              aria-label="Export PDF"
+              onSelect={() => void downloadExport(pdfHref)}
+            >
+              <Download />
+              Export PDF
             </DropdownMenuItem>
           ) : null}
           {pngHref ? (
-            <DropdownMenuItem asChild>
-              <a aria-label="Export PNG" href={pngHref}>
-                <FileText />
-                Export PNG
-              </a>
+            <DropdownMenuItem
+              aria-label="Export PNG"
+              onSelect={() => void downloadExport(pngHref)}
+            >
+              <FileText />
+              Export PNG
             </DropdownMenuItem>
           ) : null}
           {pdfHref || pngHref ? <DropdownMenuSeparator /> : null}
