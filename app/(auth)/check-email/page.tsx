@@ -7,7 +7,10 @@ import { AuthShell } from "@/components/shell/auth-shell";
 import { getProductName } from "@/lib/config/identity";
 import { createNoIndexMetadata } from "@/lib/seo/site";
 import { AuthFormSkeleton } from "@/features/auth/components/auth-form-skeleton";
-import { getAuthPathWithNext } from "@/lib/auth/redirects";
+import { ResendVerificationButton } from "@/features/auth/components/resend-verification-button";
+import { getAuthPathWithNext, getSafeAuthRedirectPath } from "@/lib/auth/redirects";
+import { onboardingPath } from "@/features/onboarding/routes";
+import { isEmailVerificationRequired } from "@/lib/env";
 import { Button } from "@/components/ui/button";
 
 export const metadata: Metadata = createNoIndexMetadata({
@@ -53,14 +56,25 @@ async function CheckEmailContent({
   const emailReason =
     typeof reason === "string" ? reason : reason?.[0];
   const isMagicLink = emailReason === "magic-link";
-  const loginHref = getAuthPathWithNext(
-    "/login",
-    typeof next === "string" ? next : next?.[0],
-  );
+  const nextValue = typeof next === "string" ? next : next?.[0];
+  const loginHref = getAuthPathWithNext("/login", nextValue);
+  // When this install does not require verification, the emailed link is
+  // optional — say so and make sign-in the primary action instead of
+  // implying the account is locked until the link is clicked.
+  const verificationRequired = !isMagicLink && isEmailVerificationRequired;
+  const resendCallbackURL = `/login?verified=success&next=${encodeURIComponent(
+    getSafeAuthRedirectPath(nextValue, onboardingPath),
+  )}`;
 
   return (
     <AuthShell
-      badge={isMagicLink ? "Sign in link" : "Verify email"}
+      badge={
+        isMagicLink
+          ? "Sign in link"
+          : verificationRequired
+            ? "Verify email"
+            : "Account created"
+      }
       title="Check your inbox"
       layout="centered"
     >
@@ -81,13 +95,30 @@ async function CheckEmailContent({
             .{" "}
             {isMagicLink
               ? "Open the link on this device to sign in—it expires shortly."
-              : "Click the link to verify your account and sign in."}
+              : verificationRequired
+                ? "Click the link to verify your account and sign in."
+                : "You can also sign in right away — verifying your email is optional."}
           </p>
         </div>
         <div className="mt-4 w-full">
-          <Button asChild className="w-full" variant="outline" size="lg">
-            <Link href={loginHref}>Return to login</Link>
+          <Button
+            asChild
+            className="w-full"
+            variant={verificationRequired || isMagicLink ? "outline" : "default"}
+            size="lg"
+          >
+            <Link href={loginHref}>
+              {verificationRequired || isMagicLink
+                ? "Return to login"
+                : "Continue to sign in"}
+            </Link>
           </Button>
+          {verificationRequired && emailAddress ? (
+            <ResendVerificationButton
+              email={emailAddress}
+              callbackURL={resendCallbackURL}
+            />
+          ) : null}
         </div>
       </div>
     </AuthShell>
