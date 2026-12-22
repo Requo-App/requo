@@ -246,6 +246,13 @@ export const auth = betterAuth({
     updateAge: 60 * 60 * 24,
     cookieCache: {
       enabled: true,
+      // The 5-minute default makes optimistic gates (e.g. the admin
+      // proxy) treat idle-but-valid sessions as signed out after any
+      // short idle gap. 30 minutes keeps those fast paths warm; the
+      // database session (7 days) stays the source of truth and
+      // authorization re-reads it server-side, so a stale cache can
+      // never grant access on its own.
+      maxAge: 60 * 30,
     },
   },
   advanced: {
