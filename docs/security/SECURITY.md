@@ -150,8 +150,6 @@ root [`SECURITY.md`](../../SECURITY.md).
   `dangerouslySetInnerHTML` on public pages, and `script-src-attr 'none'`
   (inline event-handler attributes are blocked). Never interpolate untrusted
   text into an inline script or a `dangerouslySetInnerHTML` payload.
-<!-- coderabbit-ai-generated:v1 -->
-<!-- coderabbit-ai-generated-section:v1:9b660cb4e87749c2f076c4a5f67fda7af856e082a5f36e7e812915c70ee4dac9 -->
 
 - Third-party origins are allowlisted only when the integration is configured,
   except for the fixed Turnstile origin below:
@@ -164,7 +162,6 @@ root [`SECURITY.md`](../../SECURITY.md).
   source scoped to images. When adding a new browser integration, extend the
   builder and its unit tests in the same change.
 
-<!-- /coderabbit-ai-generated:v1 -->
 
 - Cloudflare Turnstile's fixed `https://challenges.cloudflare.com` origin is
   always allowed in `script-src` and `frame-src`. The policy is built at build

@@ -1,6 +1,4 @@
-<!-- coderabbit-ai-generated:v1 -->
 
-<!-- coderabbit-ai-generated-section:v1:2381c605500aa697cf7ef504cc509814f57f9df35b4ec43111d1548c8edd8e35 -->
 
 # Requo Self-Hosted
 
@@ -275,14 +273,11 @@ file extraction is unavailable.
 
 ### Use your own OpenAI-compatible provider
 
-<!-- coderabbit-ai-generated:v1 -->
 
-<!-- coderabbit-ai-generated-section:v1:da9b43dc347d4bb0788ace7cae9bce081987b194e8e7eb2059084cd2bbef52a0 -->
 
 Self-hosted mode can use an OpenAI-compatible API, including OpenAI, Ollama,
 vLLM, LiteLLM, Together, Fireworks, and similar services.
 
-<!-- /coderabbit-ai-generated:v1 -->
 
 ```env
 AI_CUSTOM_BASE_URL=http://127.0.0.1:11434/v1
@@ -293,25 +288,19 @@ AI_CUSTOM_MODEL=qwen3:8b
 `AI_CUSTOM_BASE_URL` and `AI_CUSTOM_MODEL` must be set together.
 `AI_CUSTOM_API_KEY` is optional for local endpoints that do not authenticate.
 
-<!-- coderabbit-ai-generated:v1 -->
 
 When `AI_CUSTOM_API_KEY` is set, requests include the key as a Bearer token,
 so use an `https://` base URL for remote endpoints. Plain `http://` is suitable
 for loopback or another trusted local path.
 
-<!-- coderabbit-ai-generated:v1 -->
 
-<!-- coderabbit-ai-generated-section:v1:fede8182e4381c4e595eef7e84605cf629643413eed069a5592541375412cdee -->
 
 Cloud does not register the custom provider, but still validates the custom
 provider environment variables. In particular, `AI_CUSTOM_BASE_URL` and
 `AI_CUSTOM_MODEL` must be set together in Cloud mode too.
 
-<!-- /coderabbit-ai-generated:v1 -->
 
-<!-- coderabbit-ai-generated:v1 -->
 
-<!-- coderabbit-ai-generated-section:v1:2b398da4533799029b09d8711c14276913bbd4a1b0ab35577c45c25f0d9d062d -->
 
 The custom model is prepended to every chat and completion routing profile.
 It is not always tried first: capacity and health ranking can select a built-in
@@ -321,7 +310,6 @@ chain, and invocation logging apply as for built-in providers. If the endpoint
 is at capacity, over its context window, or failing, routing can advance to
 the configured free-tier providers. Configure its behaviour with:
 
-<!-- /coderabbit-ai-generated:v1 -->
 
 ```env
 AI_CUSTOM_TOOLS=true
@@ -388,13 +376,9 @@ do not crash unrelated features; the affected send path reports that email is
 not configured. See [Billing and Polar](setup/billing.md) only for Cloud
 billing; it is not required here.
 
-<!-- coderabbit-ai-generated:v1 -->
 
-<!-- coderabbit-ai-generated-section:v1:576b7b7699b32c9ad30c980266222d2a8e5a351dc9c9072e647d2f633c960947 -->
 
-<!-- coderabbit-ai-generated:v1 -->
 
-<!-- coderabbit-ai-generated-section:v1:cb5bc66baf3c54778e106944a08e7ff2a648f65d90ea9cce27d9c824439b6bb0 -->
 
 SMTP requires STARTTLS unless implicit TLS is enabled, regardless of authentication.
 `SMTP_ALLOW_INSECURE_AUTH=true` permits cleartext only for trusted loopback relays
@@ -403,9 +387,7 @@ otherwise the connection is rejected before authentication or delivery, even if
 `localhost` resolves to a remote address. Remote relays always require TLS.
 Certificate validation remains enabled.
 
-<!-- /coderabbit-ai-generated:v1 -->
 
-<!-- /coderabbit-ai-generated:v1 -->
 
 For country detection, set `GEO_COUNTRY_HEADER` to a header supplied by your
 trusted proxy. When configured, only that header is read; otherwise
@@ -525,4 +507,3 @@ For repository setup conventions, see the [documentation index](README.md) and
 [local setup](setup/local.md).
 
 
-<!-- /coderabbit-ai-generated:v1 -->
