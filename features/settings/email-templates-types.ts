@@ -57,6 +57,58 @@ export type InvoiceEmailMergeValues = {
   totalAmount: string;
 };
 
+/** Formats sample money for template previews in the business currency. */
+export function formatEmailTemplateSampleMoney(
+  cents: number,
+  currency: string,
+): string {
+  try {
+    return new Intl.NumberFormat("en-US", {
+      style: "currency",
+      currency,
+    }).format(cents / 100);
+  } catch {
+    return `$${(cents / 100).toFixed(2)}`;
+  }
+}
+
+/**
+ * Sample merge values personalized to the business being edited, so the
+ * canvas preview reads as the owner's own email instead of the generic
+ * demo business/currency the constants above carry.
+ */
+export function getQuoteEmailSampleMergeValues(
+  businessName?: string | null,
+): QuoteEmailMergeValues {
+  const trimmed = businessName?.trim();
+  return trimmed
+    ? { ...quoteEmailSampleMergeValues, businessName: trimmed }
+    : quoteEmailSampleMergeValues;
+}
+
+export function getInvoiceEmailSampleMergeValues(
+  businessName: string | null | undefined,
+  currency: string,
+): InvoiceEmailMergeValues {
+  const trimmed = businessName?.trim();
+  return {
+    ...invoiceEmailSampleMergeValues,
+    businessName: trimmed || invoiceEmailSampleMergeValues.businessName,
+    balanceDue: formatEmailTemplateSampleMoney(125_000, currency),
+    totalAmount: formatEmailTemplateSampleMoney(250_000, currency),
+  };
+}
+
+/** Sample line items for template previews (amounts in cents). */
+export const emailTemplateSampleItems: Array<{
+  description: string;
+  quantity: number;
+  totalInCents: number;
+}> = [
+  { description: "Kitchen cabinet refacing", quantity: 1, totalInCents: 180_000 },
+  { description: "Quartz countertop install", quantity: 1, totalInCents: 70_000 },
+];
+
 export const invoiceEmailSampleMergeValues: InvoiceEmailMergeValues = {
   businessName: "Northline Home Services",
   customerName: "Alex Rivera",
