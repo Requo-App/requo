@@ -97,7 +97,7 @@ export async function PerformanceTimingRow(props: PerformanceSectionProps) {
               Accepted {formatMoney(values.acceptedInCents, currency)}
             </span>
             <span aria-hidden>·</span>
-            <span>Rejected {formatMoney(values.rejectedInCents, currency)}</span>
+            <span>Declined {formatMoney(values.rejectedInCents, currency)}</span>
             <span aria-hidden>·</span>
             <span>Expired {formatMoney(values.expiredInCents, currency)}</span>
           </>

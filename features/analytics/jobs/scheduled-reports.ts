@@ -210,7 +210,7 @@ export async function sendAnalyticsScheduledReports(): Promise<AnalyticsSchedule
           { label: "Inquiries", value: metrics.inquirySubmissions },
           { label: "Quotes sent", value: metrics.quotesSent },
           { label: "Quotes accepted", value: metrics.quotesAccepted },
-          { label: "Quotes rejected", value: metrics.quotesRejected },
+          { label: "Quotes declined", value: metrics.quotesRejected },
           {
             label: "Form conversion rate",
             value: formConversionRate,

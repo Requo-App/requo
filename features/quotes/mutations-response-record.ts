@@ -34,7 +34,11 @@ import { writeAuditLog } from "@/features/audit/mutations";
 import { insertBusinessNotification } from "@/features/notifications/mutations";
 import { archiveQuoteDiscussionsForQuoteIds } from "@/features/quote-discussions/mutations";
 import { truncateNotificationMessage, insertQuoteActivity } from "./mutations-shared";
-import { maybeMoveInquiryToWon, onQuoteAccepted } from "./mutations-response-accept";
+import {
+  maybeMoveInquiryToLost,
+  maybeMoveInquiryToWon,
+  onQuoteAccepted,
+} from "./mutations-response-accept";
 
 type DbTransaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
@@ -197,10 +201,11 @@ export async function recordQuoteAcceptance(args: {
 
 /**
  * Post-transition side effects for a public quote response, in order:
- * inquiry-won + acceptance hooks (accepted only), activity entry, audit
- * log (accepted only), in-app notification when enabled, and discussion
- * archival. Runs inside the response transaction (except follow-up
- * auto-close, which the caller runs after commit).
+ * inquiry transition (won on accept, lost on decline) + acceptance hooks
+ * (accepted only), activity entry, audit log (accepted only), in-app
+ * notification when enabled, and discussion archival. Runs inside the
+ * response transaction (except follow-up auto-close, which the caller
+ * runs after commit).
  */
 export async function recordQuoteResponseSideEffects(args: {
   tx: DbTransaction;
@@ -230,6 +235,8 @@ if (nextStatus === "accepted") {
       quote.quoteNumber,
       now,
     );
+  } else {
+    await maybeMoveInquiryToLost(tx, quote.businessId, quote.inquiryId, now);
   }
 
   await insertQuoteActivity(tx, {
