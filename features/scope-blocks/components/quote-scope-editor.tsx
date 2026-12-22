@@ -170,7 +170,9 @@ export function QuoteScopeEditor({
 
   return (
     <section
+      aria-busy={isPending}
       id={`quote-scope-${kind}`}
+      inert={isPending}
       className="scroll-mt-24 rounded-xl border border-border/70 p-4"
     >
       <header className="flex flex-wrap items-center justify-between gap-2">
