@@ -2,7 +2,10 @@
 
 import { loadSessionByToken } from "@/features/agent/session-service";
 import { assertPublicActionRateLimit } from "@/lib/public-action-rate-limit";
-import { createInquiryParamsSchema } from "@/features/agent/schemas";
+import {
+  createInquiryParamsSchema,
+  normalizeRequestedDeadline,
+} from "@/features/agent/schemas";
 import { hashTokenScope } from "./actions-shared";
 import {
   consumeAgentProposalForApproval,
@@ -54,6 +57,17 @@ export async function approveAgentProposalAction({
     };
   }
 
+  // The card collects the deadline as free text (e.g. "Dec 29" from the
+  // chat) but inquiries store a DATE — normalize here, at the trust
+  // boundary, so an unparseable optional deadline drops instead of
+  // failing the whole submission.
+  const normalizedValues = {
+    ...parsedValues.data,
+    requestedDeadline: normalizeRequestedDeadline(
+      parsedValues.data.requestedDeadline,
+    ),
+  };
+
   const allowed = await assertPublicActionRateLimit({
     action: "public-inquiry-submit",
     scope: hashTokenScope("agent-approve", sessionToken),
@@ -82,7 +96,7 @@ export async function approveAgentProposalAction({
   try {
     consume = await consumeAgentProposalForApproval({
       sessionToken,
-      values: parsedValues.data,
+      values: normalizedValues,
       proposalId,
     });
   } catch (error) {
