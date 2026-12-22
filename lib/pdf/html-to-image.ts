@@ -1,5 +1,7 @@
 import "server-only";
 
+import { createRequire } from "node:module";
+
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 
 const EXPORT_VIEWPORT = {
@@ -110,7 +112,18 @@ async function renderWithPlaywright({
   const dynamicImport = eval("import") as (
     specifier: string,
   ) => Promise<typeof import("@playwright/test")>;
-  const { chromium } = await dynamicImport("@playwright/test");
+  // Variable specifier: bundlers cannot trace it (see above), while Node
+  // resolves it at runtime.
+  const specifier = "@playwright/test";
+  let playwright: typeof import("@playwright/test");
+  try {
+    playwright = await dynamicImport(specifier);
+  } catch {
+    // Some Node runtimes (e.g. the Next server chunk loader) reject the
+    // eval'd ESM import; fall back to CJS require for the same package.
+    playwright = createRequire(import.meta.url)(specifier);
+  }
+  const { chromium } = playwright;
 
   const browser = await chromium.launch();
 
