@@ -82,6 +82,7 @@ All notable changes to this project are documented here. Format follows [Keep a 
 
 ### Fixed
 
+- Revised quotes now send the saved values and email the customer on every version. The send dialog blocks while the quote editor has unsaved changes (previously the header Send button silently sent the last saved quote, so price edits made during a revision never reached the customer), and the quote email idempotency key now includes the quote version so resending a revised quote emails the customer instead of being deduped as already sent.
 - Entering a business dashboard now shows the full-screen Requo loading screen instead of the dashboard shell skeleton, including a fresh document navigation after sign-in or onboarding and a browser refresh. In-app sidebar navigation keeps its instant shell and region skeletons.
 - The landing hero paints its theme-matched walkthrough poster immediately instead of an empty stage, including the narrow-width crop. Walkthrough recording and poster URLs are versioned so a cached take cannot appear before the current one.
 - Re-encoded both marketing hero walkthroughs with TV-range BT.709 colour metadata. Current Chrome aborted the first VP9 decode with `PIPELINE_ERROR_DECODE`, which looked like blocked autoplay: the poster painted and the clip stayed paused. The recorder now pins those colour flags and pins the signed-in demo account's Appearance preference to the take theme, so the shell's preference sync cannot flip the recording mid-take.

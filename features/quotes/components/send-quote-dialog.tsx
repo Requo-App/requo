@@ -101,6 +101,10 @@ export function SendQuoteDialog({
     isRequoEmailAvailable && isEmailContact && quote.customerEmail;
 
   function handleOpenChange(next: boolean) {
+    if (next && document.documentElement.dataset.quoteEditorDirty === "true") {
+      toast.error("Save your quote changes before sending.");
+      return;
+    }
     if (next) {
       setStep("ready");
       setSendSuccessMessage(undefined);
