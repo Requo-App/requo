@@ -2,10 +2,14 @@
 
 ## Jobs and cron
 
-`wrangler.toml` (`[triggers]`) defines the Cloud schedule. The same endpoints
-exist on every host as `GET` routes protected by `Authorization: Bearer
-$CRON_SECRET`. On a self-hosted host, schedule them with your system scheduler
-(systemd timer, Kubernetes CronJob, and so on):
+Scheduled jobs run through Inngest with the same schedules on Cloud and
+self-hosted installations. See
+[scheduler ownership](../operations/SCHEDULER-OWNERSHIP.md) for the full
+inventory.
+
+The legacy `/api/cron/*` routes remain for one release for existing external
+schedulers. They are `GET` routes protected by `Authorization: Bearer
+$CRON_SECRET`:
 
 ```bash
 curl -fsS -H "Authorization: Bearer $CRON_SECRET" \
@@ -13,10 +17,9 @@ curl -fsS -H "Authorization: Bearer $CRON_SECRET" \
 ```
 
 Routes: `expire-quotes`, `expire-subscriptions`, `token-log-cleanup`,
-`expire-approvals`, `cleanup-inquiry-uploads`. Use the same daily cadence as
-`wrangler.toml`. Each recurring task has exactly one scheduler owner; see
-[scheduler ownership](../operations/SCHEDULER-OWNERSHIP.md) and do not register
-the same task in both Inngest and the external scheduler.
+`expire-approvals`, `cleanup-inquiry-uploads`. If you upgrade an existing
+install, turn off your external cron schedule once Inngest is configured so the
+same task is not scheduled twice.
 
 Use `INNGEST_APP_ID` to avoid collisions when several installs share an Inngest
 account. `INNGEST_BASE_URL` targets a self-hosted Inngest server where the SDK

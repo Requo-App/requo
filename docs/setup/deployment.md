@@ -157,19 +157,21 @@ refresh on deploy, not via runtime revalidation — acceptable here because
 the app has no time-based ISR and content changes via deploys. See the
 [design spec addendum](../superpowers/specs/2026-12-15-proper-opennext-worker-design.md).
 
-## Scheduled jobs (cron triggers)
+## Scheduled jobs (Inngest)
 
-The five daily `/api/cron/*` jobs run on wrangler cron triggers
-(`[triggers]` in `wrangler.toml`), which is the schedule source of truth:
+All scheduled jobs run through Inngest. The five daily maintenance jobs were
+moved from wrangler cron triggers to Inngest with the same schedules:
 
-- `0 1 * * *` — `/api/cron/expire-quotes`
-- `0 2 * * *` — `/api/cron/expire-subscriptions`
-- `0 3 * * *` — `/api/cron/token-log-cleanup`
-- `0 4 * * *` — `/api/cron/expire-approvals`
-- `0 5 * * *` — `/api/cron/cleanup-inquiry-uploads`
+- `0 1 * * *` — `cron-expire-quotes`
+- `0 2 * * *` — `cron-expire-subscriptions`
+- `0 3 * * *` — `cron-token-log-cleanup`
+- `0 4 * * *` — `cron-expire-approvals`
+- `0 5 * * *` — `cron-cleanup-inquiry-uploads`
 
-Handlers authenticate with `CRON_SECRET`, provided as a Worker runtime
-secret.
+The `/api/cron/*` routes remain for one release for older self-hosted
+schedules; they authenticate with `CRON_SECRET` and should not be scheduled
+because Inngest is now the single owner. See
+[Scheduler Ownership](../operations/SCHEDULER-OWNERSHIP.md).
 
 ## Inngest Checklist
 
@@ -401,7 +403,7 @@ Response Compression above).
 5. Configure email providers and verify forgot-password plus quote-send flows.
 6. Configure at least one AI provider and verify the inquiry assistant.
 7. Configure Polar if checkout is part of the deployment.
-8. Configure Inngest Cloud, verify the wrangler cron triggers in `wrangler.toml`, and confirm event-triggered functions sync successfully.
+8. Configure Inngest Cloud, confirm the scheduled and event-triggered functions sync successfully, and check the five daily maintenance jobs in the Inngest dashboard.
 9. Bootstrap admin access (see Admin Access Checklist below).
 10. Run the baseline health checks and smoke-test dashboard login, non-member denial, public inquiry submission, quote send/share, and public quote response.
 

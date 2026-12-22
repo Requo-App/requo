@@ -69,19 +69,6 @@ bindings = [
 tag = "v1"
 new_sqlite_classes = ["DOQueueHandler", "DOShardedTagCache"]
 
-# Daily /api/cron/* jobs. Handlers are GET routes and authenticate with
-# CRON_SECRET, provided as a Worker secret. Self-hosted installs schedule the
-# same routes with an external scheduler; see docs/self-hosting.md.
-[triggers]
-crons = [
-  "0 1 * * *",
-  "0 2 * * *",
-  "0 3 * * *",
-  "0 4 * * *",
-  "0 5 * * *",
-]
-
-
 # Workers Logs so uncaught exceptions are visible in the dashboard
 # (Observability > Logs) instead of surfacing only as bare 500/1101.
 [observability]

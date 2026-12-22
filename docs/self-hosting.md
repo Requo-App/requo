@@ -41,7 +41,7 @@ Two hosts are first-class:
 
 | Host | Role | Runtime |
 | --- | --- | --- |
-| Cloudflare Workers via OpenNext | Requo Cloud | Hyperdrive for PostgreSQL, Browser Run for Chromium exports, `cf-ipcountry`, and routes/cron triggers in `wrangler.toml`. See [deployment setup](setup/deployment.md). |
+| Cloudflare Workers via OpenNext | Requo Cloud | Hyperdrive for PostgreSQL, Browser Run for Chromium exports, `cf-ipcountry`, and routes/bindings in `wrangler.toml`. See [deployment setup](setup/deployment.md). |
 | Node.js 24 via Docker or VPS | Supported self-host path | The root `Dockerfile` builds a standard Next.js image. Run PostgreSQL, Redis (optional), Inngest, a cron scheduler, and a reverse proxy yourself. |
 
 Vercel is not a first-class target. There is no `vercel.json` or
@@ -100,7 +100,7 @@ Cloud credentials or infrastructure.
 | Redis (Upstash-compatible) | Optional | Caches, rate-limit mirrors, and cooldown state degrade to in-process or database fallbacks. |
 | AI provider | Optional | AI features show a configuration message when no provider is set; the rest of the product keeps working. |
 | Web push (VAPID) | Optional | Browser push is disabled when the key pair is not configured. |
-| Cron scheduler | Required for timed jobs | Five route handlers under `/api/cron/*`; see [Scheduled work](#scheduled-work). |
+| Cron scheduler | Not required | Scheduled jobs run through Inngest; legacy `/api/cron/*` routes remain for one release. See [Scheduled work](#scheduled-work). |
 
 Google OAuth, Sentry browser reporting, and Cloudflare Turnstile auth bot
 protection are optional integrations. They are only active when their own
@@ -404,8 +404,14 @@ The application registers event-driven functions through Inngest at
 `/api/inngest`. Configure your Inngest environment with the same
 `INNGEST_EVENT_KEY` and `INNGEST_SIGNING_KEY`.
 
-Timed route handlers are `GET` routes protected by
-`Authorization: Bearer $CRON_SECRET`:
+All scheduled jobs run through Inngest, including the five daily maintenance
+jobs (`cron-expire-quotes`, `cron-expire-subscriptions`,
+`cron-token-log-cleanup`, `cron-expire-approvals`,
+`cron-cleanup-inquiry-uploads`). See
+[scheduler ownership](operations/SCHEDULER-OWNERSHIP.md).
+
+The legacy `GET` routes under `/api/cron/` remain for one release for existing
+external schedulers and require `Authorization: Bearer $CRON_SECRET`:
 
 - `/api/cron/expire-quotes`
 - `/api/cron/expire-approvals`
@@ -413,12 +419,8 @@ Timed route handlers are `GET` routes protected by
 - `/api/cron/token-log-cleanup`
 - `/api/cron/expire-subscriptions` (returns a no-op summary when billing is disabled)
 
-The Cloud schedule lives in `wrangler.toml` (`[triggers]`). On a self-hosted
-VPS, schedule `GET` requests to the same paths and frequencies with your system
-scheduler (for example a systemd timer or Kubernetes CronJob), or let an Inngest
-cron function handle an equivalent task where one is defined. Each recurring
-task has exactly one scheduler owner; do not register the same task in both
-systems. See [scheduler ownership](operations/SCHEDULER-OWNERSHIP.md). An
+When upgrading an existing self-hosted install, turn off your external cron
+schedule once Inngest is configured so each task has one owner. An
 unauthenticated or secret-less cron request fails closed.
 
 ## Local startup
