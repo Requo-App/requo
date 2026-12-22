@@ -51,10 +51,11 @@ remote = true
 [browser]
 binding = "BROWSER"
 
-# OpenNext caches: static-assets incremental cache (in open-next.config.ts;
-# KV was dropped — deploy-time populate exhausted the free KV write quota),
-# DO queue + DO-sharded tag cache. The self-reference service binding is
-# required by the cache overrides.
+# OpenNext caches: static-assets prerendered cache + Cache API composable
+# (`use cache`) entries (in open-next.config.ts; KV was dropped — deploy-time
+# populate exhausted the free KV write quota), DO queue + DO-sharded tag
+# cache. The self-reference service binding is required by the cache
+# overrides.
 [[services]]
 binding = "WORKER_SELF_REFERENCE"
 service = "requo"
