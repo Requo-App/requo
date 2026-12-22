@@ -134,6 +134,7 @@ async function getCachedQuoteSendPayloadForBusiness({
     totalInCents: quote.totalInCents,
     updatedAt: quote.updatedAt,
     validUntil: quote.validUntil,
+    version: quote.version,
     aiReadiness: quote.aiReadiness,
     aiAcknowledgedAt: quote.aiAcknowledgedAt,
     aiMissingInfo: quote.aiMissingInfo,
