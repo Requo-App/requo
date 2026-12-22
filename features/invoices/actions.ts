@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidateTag, updateTag } from "next/cache";
+import { after } from "next/server";
 import { z } from "zod";
 
 import { getValidationActionState, getUserSafeErrorMessage } from "@/lib/action-state";
@@ -157,14 +158,16 @@ export async function sendInvoiceAction(invoiceId: string, _prev: InvoiceActionS
     });
     if (!result) return { error: "Invoice not found." };
     if (!result.changed) return { error: "Only draft invoices can be sent." };
-    void sendPushInvoiceSentEvent({
-      businessId: access.businessContext.business.id,
-      businessSlug: access.businessContext.business.slug,
-      invoiceId,
-      invoiceNumber: invoice.invoiceNumber,
-      customerName: invoice.customerName,
-    }).catch((error) => {
-      console.error("Failed to queue push notification for invoice sent.", error);
+    after(async () => {
+      await sendPushInvoiceSentEvent({
+        businessId: access.businessContext.business.id,
+        businessSlug: access.businessContext.business.slug,
+        invoiceId,
+        invoiceNumber: invoice.invoiceNumber,
+        customerName: invoice.customerName,
+      }).catch((error) => {
+        console.error("Failed to queue push notification for invoice sent.", error);
+      });
     });
     invalidate(access.businessContext.business.id, invoiceId);
     return {
@@ -188,14 +191,16 @@ export async function recordPaymentAction(invoiceId: string, _prev: PaymentActio
     const result = await recordPaymentForBusiness({ ...parsed.data, invoiceId, businessId: access.businessContext.business.id, actorUserId: access.user.id });
     if ("error" in result) return { error: result.error };
     if (result.status === "paid" && invoice && !("duplicate" in result && result.duplicate)) {
-      void sendPushInvoicePaidEvent({
-        businessId: access.businessContext.business.id,
-        businessSlug: access.businessContext.business.slug,
-        invoiceId,
-        invoiceNumber: invoice.invoiceNumber,
-        customerName: invoice.customerName,
-      }).catch((error) => {
-        console.error("Failed to queue push notification for invoice paid.", error);
+      after(async () => {
+        await sendPushInvoicePaidEvent({
+          businessId: access.businessContext.business.id,
+          businessSlug: access.businessContext.business.slug,
+          invoiceId,
+          invoiceNumber: invoice.invoiceNumber,
+          customerName: invoice.customerName,
+        }).catch((error) => {
+          console.error("Failed to queue push notification for invoice paid.", error);
+        });
       });
     }
     invalidate(access.businessContext.business.id, invoiceId);
