@@ -142,7 +142,6 @@ describe("record export dropdowns", () => {
     render(
       <InvoiceManageDropdown
         editHref={null}
-        printHref={null}
         canVoid={false}
         voidAction={invoiceAction}
         pdfHref={pdfHref}
