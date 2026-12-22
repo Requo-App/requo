@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import {
@@ -14,6 +14,7 @@ import type {
   OnboardingActionState,
   OnboardingFieldName,
 } from "@/features/onboarding/types";
+import { detectBrowserCountryCode } from "@/features/businesses/locale";
 import { useActionStateWithSonner } from "@/hooks/use-action-state-with-sonner";
 import { slugifyPublicName } from "@/lib/slugs";
 
@@ -107,6 +108,30 @@ export function OnboardingForm({
     handleServiceNameChange,
     updateField,
   } = useOnboardingDraftActions({ draft, setDraft, setFieldErrors });
+
+  // Browser-locale fallback when server geo-detection found no country:
+  // preselect from navigator.languages once, only while the country is
+  // still unset (a restored draft or an explicit pick always wins).
+  const latestCountryCodeRef = useRef(draft.countryCode);
+  latestCountryCodeRef.current = draft.countryCode;
+  useEffect(() => {
+    if (detectedCountryCode || latestCountryCodeRef.current) {
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      if (latestCountryCodeRef.current) {
+        return;
+      }
+      const region = detectBrowserCountryCode(navigator.languages ?? []);
+      if (region) {
+        handleCountryChange(region);
+      }
+    }, 0);
+    return () => window.clearTimeout(timer);
+    // Mount-only fallback; detectedCountryCode/handleCountryChange are
+    // stable for the form's lifetime.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const {
     getFirstInvalidStepIndex,
