@@ -157,7 +157,9 @@ export function BusinessNotificationSettingsForm({
   async function enablePushForBrowser(): Promise<boolean> {
     if (!isPushConfiguredForClient()) {
       setPushSetupState("not-configured");
-      toast.error("Push notifications are not configured for this environment.");
+      toast.error(
+        "Push notifications aren't available right now. In-app notifications still work.",
+      );
       return false;
     }
 
