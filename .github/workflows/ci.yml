@@ -12,6 +12,7 @@ concurrency:
 
 permissions:
   contents: read
+  packages: read
 
 jobs:
   check:
@@ -250,6 +251,7 @@ jobs:
       AUTH_REQUIRE_EMAIL_VERIFICATION: "false"
       DISABLE_TRANSACTIONAL_EMAILS: "1"
       DISABLE_MAGIC_LINK: "1"
+      UPGRADE_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/requo_upgrade
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -257,6 +259,57 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
+      - name: Find previous release tag
+        id: previous-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tags=$(gh api "repos/${GITHUB_REPOSITORY}/tags?per_page=100" --paginate --jq '.[].name' \
+            | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -Vr || true)
+          current=""
+          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then current="${GITHUB_REF_NAME}"; fi
+          previous=""
+          if [ -n "$tags" ]; then
+            previous=$(printf '%s\n' "$tags" | grep -vxF "$current" | head -n 1 || true)
+          fi
+          echo "tag=${previous}" >> "$GITHUB_OUTPUT"
+          if [ -n "$previous" ]; then
+            echo "Upgrade smoke will test from release tag $previous."
+          else
+            echo "No previous release tag exists yet; skipping the upgrade smoke."
+            echo "No previous release tag exists yet; upgrade smoke skipped." >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: Prepare upgrade smoke environment
+        if: steps.previous-release.outputs.tag != ''
+        run: |
+          node scripts/test/create-upgrade-db.mjs requo_upgrade
+          cat > /tmp/requo-upgrade.env <<'ENV'
+          REQUO_DEPLOYMENT_MODE=self-hosted
+          BETTER_AUTH_SECRET=test-secret-at-least-32-characters-long-so-zod-passes
+          BETTER_AUTH_URL=http://localhost:3000
+          NEXT_PUBLIC_BETTER_AUTH_URL=http://localhost:3000/api/auth
+          NEXT_PUBLIC_APP_URL=http://localhost:3000
+          NEXT_PUBLIC_REQUO_PRODUCT_NAME=Acme Quotes
+          REQUO_PRODUCT_NAME=Acme Quotes
+          REQUO_COMPANY_NAME=Acme LLC
+          REQUO_SUPPORT_EMAIL=support@example.com
+          REQUO_PRIVACY_EMAIL=privacy@example.com
+          REQUO_SECURITY_EMAIL=security@example.com
+          REQUO_DOMAIN=https://quotes.example.com
+          REQUO_LEGAL_MODE=external
+          REQUO_TERMS_URL=https://example.com/terms
+          REQUO_PRIVACY_URL=https://example.com/privacy
+          REQUO_MARKETING_ENABLED=false
+          REQUO_BILLING_DRIVER=none
+          REQUO_ANALYTICS=none
+          REQUO_STORAGE_DRIVER=local
+          EMAIL_DOMAIN=example.com
+          EMAIL_FROM_DEFAULT=Acme Quotes <quotes@example.com>
+          AUTH_REQUIRE_EMAIL_VERIFICATION=false
+          DISABLE_TRANSACTIONAL_EMAILS=1
+          DISABLE_MAGIC_LINK=1
+          PORT=3000
+          ENV
       - name: Build Docker image
         run: |
           docker build \
@@ -399,12 +452,111 @@ jobs:
             docker logs requo-docker-smoke || true
             exit 1
           fi
+      - name: Start previous release on the upgrade database
+        if: steps.previous-release.outputs.tag != ''
+        env:
+          PREVIOUS_TAG: ${{ steps.previous-release.outputs.tag }}
+          REGISTRY_TOKEN: ${{ github.token }}
+        run: |
+          echo "$REGISTRY_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          PREVIOUS_IMAGE="ghcr.io/requo-app/requo:${PREVIOUS_TAG#v}"
+          docker pull "$PREVIOUS_IMAGE"
+          docker run --rm --network host \
+            -e DATABASE_URL="$UPGRADE_DATABASE_URL" \
+            -e DATABASE_MIGRATION_URL="$UPGRADE_DATABASE_URL" \
+            "$PREVIOUS_IMAGE" npm run db:migrate:strict
+          mkdir -p /tmp/requo-upgrade-storage
+          docker run -d --name requo-upgrade-old --network host \
+            --env-file /tmp/requo-upgrade.env \
+            -e DATABASE_URL="$UPGRADE_DATABASE_URL" \
+            -v /tmp/requo-upgrade-storage:/data/storage \
+            "$PREVIOUS_IMAGE"
+      - name: Wait for previous release health
+        if: steps.previous-release.outputs.tag != ''
+        shell: bash
+        run: |
+          for attempt in $(seq 1 60); do
+            if curl -fsS http://localhost:3000/api/health; then
+              echo
+              exit 0
+            fi
+            if [ "$(docker inspect -f '{{.State.Running}}' requo-upgrade-old 2>/dev/null)" != "true" ]; then
+              echo "Previous release container exited before becoming healthy."
+              docker logs requo-upgrade-old || true
+              exit 1
+            fi
+            sleep 2
+          done
+          echo "Timed out waiting for previous release /api/health."
+          docker logs requo-upgrade-old || true
+          exit 1
+      - name: Seed real data with the previous release
+        if: steps.previous-release.outputs.tag != ''
+        run: node scripts/test/docker-smoke.mjs
+        env:
+          PLAYWRIGHT_BASE_URL: http://localhost:3000
+          DOCKER_SMOKE_ARTIFACTS_DIR: test-results/docker-smoke/upgrade-old
+      - name: Snapshot previous release data
+        if: steps.previous-release.outputs.tag != ''
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/requo_upgrade
+        run: node scripts/test/upgrade-data.mjs capture /tmp/requo-upgrade-data.json
+      - name: Stop previous release
+        if: steps.previous-release.outputs.tag != ''
+        run: docker rm -f requo-upgrade-old
+      - name: Migrate upgrade database with the new image
+        if: steps.previous-release.outputs.tag != ''
+        run: |
+          docker run --rm --network host \
+            -e DATABASE_URL="$UPGRADE_DATABASE_URL" \
+            -e DATABASE_MIGRATION_URL="$UPGRADE_DATABASE_URL" \
+            requo:self-hosted-smoke npm run db:migrate:strict
+      - name: Start new release on the upgraded database
+        if: steps.previous-release.outputs.tag != ''
+        run: |
+          docker run -d --name requo-upgrade-new --network host \
+            --env-file /tmp/requo-upgrade.env \
+            -e DATABASE_URL="$UPGRADE_DATABASE_URL" \
+            -v /tmp/requo-upgrade-storage:/data/storage \
+            requo:self-hosted-smoke
+      - name: Wait for new release health after upgrade
+        if: steps.previous-release.outputs.tag != ''
+        shell: bash
+        run: |
+          for attempt in $(seq 1 60); do
+            if curl -fsS http://localhost:3000/api/health; then
+              echo
+              exit 0
+            fi
+            if [ "$(docker inspect -f '{{.State.Running}}' requo-upgrade-new 2>/dev/null)" != "true" ]; then
+              echo "New release container exited before becoming healthy."
+              docker logs requo-upgrade-new || true
+              exit 1
+            fi
+            sleep 2
+          done
+          echo "Timed out waiting for new release /api/health."
+          docker logs requo-upgrade-new || true
+          exit 1
+      - name: Verify previous release data after upgrade
+        if: steps.previous-release.outputs.tag != ''
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/requo_upgrade
+        run: node scripts/test/upgrade-data.mjs verify /tmp/requo-upgrade-data.json
+      - name: Smoke-test the new release after upgrade
+        if: steps.previous-release.outputs.tag != ''
+        run: node scripts/test/docker-smoke.mjs
+        env:
+          PLAYWRIGHT_BASE_URL: http://localhost:3000
+          DOCKER_SMOKE_ARTIFACTS_DIR: test-results/docker-smoke/upgrade-new
       - name: Capture Docker logs
         if: failure()
         run: |
           mkdir -p test-results/docker-smoke
           docker logs requo-docker-smoke > test-results/docker-smoke/container.log 2>&1 || true
           docker logs requo-docker-smoke-b > test-results/docker-smoke/container-b.log 2>&1 || true
+          docker logs requo-upgrade-old > test-results/docker-smoke/upgrade-old.log 2>&1 || true
+          docker logs requo-upgrade-new > test-results/docker-smoke/upgrade-new.log 2>&1 || true
       - name: Upload Docker smoke failure artifacts
         if: failure()
         uses: actions/upload-artifact@v4
@@ -414,4 +566,4 @@ jobs:
           retention-days: 7
       - name: Remove Docker containers
         if: always()
-        run: docker rm -f requo-docker-smoke requo-docker-smoke-b || true
+        run: docker rm -f requo-docker-smoke requo-docker-smoke-b requo-upgrade-old requo-upgrade-new || true
