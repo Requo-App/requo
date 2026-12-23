@@ -148,14 +148,25 @@ npx wrangler secret bulk prod.env
   (`lib/pdf/html-to-image.ts`). Free tier: 10 browser-min/day. Node hosts
   ignore the binding and use local Playwright.
 
-Incremental cache: Workers Static Assets (read-only) with cache
-interception enabled (`open-next.config.ts`); the tag cache and queue stay
-on Durable Objects. A KV incremental cache was tried first, but every
-deploy's `populateCache` rewrites all entries and exhausted the free-plan
-KV write quota (1000/day), failing deploys. Trade-off: prerendered entries
-refresh on deploy, not via runtime revalidation — acceptable here because
-the app has no time-based ISR and content changes via deploys. See the
+Incremental cache: Workers Static Assets remain the read-only store for
+prerendered routes, while `"use cache"` entries use the per-data-center
+Cloudflare Cache API (`lib/cache/opennext-incremental-cache.ts`). The Cache
+API is free, needs no card, and is invalidated through the existing Durable
+Object tag cache; each data center keeps its own copy. Cache interception is enabled
+(`open-next.config.ts`); the tag cache and queue stay on Durable Objects. A KV
+incremental cache was tried first, but every deploy's `populateCache` rewrites
+all entries and exhausted the free-plan KV write quota (1000/day), failing
+deploys. R2 is an option only if a card is added later. Prerendered entries
+still refresh on deploy rather than runtime revalidation — acceptable here
+because the app has no time-based ISR and content changes via deploys. See the
 [design spec addendum](../superpowers/specs/2026-12-15-proper-opennext-worker-design.md).
+
+Hyperdrive query caching is enabled by default and can return reads up to 60
+seconds old, which is unsafe for sessions, permissions, and reads after writes.
+Disable query caching on the production config
+(`npx wrangler hyperdrive update 526a68600b354e4ca3dd7bdae8f3d717 --caching-disabled`),
+or bind a second cache-disabled Hyperdrive configuration for those reads. The
+free plan allows up to 10 configurations.
 
 ## Scheduled jobs (Inngest)
 
