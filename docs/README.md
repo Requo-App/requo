@@ -33,7 +33,8 @@ index is the map to the product, current implementation, and recurring work.
 - Security-sensitive work: [Security](security/SECURITY.md).
 - Production operations: [Deployment](operations/DEPLOYMENT.md), the
   [scheduler ownership inventory](operations/SCHEDULER-OWNERSHIP.md), the
-  [observability guide](operations/OBSERVABILITY.md), then the
+  [observability guide](operations/OBSERVABILITY.md), the
+  [dashboard query budget](operations/DATABASE-QUERY-BUDGET.md), then the
   detailed [deployment setup](setup/deployment.md) and
   [database migration guide](database-migrations.md).
 - Billing, email, Redis, or provider setup:

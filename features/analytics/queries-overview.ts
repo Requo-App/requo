@@ -28,7 +28,7 @@ import type {
 } from "@/features/analytics/types";
 
 import { rate, buildSeries, getOverviewPeriodRows, windowCacheSuffix } from "./queries-shared";
-import { getAnalyticsBusinessMetaUncached } from "./queries-meta";
+import { getAnalyticsBusinessMeta } from "./queries-meta";
 import { getFirstResponseMetric, getArAging } from "./queries-timing";
 
 import { getReceivablesSnapshot } from "./queries-overview-receivables";
@@ -65,7 +65,7 @@ async function computeOverviewData(
   businessSlug: string,
   window: AnalyticsWindow,
 ): Promise<OverviewData> {
-  const meta = await getAnalyticsBusinessMetaUncached(businessId);
+  const meta = await getAnalyticsBusinessMeta(businessId);
 
   const [
     current,
