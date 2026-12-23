@@ -38,6 +38,12 @@ const httpsUrl = z
   .refine((value) => new URL(value).protocol === "https:", {
     message: "URL must use https",
   });
+const webUrl = z.url().refine((value) => {
+  const protocol = new URL(value).protocol;
+  return protocol === "http:" || protocol === "https:";
+}, {
+  message: "URL must use http or https",
+});
 const email = z.email();
 
 export const modelIdSchema = z
@@ -156,7 +162,7 @@ export const identitySchema = z
     privacyEmail: email,
     securityEmail: email,
     socialLinks: z.array(httpsUrl),
-    domain: httpsUrl,
+    domain: webUrl,
     logoUrl: httpsUrl.nullable(),
     logoMode: z.enum(["glyph", "none", "image"]),
     iconUrl: httpsUrl.nullable(),
@@ -263,7 +269,7 @@ export const integrationsSchema = z
     analytics: z.enum(analyticsIntegrations),
     oauth: z.object({ providers: z.array(z.enum(socialProviderNames)) }),
     inngestAppId: z.string().min(1),
-    inngestBaseUrl: httpsUrl.nullable(),
+    inngestBaseUrl: webUrl.nullable(),
   })
   .strict();
 
@@ -276,7 +282,24 @@ export const appConfigSchema = z
     limits: limitsSchema,
     integrations: integrationsSchema,
   })
-  .strict();
+  .strict()
+  .superRefine((config, ctx) => {
+    if (config.deploymentMode !== "cloud") return;
+    const checkHttps = (value: string | null, path: (string | number)[]) => {
+      if (value && new URL(value).protocol !== "https:") {
+        ctx.addIssue({
+          code: "custom",
+          path,
+          message: "URL must use https in cloud deployments",
+        });
+      }
+    };
+    checkHttps(config.identity.domain, ["identity", "domain"]);
+    checkHttps(config.integrations.inngestBaseUrl, [
+      "integrations",
+      "inngestBaseUrl",
+    ]);
+  });
 
 export type AppConfig = z.infer<typeof appConfigSchema>;
 export type IdentityConfig = z.infer<typeof identitySchema>;

@@ -42,7 +42,7 @@ Two hosts are first-class:
 | Host | Role | Runtime |
 | --- | --- | --- |
 | Cloudflare Workers via OpenNext | Requo Cloud | Hyperdrive for PostgreSQL, Browser Run for Chromium exports, `cf-ipcountry`, and routes/bindings in `wrangler.toml`. See [deployment setup](setup/deployment.md). |
-| Node.js 24 via Docker or VPS | Supported self-host path | The root `Dockerfile` builds a standard Next.js image. Run PostgreSQL, Redis (optional), Inngest, a cron scheduler, and a reverse proxy yourself. |
+| Node.js 24 via Docker or VPS | Supported self-host path | The root `Dockerfile` builds a standard Next.js image. `compose.production.yml` bundles PostgreSQL, one-off migrations, the app, and a self-hosted Inngest server; add the optional Caddy profile for automatic HTTPS. Redis (optional) and a cron scheduler stay external. |
 
 Vercel is not a first-class target. There is no `vercel.json` or
 Vercel-specific geo order, and no analytics scripts render. A Vercel
@@ -474,6 +474,46 @@ npm run dev:local
 local development only.
 
 ## Independent deployment
+
+### Production Compose
+
+`compose.production.yml` runs the production self-hosted stack with Docker:
+PostgreSQL 17, a one-off migration container, the app, and a self-hosted
+Inngest server (until the built-in jobs driver replaces it). The app and
+migration services use `ghcr.io/requo-app/requo:latest` by default; set
+`REQUO_IMAGE` to pin a release or point at a locally built tag. The
+development services in `docker-compose.yml` are separate.
+
+```bash
+cp .env.self-hosted.example .env.self-hosted
+# Fill in REQUO_PUBLIC_URL, POSTGRES_PASSWORD, BETTER_AUTH_SECRET,
+# INNGEST_EVENT_KEY, INNGEST_SIGNING_KEY, and your branding.
+docker compose --env-file .env.self-hosted -f compose.production.yml up -d
+```
+
+Startup order waits for PostgreSQL to be healthy, runs
+`npm run db:migrate:strict` from the same image in a one-off container, starts
+the app only after migrations succeed, and starts Inngest after the app is
+healthy. Named volumes keep PostgreSQL data, local storage
+(`/data/storage`), and Inngest SQLite data. The app is published on
+`127.0.0.1:3000` by default so it is only reachable locally; set `APP_PORT=3000`
+to expose it on all interfaces. Without an email provider the stack defaults
+`AUTH_REQUIRE_EMAIL_VERIFICATION=false` so first-run sign-up works. Set it to
+`true` after configuring email.
+
+For automatic HTTPS, set `REQUO_PUBLIC_URL=https://your-hostname` and
+`REQUO_HOST=your-hostname` in `.env.self-hosted`, point the hostname's DNS at
+the server, and enable the optional Caddy profile:
+
+```bash
+docker compose --env-file .env.self-hosted -f compose.production.yml \
+  --profile caddy up -d
+```
+
+Caddy serves ports 80 and 443 and proxies to the app, setting `X-Real-IP` to
+the direct peer address so the default self-hosted client IP header is
+trustworthy. Back up the `postgres-data` and `storage-data` volumes before
+upgrades.
 
 ### Docker and VPS
 

@@ -1,0 +1,155 @@
+# Production self-hosted stack: PostgreSQL, one-off migrations, the app,
+# self-hosted Inngest (until the built-in jobs driver replaces it), and an
+# optional Caddy profile for automatic HTTPS.
+#
+#   cp .env.self-hosted.example .env.self-hosted
+#   # fill in the required values
+#   docker compose --env-file .env.self-hosted -f compose.production.yml up -d
+#
+# With automatic HTTPS (point REQUO_HOST at this server first):
+#   docker compose --env-file .env.self-hosted -f compose.production.yml \
+#     --profile caddy up -d
+#
+# Local development services live in docker-compose.yml.
+name: requo
+
+x-app-image: &app-image ${REQUO_IMAGE:-ghcr.io/requo-app/requo:latest}
+
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: requo
+      POSTGRES_USER: requo
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env.self-hosted}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U requo -d requo"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  migrate:
+    image: *app-image
+    restart: "no"
+    command: ["npm", "run", "db:migrate:strict"]
+    environment:
+      DATABASE_MIGRATION_URL: postgresql://requo:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env.self-hosted}@db:5432/requo?sslmode=disable
+    depends_on:
+      db:
+        condition: service_healthy
+
+  app:
+    image: *app-image
+    restart: unless-stopped
+    env_file:
+      - .env.self-hosted
+    environment:
+      REQUO_DEPLOYMENT_MODE: self-hosted
+      DATABASE_URL: postgresql://requo:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env.self-hosted}@db:5432/requo?sslmode=disable
+      BETTER_AUTH_URL: ${REQUO_PUBLIC_URL:?Set REQUO_PUBLIC_URL in .env.self-hosted}
+      REQUO_DOMAIN: ${REQUO_PUBLIC_URL:?Set REQUO_PUBLIC_URL in .env.self-hosted}
+      REQUO_STORAGE_DRIVER: local
+      LOCAL_STORAGE_ROOT: /data/storage
+      # No email provider is configured by default, so do not require a
+      # verification email until one is added (set AUTH_REQUIRE_EMAIL_VERIFICATION=true).
+      AUTH_REQUIRE_EMAIL_VERIFICATION: ${AUTH_REQUIRE_EMAIL_VERIFICATION:-false}
+      INNGEST_BASE_URL: http://inngest:8288
+      INNGEST_DEV: "0"
+      INNGEST_EVENT_KEY: ${INNGEST_EVENT_KEY:?Set INNGEST_EVENT_KEY in .env.self-hosted}
+      INNGEST_SIGNING_KEY: ${INNGEST_SIGNING_KEY:?Set INNGEST_SIGNING_KEY in .env.self-hosted}
+    ports:
+      - "${APP_PORT:-127.0.0.1:3000}:3000"
+    volumes:
+      - storage-data:/data/storage
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+
+  inngest:
+    image: inngest/inngest:latest
+    restart: unless-stopped
+    command:
+      [
+        "inngest",
+        "start",
+        "--sdk-url",
+        "http://app:3000/api/inngest",
+        "--poll-interval",
+        "60",
+        "--sqlite-dir",
+        "/data",
+      ]
+    environment:
+      INNGEST_EVENT_KEY: ${INNGEST_EVENT_KEY:?Set INNGEST_EVENT_KEY in .env.self-hosted}
+      INNGEST_SIGNING_KEY: ${INNGEST_SIGNING_KEY:?Set INNGEST_SIGNING_KEY in .env.self-hosted}
+    volumes:
+      - inngest-data:/data
+    depends_on:
+      app:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "inngest", "alpha", "doctor", "healthcheck"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    profiles: ["caddy"]
+    # Compose interpolates every service before profiles are applied, so the
+    # host check runs when the caddy profile actually starts instead of
+    # requiring REQUO_HOST for installs that bring their own reverse proxy.
+    command:
+      [
+        "sh",
+        "-c",
+        "test -n \"$$REQUO_HOST\" || { echo 'Set REQUO_HOST in .env.self-hosted for the caddy profile' >&2; exit 1; }; exec caddy run --config /etc/caddy/Caddyfile --adapter caddyfile",
+      ]
+    environment:
+      REQUO_HOST: ${REQUO_HOST:-}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    configs:
+      - source: caddyfile
+        target: /etc/caddy/Caddyfile
+    volumes:
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      app:
+        condition: service_healthy
+
+configs:
+  caddyfile:
+    content: |
+      {$$REQUO_HOST} {
+        reverse_proxy app:3000 {
+          header_up X-Real-IP {remote_host}
+        }
+      }
+
+volumes:
+  postgres-data:
+  storage-data:
+  inngest-data:
+  caddy-data:
+  caddy-config:
