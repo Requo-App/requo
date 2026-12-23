@@ -44,9 +44,10 @@ Builds):
   `npx opennextjs-cloudflare build && find .open-next -name '*.map' -delete`
 - Deploy command: `npm run deploy:cloudflare`
   (`npm run db:migrate:strict` → `wrangler deploy --minify
-  --upload-source-maps=false` → `opennextjs-cloudflare populateCache remote`).
-  The migration runs first and strict mode fails the chain before the new
-  Worker version deploys if it cannot connect or a migration fails.
+  --upload-source-maps=false` → `opennextjs-cloudflare populateCache remote`
+  → `npm run verify:deploy`). The migration runs first and strict mode fails
+  the chain before the new Worker version deploys if it cannot connect or a
+  migration fails.
 - Previews are **disabled**. Reason: with observability on, `wrangler
   preview` uploads sourcemaps and the upload exceeds the 60 MiB limit.
   (Production deploys pass `--upload-source-maps=false` for the same reason.)
@@ -386,8 +387,14 @@ After a production deploy (and before trusting it):
     dummy caches).
   - Informational Durable Object `jsrpc` lines are normal, not errors.
 - The Builds deploy command completed, including the final
-  `populateCache remote` step, with no sourcemap-size failure
-  (`--upload-source-maps=false`).
+  `populateCache remote` and `verify:deploy` steps, with no sourcemap-size
+  failure (`--upload-source-maps=false`).
+- `npm run verify:deploy` (`scripts/verify-deploy.mjs`) called
+  `GET /api/health` and the public `/` page: health returned 200 with exactly
+  `{"status":"ok"}` and `Cache-Control: no-store`; `/` returned 200 HTML.
+  Run it against another host with
+  `REQUO_DEPLOY_VERIFY_URL=https://example.com npm run verify:deploy`.
+  It retries up to 5 times (2 seconds apart) while a new deployment settles.
 
 ## Rollback
 
