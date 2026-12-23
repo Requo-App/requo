@@ -5,6 +5,7 @@ import { nextCookies } from "better-auth/next-js";
 
 import { ensureProfileForUser } from "@/lib/auth/business-bootstrap";
 import { extractFirstName } from "@/features/account/name";
+import { getClientIpHeaderName } from "@/lib/client-ip";
 import { db } from "@/lib/db/client";
 import * as schema from "@/lib/db/schema";
 import {
@@ -272,9 +273,8 @@ export const auth = betterAuth({
           },
         }
       : {}),
-    // Prefer concrete proxy headers before x-forwarded-for so "::" is not used as a stable client key when a better header exists.
     ipAddress: {
-      ipAddressHeaders: ["cf-connecting-ip", "x-real-ip", "x-forwarded-for"],
+      ipAddressHeaders: [getClientIpHeaderName()],
     },
   },
   rateLimit: {

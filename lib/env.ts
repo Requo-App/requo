@@ -91,6 +91,11 @@ const envSchema = z.object({
   LOCAL_STORAGE_ROOT: emptyToUndefined(z.string().trim().min(1)),
   /** Geo header used for display currency, e.g. cf-ipcountry. */
   GEO_COUNTRY_HEADER: emptyToUndefined(z.string().trim().min(1)),
+  /**
+   * Trusted reverse-proxy header carrying the client IP on self-hosted
+   * installs (e.g. x-real-ip). Cloud always reads cf-connecting-ip.
+   */
+  REQUO_CLIENT_IP_HEADER: emptyToUndefined(z.string().trim().min(1)),
   RESEND_API_KEY: emptyToUndefined(z.string().min(1)),
   RESEND_FROM_EMAIL: emptyToUndefined(z.string().trim().min(1)),
   RESEND_REPLY_TO_EMAIL: emptyToUndefined(z.email()),
