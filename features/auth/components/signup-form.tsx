@@ -68,6 +68,10 @@ export function SignupForm({
   const nextPath = getSafeAuthRedirectPath(rawNext, onboardingPath);
   // Only forward ?next when it's a genuine non-default redirect
   const loginHref = getAuthPathWithNext("/login", rawNext && nextPath !== onboardingPath ? nextPath : null);
+  const errorCallbackURL = getAuthPathWithNext(
+    "/signup",
+    rawNext && nextPath !== onboardingPath ? nextPath : null,
+  );
   const [state, setState] = useState<AuthFormState>({});
   const [loadingAction, setLoadingAction] = useState<
     "email" | SocialAuthProvider | null
@@ -165,6 +169,7 @@ export function SignupForm({
       const error = await requestSocialSignIn(provider, {
         callbackURL: homePath,
         newUserCallbackURL: nextPath,
+        errorCallbackURL,
         fallbackMessage: `We couldn't continue with ${provider} right now.`,
       });
 

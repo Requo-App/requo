@@ -72,6 +72,7 @@ on a self-hosted installation.
 | Core inquiries, quotes, invoices, customers | Available | Available |
 | Manual customer payments | Available | Available |
 | AI and email providers | Operator-configured | Operator-configured |
+| New sign-ups | Open | Invite-only after the first account (`REQUO_SIGNUP_MODE`) |
 
 Self-hosted without a billing driver is not "Cloud on the Free plan". It is a
 separate deployment type. With `REQUO_BILLING_DRIVER=none`, entitlement reads
@@ -82,6 +83,34 @@ Setting a billing driver opts back into the plan model.
 Customer payment records are unrelated to Requo subscriptions. Cash, bank
 transfer, GCash, Maya, check, and other manually recorded customer payments
 remain available in both modes.
+
+### First run and sign-up policy
+
+The first account created on a fresh self-hosted database becomes the
+installation admin. Simultaneous first sign-ups are serialized with a
+PostgreSQL advisory lock, so only one account can be created.
+
+After that, `REQUO_SIGNUP_MODE` controls new accounts:
+
+| Value | Behavior |
+| --- | --- |
+| `invite-only` (self-hosted default) | Password, magic-link, and Google sign-up require a pending email invite or a valid business invite link |
+| `open` | Anyone can create an account |
+| `closed` | New sign-ups are rejected |
+
+Cloud defaults to `open`. The first self-hosted account is always admitted and
+becomes admin, even before an admin exists. Opening `/invite/<token>` sets a
+short-lived cookie so password, magic-link, and Google sign-up from that invite
+are admitted; pending email invites admit sign-up when the email address
+matches. A server-side check enforces the policy for every sign-up method.
+
+**Email-less installs.** Invites and sign-up still work without an email
+provider. Owners copy an invite link from Settings → Members, the invite dialog
+explains that invite email is unavailable, and the invite page lets new
+teammates create an account before accepting. Keep email verification off
+(`AUTH_REQUIRE_EMAIL_VERIFICATION=false`, the Compose default) until a provider
+is configured; magic-link sign-in, password reset, and invite emails require a
+provider.
 
 ## Infrastructure you provide
 
@@ -94,7 +123,7 @@ Cloud credentials or infrastructure.
 | Better Auth | Built in | Runs inside the app; it needs a strong secret and the public application URL. No external identity service is required. |
 | Object storage | Required for file uploads | Supabase Storage, any S3-compatible bucket, or local disk. Uploads are served through authenticated application routes. |
 | Realtime | Optional | Supabase Realtime when configured; in-app notifications still work with `REQUO_REALTIME_DRIVER=none`. |
-| Email provider | Required for auth email | Resend, Mailtrap, Brevo, or any SMTP server. Verification and password-reset email cannot be delivered without a provider. |
+| Email provider | Optional; required for auth email | Resend, Mailtrap, Brevo, or any SMTP server. Verification, password-reset, magic-link, and invite email cannot be delivered without a provider; copyable invite links still work. |
 | Billing provider | Optional | Polar only when `REQUO_BILLING_DRIVER` selects it. Leave it as `none` for a billing-free install. |
 | Inngest | Required for background automation | Runs follow-ups, digests, and event-driven jobs. Core request/response workflows still work if it is down, but queued jobs wait. |
 | Redis (Upstash-compatible) | Optional | Caches, rate-limit mirrors, and cooldown state degrade to in-process or database fallbacks. |
@@ -586,6 +615,10 @@ npm run start
   runtime. CSP origins (Supabase, S3 upload host, Sentry, Turnstile, and
   `REQUO_CSP_*`) are generated per request in `proxy.ts` from runtime
   environment values; changing them requires a restart, not a rebuild.
+- HSTS is sent at runtime by `proxy.ts`. Cloud sends
+  `max-age=63072000; includeSubDomains; preload`. Self-hosted sends
+  `max-age=63072000` only unless `REQUO_HSTS_INCLUDE_SUBDOMAINS=true` opts in
+  to `includeSubDomains; preload`; development builds omit the header.
 
 Health checks are available to administrators in the admin console. The
 storage row probes the selected driver, and the billing row reports `Not used`
@@ -634,6 +667,9 @@ installation. Budget for provider costs directly.
 | Checkout or billing webhook returns 404 | Expected when billing is disabled. |
 | AI features show a configuration message | Set at least one provider key and restart/redeploy. |
 | Verification or password-reset email does not arrive | Configure a supported email provider and sender, then check provider logs. |
+| Sign-up says it is invite-only or closed | Check `REQUO_SIGNUP_MODE`; on a fresh database the first account is always admitted as admin. Invitees must open their invite link or sign up with the invited email address. |
+| Invite dialog says email is not configured | Configure an email provider or share the copyable invite link. Email invites stay unavailable until a provider is configured. |
+| HSTS lacks `includeSubDomains` on self-hosted | Expected unless `REQUO_HSTS_INCLUDE_SUBDOMAINS=true` is set; only opt in when every subdomain serves HTTPS. |
 | Follow-ups or digests do not run | Check Inngest keys, the `/api/inngest` endpoint, and scheduler authorization. |
 | Uploads fail | Check `REQUO_STORAGE_DRIVER`, that driver's credentials, the bucket policy or `LOCAL_STORAGE_ROOT`, and storage quotas. |
 

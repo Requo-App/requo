@@ -21,6 +21,7 @@ import {
   MembersStaticFallback,
 } from "@/features/business-members/components/business-members-manager";
 import { canManageBusinessAdministration } from "@/lib/business-members";
+import { isMemberInviteEmailAvailable } from "@/lib/env";
 import { createNoIndexMetadata } from "@/lib/seo/site";
 import { getBusinessSettingsPageContext } from "../_lib/page-context";
 
@@ -159,6 +160,7 @@ async function MembersRegion({
         view={view}
         plan={businessContext.business.plan}
         inviteLinkToken={inviteLink?.token ?? null}
+        emailAvailable={isMemberInviteEmailAvailable}
         cancelInviteAction={cancelBusinessMemberInviteAction}
         createInviteAction={createBusinessMemberInviteAction}
         removeMemberAction={removeBusinessMemberAction}

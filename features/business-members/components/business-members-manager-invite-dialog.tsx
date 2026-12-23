@@ -44,6 +44,7 @@ export function InviteMemberDialog({
   open,
   role,
   inviteLinkUrl,
+  emailAvailable = true,
   isInviteLinkPending = false,
   onCreateInviteLink,
   onRegenerateInviteLink,
@@ -59,6 +60,7 @@ export function InviteMemberDialog({
   open: boolean;
   role: InviteAssignableRole;
   inviteLinkUrl?: string | null;
+  emailAvailable?: boolean;
   isInviteLinkPending?: boolean;
   onCreateInviteLink?: ReturnType<typeof useActionStateWithSonner<BusinessMemberInviteActionState>>[1];
   onRegenerateInviteLink?: ReturnType<typeof useActionStateWithSonner<BusinessMemberInviteActionState>>[1];
@@ -92,8 +94,9 @@ export function InviteMemberDialog({
         <DialogHeader>
           <DialogTitle>Invite members</DialogTitle>
           <DialogDescription>
-            Share an invite link or send an invite email to teammates who help
-            manage inquiries, quotes, and follow-ups for this business.
+            {emailAvailable
+              ? "Share an invite link or send an invite email to teammates who help manage inquiries, quotes, and follow-ups for this business."
+              : "Share an invite link to bring teammates into this business. They can create an account from the link."}
           </DialogDescription>
         </DialogHeader>
 
@@ -108,7 +111,9 @@ export function InviteMemberDialog({
                   Invite by link
                 </h3>
                 <p className="text-sm leading-6 text-muted-foreground">
-                  Share this link to invite users to join this business.
+                  {emailAvailable
+                    ? "Share this link to invite users to join this business."
+                    : "Copy this link and send it to your teammate. They can create an account from the link and join this business."}
                 </p>
                 {inviteLinkUrl ? (
                   <div className="flex flex-col gap-2 sm:flex-row">
@@ -161,74 +166,90 @@ export function InviteMemberDialog({
 
             {showLinkSection ? <div aria-hidden="true" className="border-t border-border" /> : null}
 
-            <section aria-labelledby="member-invite-email-heading" className="flex flex-col gap-2">
-              <h3
-                id="member-invite-email-heading"
-                className="text-sm font-semibold text-foreground"
-              >
-                Invite by email
-              </h3>
-              <p className="text-sm leading-6 text-muted-foreground">
-                Send an invite email to your team.
-              </p>
-              <form
-                action={async (formData) => {
-                  formData.set("email", email);
-                  formData.set("role", role);
-                  await onSubmit(formData);
-                  onEmailChange("");
-                }}
-              >
-                <div className="flex flex-col gap-2 sm:flex-row">
-                  <Input
-                    autoComplete="email"
-                    aria-label="Email address"
-                    className="min-w-0 flex-1"
-                    disabled={isPending || readOnly}
-                    id="member-invite-email"
-                    name="email"
-                    onChange={(event) => onEmailChange(event.target.value)}
-                    placeholder="tim@apple.com"
-                    type="email"
-                    value={email}
-                  />
-                  <Combobox
-                    buttonClassName="sm:w-40"
-                    disabled={isPending || readOnly}
-                    id="member-invite-role"
-                    onValueChange={(value) => {
-                      onRoleChange(value as InviteAssignableRole);
-                    }}
-                    options={roleOptions}
-                    placeholder="Default role"
-                    renderOption={(option) => {
-                      const optionRole = option.value as InviteAssignableRole;
+            {emailAvailable ? (
+              <section aria-labelledby="member-invite-email-heading" className="flex flex-col gap-2">
+                <h3
+                  id="member-invite-email-heading"
+                  className="text-sm font-semibold text-foreground"
+                >
+                  Invite by email
+                </h3>
+                <p className="text-sm leading-6 text-muted-foreground">
+                  Send an invite email to your team.
+                </p>
+                <form
+                  action={async (formData) => {
+                    formData.set("email", email);
+                    formData.set("role", role);
+                    await onSubmit(formData);
+                    onEmailChange("");
+                  }}
+                >
+                  <div className="flex flex-col gap-2 sm:flex-row">
+                    <Input
+                      autoComplete="email"
+                      aria-label="Email address"
+                      className="min-w-0 flex-1"
+                      disabled={isPending || readOnly}
+                      id="member-invite-email"
+                      name="email"
+                      onChange={(event) => onEmailChange(event.target.value)}
+                      placeholder="tim@apple.com"
+                      type="email"
+                      value={email}
+                    />
+                    <Combobox
+                      buttonClassName="sm:w-40"
+                      disabled={isPending || readOnly}
+                      id="member-invite-role"
+                      onValueChange={(value) => {
+                        onRoleChange(value as InviteAssignableRole);
+                      }}
+                      options={roleOptions}
+                      placeholder="Default role"
+                      renderOption={(option) => {
+                        const optionRole = option.value as InviteAssignableRole;
 
-                      return (
-                        <div className="flex flex-col gap-1">
-                          <span className="truncate">
-                            {businessMemberRoleMeta[optionRole].label}
-                          </span>
-                          <span className="text-xs text-muted-foreground">
-                            {businessMemberRoleMeta[optionRole].description}
-                          </span>
-                        </div>
-                      );
-                    }}
-                    searchable={false}
-                    value={role}
-                  />
-                  <Button
-                    className="shrink-0"
-                    disabled={isPending || readOnly || email.trim().length === 0}
-                    type="submit"
-                  >
-                    <Send data-icon="inline-start" />
-                    Invite
-                  </Button>
-                </div>
-              </form>
-            </section>
+                        return (
+                          <div className="flex flex-col gap-1">
+                            <span className="truncate">
+                              {businessMemberRoleMeta[optionRole].label}
+                            </span>
+                            <span className="text-xs text-muted-foreground">
+                              {businessMemberRoleMeta[optionRole].description}
+                            </span>
+                          </div>
+                        );
+                      }}
+                      searchable={false}
+                      value={role}
+                    />
+                    <Button
+                      className="shrink-0"
+                      disabled={isPending || readOnly || email.trim().length === 0}
+                      type="submit"
+                    >
+                      <Send data-icon="inline-start" />
+                      Invite
+                    </Button>
+                  </div>
+                </form>
+              </section>
+            ) : (
+              <section aria-labelledby="member-invite-email-heading" className="flex flex-col gap-2">
+                <h3
+                  id="member-invite-email-heading"
+                  className="text-sm font-semibold text-foreground"
+                >
+                  Invite by email
+                </h3>
+                <p className="text-sm leading-6 text-muted-foreground">
+                  Email isn&apos;t configured on this installation, so invite
+                  emails are unavailable. Share the invite link above instead —
+                  your teammate can create an account from that link.
+                </p>
+              </section>
+            )}
           </div>
         </DialogBody>
 

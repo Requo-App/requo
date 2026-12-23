@@ -56,6 +56,19 @@ const envSchema = z.object({
   AUTH_REQUIRE_EMAIL_VERIFICATION: emptyToUndefined(
     z.enum(["0", "1", "true", "false"]),
   ),
+  /**
+   * Signup gate: `open`, `invite-only`, or `closed`. Cloud defaults to open;
+   * self-hosted defaults to invite-only after the first bootstrap admin.
+   */
+  REQUO_SIGNUP_MODE: emptyToUndefined(
+    z.enum(["open", "invite-only", "closed"], {
+      error: 'REQUO_SIGNUP_MODE must be "open", "invite-only", or "closed".',
+    }),
+  ),
+  /** Self-hosted opt-in to add includeSubDomains and preload to HSTS. */
+  REQUO_HSTS_INCLUDE_SUBDOMAINS: emptyToUndefined(
+    z.enum(["0", "1", "true", "false"]),
+  ),
   NEXT_PUBLIC_BETTER_AUTH_URL: emptyToUndefined(z.url()),
   /**
    * Optional Cloudflare Turnstile bot protection. Both keys must be set
@@ -394,6 +407,11 @@ export const isQuoteAutoFollowUpEmailEnabled = !isLowEmailMode;
 export const isAnalyticsDigestEmailEnabled = !isLowEmailMode;
 export const isAnalyticsScheduledReportEmailEnabled = !isLowEmailMode;
 export const isMemberInviteEmailEnabled = !isLowEmailMode;
+
+/** True only when member invite emails can actually be delivered. */
+export const isMemberInviteEmailAvailable = Boolean(
+  isMemberInviteEmailEnabled && isEmailConfigured,
+);
 
 /**
  * Human-readable inventory of which email paths are active for this
