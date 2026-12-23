@@ -206,3 +206,132 @@ jobs:
       # Validates precedence, cross-references and secret redaction before build.
       - run: npm run config:check
       - run: npm run build
+
+  docker:
+    name: docker (self-hosted image smoke)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: requo
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d requo"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      REQUO_DEPLOYMENT_MODE: self-hosted
+      DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/requo
+      BETTER_AUTH_SECRET: test-secret-at-least-32-characters-long-so-zod-passes
+      BETTER_AUTH_URL: http://localhost:3000
+      NEXT_PUBLIC_BETTER_AUTH_URL: http://localhost:3000/api/auth
+      NEXT_PUBLIC_REQUO_PRODUCT_NAME: Acme Quotes
+      REQUO_PRODUCT_NAME: Acme Quotes
+      REQUO_COMPANY_NAME: Acme LLC
+      REQUO_SUPPORT_EMAIL: support@example.com
+      REQUO_PRIVACY_EMAIL: privacy@example.com
+      REQUO_SECURITY_EMAIL: security@example.com
+      REQUO_DOMAIN: https://quotes.example.com
+      REQUO_LEGAL_MODE: external
+      REQUO_TERMS_URL: https://example.com/terms
+      REQUO_PRIVACY_URL: https://example.com/privacy
+      REQUO_MARKETING_ENABLED: "false"
+      REQUO_BILLING_DRIVER: none
+      REQUO_ANALYTICS: none
+      REQUO_STORAGE_DRIVER: local
+      EMAIL_DOMAIN: example.com
+      EMAIL_FROM_DEFAULT: Acme Quotes <quotes@example.com>
+      AUTH_REQUIRE_EMAIL_VERIFICATION: "false"
+      DISABLE_TRANSACTIONAL_EMAILS: "1"
+      DISABLE_MAGIC_LINK: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: node scripts/test/bootstrap-ci-db.mjs
+      - run: npm run db:migrate
+      - name: Build Docker image
+        run: |
+          docker build \
+            --build-arg REQUO_PRODUCT_NAME="Acme Quotes" \
+            --build-arg NEXT_PUBLIC_REQUO_PRODUCT_NAME="Acme Quotes" \
+            --build-arg BETTER_AUTH_URL=http://localhost:3000 \
+            --build-arg NEXT_PUBLIC_APP_URL=http://localhost:3000 \
+            --build-arg NEXT_PUBLIC_BETTER_AUTH_URL=http://localhost:3000/api/auth \
+            --build-arg REQUO_STORAGE_DRIVER=local \
+            -t requo:self-hosted-smoke .
+      - name: Start Docker container
+        run: |
+          docker run -d --name requo-docker-smoke \
+            --network host \
+            -e REQUO_DEPLOYMENT_MODE=self-hosted \
+            -e DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:5432/requo \
+            -e BETTER_AUTH_SECRET=test-secret-at-least-32-characters-long-so-zod-passes \
+            -e BETTER_AUTH_URL=http://localhost:3000 \
+            -e NEXT_PUBLIC_BETTER_AUTH_URL=http://localhost:3000/api/auth \
+            -e AUTH_REQUIRE_EMAIL_VERIFICATION=false \
+            -e DISABLE_TRANSACTIONAL_EMAILS=1 \
+            -e DISABLE_MAGIC_LINK=1 \
+            -e REQUO_PRODUCT_NAME="Acme Quotes" \
+            -e NEXT_PUBLIC_REQUO_PRODUCT_NAME="Acme Quotes" \
+            -e REQUO_COMPANY_NAME="Acme LLC" \
+            -e REQUO_SUPPORT_EMAIL=support@example.com \
+            -e REQUO_PRIVACY_EMAIL=privacy@example.com \
+            -e REQUO_SECURITY_EMAIL=security@example.com \
+            -e REQUO_DOMAIN=https://quotes.example.com \
+            -e REQUO_LEGAL_MODE=external \
+            -e REQUO_TERMS_URL=https://example.com/terms \
+            -e REQUO_PRIVACY_URL=https://example.com/privacy \
+            -e REQUO_MARKETING_ENABLED=false \
+            -e REQUO_BILLING_DRIVER=none \
+            -e REQUO_ANALYTICS=none \
+            -e REQUO_STORAGE_DRIVER=local \
+            -e EMAIL_DOMAIN=example.com \
+            -e "EMAIL_FROM_DEFAULT=Acme Quotes <quotes@example.com>" \
+            requo:self-hosted-smoke
+      - name: Wait for /api/health
+        shell: bash
+        run: |
+          for attempt in $(seq 1 60); do
+            if curl -fsS http://localhost:3000/api/health; then
+              echo
+              exit 0
+            fi
+            if [ "$(docker inspect -f '{{.State.Running}}' requo-docker-smoke 2>/dev/null)" != "true" ]; then
+              echo "Container exited before becoming healthy."
+              docker logs requo-docker-smoke || true
+              exit 1
+            fi
+            sleep 2
+          done
+          echo "Timed out waiting for /api/health."
+          docker logs requo-docker-smoke || true
+          exit 1
+      - run: npx playwright install --with-deps chromium
+      - run: node scripts/test/docker-smoke.mjs
+        env:
+          PLAYWRIGHT_BASE_URL: http://localhost:3000
+      - name: Capture Docker logs
+        if: failure()
+        run: |
+          mkdir -p test-results/docker-smoke
+          docker logs requo-docker-smoke > test-results/docker-smoke/container.log 2>&1 || true
+      - name: Upload Docker smoke failure artifacts
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: docker-smoke-failure
+          path: test-results/docker-smoke/
+          retention-days: 7
+      - name: Remove Docker container
+        if: always()
+        run: docker rm -f requo-docker-smoke || true
