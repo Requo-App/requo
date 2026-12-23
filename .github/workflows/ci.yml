@@ -313,6 +313,8 @@ jobs:
           REQUO_BILLING_DRIVER=none
           REQUO_ANALYTICS=none
           REQUO_STORAGE_DRIVER=local
+          # The old image seeds the first account; the new image's smoke signup needs open admissions.
+          REQUO_SIGNUP_MODE=open
           EMAIL_DOMAIN=example.com
           EMAIL_FROM_DEFAULT=Acme Quotes <quotes@example.com>
           AUTH_REQUIRE_EMAIL_VERIFICATION=false
