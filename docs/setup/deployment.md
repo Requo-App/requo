@@ -146,8 +146,9 @@ npx wrangler secret bulk prod.env
 - `WORKER_SELF_REFERENCE` — service binding to this Worker (`requo`),
   required by the cache overrides (`open-next.config.ts`).
 - `BROWSER` — Browser Run (headless Chrome) for PDF/PNG export
-  (`lib/pdf/html-to-image.ts`). Free tier: 10 browser-min/day. Node hosts
-  ignore the binding and use local Playwright.
+  (`lib/pdf/html-to-image-cf.ts`, which Workers builds alias from
+  `@/lib/pdf/html-to-image`). Free tier: 10 browser-min/day. Node hosts
+  ignore the binding and use local Playwright (`lib/pdf/html-to-image.ts`).
 
 Incremental cache: Workers Static Assets remain the read-only store for
 prerendered routes, while `"use cache"` entries use the per-data-center
