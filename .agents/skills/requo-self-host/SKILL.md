@@ -37,8 +37,10 @@ branding/legal identity wiring, geo country headers, cron scheduling, or
 - **Self-host** uses the root `Dockerfile`: Node 24 multi-stage, build
   placeholders via `ARG`/`ENV`, runtime `npm ci --omit=dev`, Playwright
   Chromium at `/ms-playwright`, non-root `node`, `LOCAL_STORAGE_ROOT=/data/storage`,
-  `HOSTNAME=0.0.0.0`, `PORT=3000`, `npm run start`. PostgreSQL, Redis, Inngest,
-  cron, and migrations stay external — never run migrations at container start.
+  `HOSTNAME=0.0.0.0`, `PORT=3000`, `npm run start`. `compose.production.yml`
+  bundles PostgreSQL, one-off migrations (`db:migrate:strict` from the same
+  image), the app, self-hosted Inngest, and an optional Caddy HTTPS profile;
+  Redis and cron stay external. Never run migrations at app container start.
 - `@playwright/test` must stay in `dependencies` for production PNG/PDF export.
 - Do not refactor custom brand-font loading or `legalConfig`; document these
   limits instead (see below).

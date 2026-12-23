@@ -14,6 +14,8 @@ import {
 
 const CONFIG_ENV_KEYS = [
   "REQUO_DEPLOYMENT_MODE",
+  "REQUO_DOMAIN",
+  "INNGEST_BASE_URL",
   "REQUO_CONFIG_FILE",
   "REQUO_PRODUCT_NAME",
   "REQUO_SUPPORT_EMAIL",
@@ -125,6 +127,30 @@ describe("configuration loader", () => {
     expect(config.features.billing).toBe(false);
     expect(config.features.analytics).toBe("none");
     expect(config.integrations.analytics).toBe("none");
+  });
+
+  it("allows http self-hosted origins and internal Inngest URLs", () => {
+    vi.stubEnv("REQUO_DEPLOYMENT_MODE", "self-hosted");
+    vi.stubEnv("REQUO_DOMAIN", "http://localhost:3000");
+    vi.stubEnv("INNGEST_BASE_URL", "http://inngest:8288");
+    const config = getConfig();
+    expect(config.identity.domain).toBe("http://localhost:3000");
+    expect(config.integrations.inngestBaseUrl).toBe("http://inngest:8288");
+  });
+
+  it("still requires https for Cloud origins and Inngest URLs", () => {
+    vi.stubEnv("REQUO_DOMAIN", "http://localhost:3000");
+    expect(() => getConfig()).toThrow(/https/);
+    _resetConfigCache();
+    vi.stubEnv("REQUO_DOMAIN", "https://requo.app");
+    vi.stubEnv("INNGEST_BASE_URL", "http://inngest:8288");
+    expect(() => getConfig()).toThrow(/https/);
+  });
+
+  it("rejects non-http schemes for self-hosted origins", () => {
+    vi.stubEnv("REQUO_DEPLOYMENT_MODE", "self-hosted");
+    vi.stubEnv("REQUO_DOMAIN", "ftp://example.com");
+    expect(() => getConfig()).toThrow(/http or https/);
   });
 
   it("gives inline env precedence over a mounted config file", () => {

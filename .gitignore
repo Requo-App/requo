@@ -45,6 +45,7 @@ tmp-*.log
 # env files (can opt-in for committing if needed)
 .env*
 !.env.example
+!.env.self-hosted.example
 # production secrets harvest — never commit
 prod.env
 

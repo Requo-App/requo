@@ -56,7 +56,7 @@ set `REQUO_CONFIG_STRICT=0` to silently drop them. Secrets are never printed —
 | `REQUO_SUPPORT_EMAIL`, `REQUO_PRIVACY_EMAIL`, `REQUO_SECURITY_EMAIL` | `@requo.app` | Contact and `security.txt` |
 | `REQUO_HELP_CENTER_URL` | `https://docs.requo.app` | Docs link; `none` hides it |
 | `REQUO_SOCIAL_LINKS` | five URLs (JSON array) | Organization `sameAs`, footer |
-| `REQUO_DOMAIN` | `https://requo.app` | Canonical domain |
+| `REQUO_DOMAIN` | `https://requo.app` | Canonical domain (self-hosted allows `http` or `https`; Cloud requires `https`) |
 | `REQUO_LOGO_URL`, `REQUO_LOGO_MODE` | built-in glyph | Brand mark (`glyph`/`image`/`none`) |
 | `REQUO_ICON_URL`, `REQUO_OG_IMAGE_URL` | generated | Metadata icons/OG |
 | `REQUO_BRAND_FONT` | `apfel` | Not wired into the layout yet; currently bundled ApfelGrotezk |
@@ -119,7 +119,7 @@ effect on entitlements in `full` mode.
 | `REQUO_CSP_FRAME_SRC`, `REQUO_CSP_STYLE_SRC`, `REQUO_CSP_IMG_SRC` | empty | Extra origins |
 | `AUTH_SOCIAL_PROVIDERS` | `google` if keys set | Social login buttons |
 | `INNGEST_APP_ID` | `requo` | Isolate installs sharing an Inngest account |
-| `INNGEST_BASE_URL` | provider default | Self-hosted Inngest server |
+| `INNGEST_BASE_URL` | provider default | Self-hosted Inngest server (self-hosted allows `http` or `https`; Cloud requires `https`) |
 
 CSP origins must be absolute `https:` (or `wss:` for connect). Wildcards,
 `data:` and `unsafe-eval` are rejected. The policy is built per request in
