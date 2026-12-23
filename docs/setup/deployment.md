@@ -155,8 +155,13 @@ npx wrangler secret bulk prod.env
   required by the cache overrides (`open-next.config.ts`).
 - `BROWSER` — Browser Run (headless Chrome) for PDF/PNG export
   (`lib/pdf/html-to-image-cf.ts`, which Workers builds alias from
-  `@/lib/pdf/html-to-image`). Free tier: 10 browser-min/day. Node hosts
-  ignore the binding and use local Playwright (`lib/pdf/html-to-image.ts`).
+  `@/lib/pdf/html-to-image`). Browser Run prints PDFs directly with
+  `page.pdf()` and screenshots PNGs, so Workers never run the PNG-to-PDF
+  conversion. Cloud caps document exports at 25 per business per 24 hours;
+  when reached the API returns 429 `EXPORT_DAILY_LIMIT` with the print-view
+  URL and the UI offers browser printing. Free tier: 10 browser-min/day.
+  Node hosts ignore the binding and use local Playwright
+  (`lib/pdf/html-to-image.ts`), without the daily cap.
 
 Incremental cache: Workers Static Assets remain the read-only store for
 prerendered routes, while `"use cache"` entries use the per-data-center
