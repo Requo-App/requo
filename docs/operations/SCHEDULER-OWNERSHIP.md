@@ -1,31 +1,25 @@
 # Scheduler Ownership
 
-Requo runs recurring work through two scheduler kinds: Inngest functions and
-cron routes (Cloudflare Worker cron triggers on Cloud; an external scheduler on
-self-hosted). Each recurring task has exactly one owner. A task must never be
-registered in two places, and a migrated task must be removed from the old
-registration rather than left behind as a disabled duplicate.
+Requo runs recurring work through Inngest functions. The legacy `/api/cron/*`
+routes remain for one release so existing self-hosted installations can switch
+without a hard break. Each recurring task has exactly one owner. A task must
+never be registered in two places, and a migrated task must be removed from the
+old registration rather than left behind as a disabled duplicate.
 
 This page is the inventory operators and contributors use when changing a
 schedule, debugging a missed run, or deciding where a new job belongs.
 
 ## Ownership rule
 
-| Use | Scheduler |
-|---|---|
-| Multi-step work, per-step retries, concurrency limits, event fan-out, or provider calls that can rate-limit | **Inngest** |
-| A bounded maintenance sweep that is a single idempotent query or storage pass and completes well inside the route limit | **Cron routes** (Cloudflare Worker cron triggers on Cloud; an external scheduler on self-hosted) |
-
-On a self-hosted installation the Cloudflare Worker cron triggers do not run.
-The operator runs exactly one external scheduler that sends `GET` requests to
-the same `/api/cron/*` routes with `Authorization: Bearer $CRON_SECRET`. The
-one-owner rule still applies: do not also register those tasks in Inngest.
+All scheduled jobs run through **Inngest**, which provides retries, run history,
+and one schedule source for Cloud and self-hosted installations. The legacy
+cron routes below are retained for one release only; do not register them in
+Inngest as well, and turn off any existing external cron schedule when
+upgrading to this release.
 
 Inngest functions are registered in
 [`lib/inngest/functions/`](../../lib/inngest/functions) and exposed at
-`/api/inngest`. Cron-trigger paths are declared in
-[`wrangler.toml`](../../wrangler.toml) (`[triggers]`) and implemented under
-[`app/api/cron/`](../../app/api/cron).
+`/api/inngest`.
 
 ## Inngest recurring functions
 
@@ -47,25 +41,38 @@ All times are UTC. Registration and retry settings live in
 | Analytics weekly digest | `cron-analytics-digest` | `0 9 * * 1` | 2 retries, concurrency 1 | Week-keyed email idempotency key | Inngest run history |
 | Scheduled analytics reports | `cron-analytics-scheduled-reports` | `0 * * * *` | 2 retries, concurrency 1 | Report/period/recipient-keyed email idempotency key and `lastSentAt` | Inngest run history |
 | Analytics benchmarks | `cron-analytics-benchmarks` | `0 3 1 * *` | 2 retries, concurrency 1 | Upsert by benchmark key | Inngest run history |
+| Expire stale quotes | `cron-expire-quotes` | `0 1 * * *` | 2 retries | Conditional update of still-`sent`, still-expired rows in bounded batches | Inngest run history |
+| Expire subscriptions and trials | `cron-expire-subscriptions` | `0 2 * * *` | 2 retries | Expiry transition is conditional on the observed subscription state | Inngest run history |
+| Delete AI token logs and routing events past retention | `cron-token-log-cleanup` | `0 3 * * *` | 2 retries | Age-bounded batch deletes | Inngest run history |
+| Expire approvals and send reminders | `cron-expire-approvals` | `0 4 * * *` | 2 retries | Exact-version pending-state gates; `reminderSentAt` claim | Inngest run history |
+| Remove orphaned inquiry uploads | `cron-cleanup-inquiry-uploads` | `0 5 * * *` | 2 retries | Age cutoff plus attachment-table check before removal | Inngest run history |
 
 Event-triggered Inngest functions (push notifications, inquiry qualification,
 quote drafting, knowledge-file processing, and auto follow-up enablement) are
 not recurring schedules. They are registered in the same directory and use the
 same retry policy.
 
-## Worker cron routes
+## Legacy cron routes
 
-`wrangler.toml` `[triggers]` is the schedule source of truth. Every route authenticates with
-`CRON_SECRET` through [`lib/security/cron.ts`](../../lib/security/cron.ts) and
-fails closed when the secret is missing.
+The `/api/cron/*` routes are kept for one release after the migration to
+Inngest so existing self-hosted cron jobs do not break during an upgrade.
+Cloudflare Worker cron triggers were removed from `wrangler.toml` in the same
+change, so the five jobs now have a single owner: Inngest. Operators on older
+self-hosted releases should stop their external cron schedule when upgrading;
+if both run during the overlap, the jobs are idempotent but may duplicate
+notification work.
 
-| Task | Path | Schedule | Re-run safety | Failure visibility |
-|---|---|---|---|---|
-| Expire stale quotes | `/api/cron/expire-quotes` | `0 1 * * *` | Conditional update of still-`sent`, still-expired rows in bounded batches | Worker Logs invocation log and non-2xx response |
-| Expire subscriptions and trials | `/api/cron/expire-subscriptions` | `0 2 * * *` | Expiry transition is conditional on the observed subscription state | Worker Logs invocation log and non-2xx response |
-| Delete AI token logs and routing events past retention | `/api/cron/token-log-cleanup` | `0 3 * * *` | Age-bounded batch deletes | Worker Logs invocation log and non-2xx response |
-| Expire approvals and send reminders | `/api/cron/expire-approvals` | `0 4 * * *` | Exact-version pending-state gates; `reminderSentAt` claim | Worker Logs invocation log and non-2xx response |
-| Remove orphaned inquiry uploads | `/api/cron/cleanup-inquiry-uploads` | `0 5 * * *` | Age cutoff plus attachment-table check before removal | Worker Logs invocation log and non-2xx response |
+Every legacy route authenticates with `CRON_SECRET` through
+[`lib/security/cron.ts`](../../lib/security/cron.ts) and fails closed when the
+secret is missing.
+
+| Task | Path | Legacy schedule |
+|---|---|---|
+| Expire stale quotes | `/api/cron/expire-quotes` | `0 1 * * *` |
+| Expire subscriptions and trials | `/api/cron/expire-subscriptions` | `0 2 * * *` |
+| Delete AI token logs and routing events past retention | `/api/cron/token-log-cleanup` | `0 3 * * *` |
+| Expire approvals and send reminders | `/api/cron/expire-approvals` | `0 4 * * *` |
+| Remove orphaned inquiry uploads | `/api/cron/cleanup-inquiry-uploads` | `0 5 * * *` |
 
 ## Failure monitoring
 
@@ -73,15 +80,15 @@ fails closed when the secret is missing.
   schedule or function. Failed runs, retry attempts, and final failures are
   visible there. Configure failure notifications for the deployment's on-call
   channel; this repository does not ship an alerting integration.
-- **Worker cron:** inspect the Worker's invocation logs in the Cloudflare
-  dashboard after changing a schedule.
-  A non-2xx response is a failed run. Cron routes request
-  `Authorization: Bearer <CRON_SECRET>`; a missing or rotated secret produces
-  `401` responses rather than silent success.
-- **Self-hosted cron:** inspect your systemd timer, host cron, or Kubernetes
-  CronJob logs and alert on non-zero exit codes or non-2xx responses from the
-  `/api/cron/*` URLs. The same `Authorization: Bearer $CRON_SECRET` rule applies;
-  a `401` means the scheduler secret is missing or out of sync.
+- **Legacy cron routes:** inspect the Worker's invocation logs in the Cloudflare
+  dashboard after changing a schedule. A non-2xx response is a failed run. Cron
+  routes request `Authorization: Bearer <CRON_SECRET>`; a missing or rotated
+  secret produces `401` responses rather than silent success.
+- **Self-hosted cron:** if an external scheduler still calls the legacy routes,
+  inspect its logs and alert on non-zero exit codes or non-2xx responses from
+  the `/api/cron/*` URLs. The same `Authorization: Bearer $CRON_SECRET` rule
+  applies; a `401` means the scheduler secret is missing or out of sync. Turn
+  the external schedule off once Inngest runs the job.
 - **Application logs:** use the route path, Inngest function ID, or the
   `x-correlation-id` returned by a cron route to find the matching structured
   log lines (`correlationId`). A run that returns a non-2xx response or ends in

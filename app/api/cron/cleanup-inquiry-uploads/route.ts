@@ -4,10 +4,9 @@ import { makeCronRoute } from "@/lib/security/cron";
 export const maxDuration = 30;
 
 /**
- * Worker cron (wrangler trigger): Remove inquiry attachment uploads that were never attached
- * to an inquiry.
- *
- * Runs daily at 05:00 UTC. A visitor who uploads a file and then abandons
- * the form leaves the object in storage; this sweep collects them.
+ * Legacy cron route (kept for one release): remove inquiry attachment uploads
+ * that were never attached to an inquiry. Runs daily at 05:00 UTC through the
+ * Inngest `cron-cleanup-inquiry-uploads` function; external schedulers should
+ * stop calling this.
  */
 export const GET = makeCronRoute(cleanupOrphanedInquiryAttachments);
