@@ -1,4 +1,8 @@
 import { inngest } from "@/lib/inngest/client";
+import {
+  JOB_STEP_MAX_SENDS,
+  runBatchedJobSteps,
+} from "@/lib/inngest/job-steps";
 import { processExpireAgentSessions } from "@/features/agent/jobs/expire-sessions";
 import { computeAnalyticsBenchmarks } from "@/features/analytics/jobs/benchmarks";
 import { sendAnalyticsDigestEmails } from "@/features/analytics/jobs/digest";
@@ -27,8 +31,11 @@ export const followUpRemindersCron = inngest.createFunction(
     retries: 2,
   },
   async ({ step }) =>
-    step.run("process-follow-up-reminders", async () =>
-      processFollowUpReminders(),
+    runBatchedJobSteps(
+      (id, run) => step.run(id, run),
+      "process-follow-up-reminders",
+      (cursor) =>
+        processFollowUpReminders({ cursor, limit: JOB_STEP_MAX_SENDS }),
     ),
 );
 
@@ -46,8 +53,14 @@ export const followUpAutoSendCron = inngest.createFunction(
     concurrency: { limit: 1 },
   },
   async ({ step }) =>
-    step.run("process-auto-send", async () =>
-      processAutomaticFollowUpSends(),
+    runBatchedJobSteps(
+      (id, run) => step.run(id, run),
+      "process-auto-send",
+      (cursor) =>
+        processAutomaticFollowUpSends({
+          cursor,
+          limit: JOB_STEP_MAX_SENDS,
+        }),
     ),
 );
 
@@ -66,7 +79,12 @@ export const autoFollowUpsCron = inngest.createFunction(
     concurrency: { limit: 1 },
   },
   async ({ step }) =>
-    step.run("process-auto-follow-ups", async () => processQuoteAutoFollowUps()),
+    runBatchedJobSteps(
+      (id, run) => step.run(id, run),
+      "process-auto-follow-ups",
+      (cursor) =>
+        processQuoteAutoFollowUps({ cursor, limit: JOB_STEP_MAX_SENDS }),
+    ),
 );
 
 export const quoteViewedFollowUpsCron = inngest.createFunction(
@@ -127,7 +145,12 @@ export const analyticsDigestCron = inngest.createFunction(
     concurrency: { limit: 1 },
   },
   async ({ step }) =>
-    step.run("send-analytics-digest", async () => sendAnalyticsDigestEmails()),
+    runBatchedJobSteps(
+      (id, run) => step.run(id, run),
+      "send-analytics-digest",
+      (cursor) =>
+        sendAnalyticsDigestEmails({ cursor, limit: JOB_STEP_MAX_SENDS }),
+    ),
 );
 
 export const analyticsScheduledReportsCron = inngest.createFunction(
@@ -139,8 +162,11 @@ export const analyticsScheduledReportsCron = inngest.createFunction(
     concurrency: { limit: 1 },
   },
   async ({ step }) =>
-    step.run("send-scheduled-reports", async () =>
-      sendAnalyticsScheduledReports(),
+    runBatchedJobSteps(
+      (id, run) => step.run(id, run),
+      "send-scheduled-reports",
+      (cursor) =>
+        sendAnalyticsScheduledReports({ cursor, limit: JOB_STEP_MAX_SENDS }),
     ),
 );
 
@@ -196,8 +222,11 @@ export const embeddingBackfillCron = inngest.createFunction(
     concurrency: { limit: 1 },
   },
   async ({ step }) =>
-    step.run("backfill-missing-embeddings", async () =>
-      backfillMissingEmbeddings(),
+    runBatchedJobSteps(
+      (id, run) => step.run(id, run),
+      "backfill-missing-embeddings",
+      (cursor) =>
+        backfillMissingEmbeddings({ cursor, limit: JOB_STEP_MAX_SENDS }),
     ),
 );
 

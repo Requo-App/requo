@@ -45,6 +45,12 @@ export type FollowUpAutoSendSummary = {
   sent: number;
   skipped: number;
   limitReached: boolean;
+  nextCursor: string | null;
+};
+
+export type FollowUpAutoSendOptions = {
+  cursor?: string | null;
+  limit?: number;
 };
 
 const BATCH_SIZE = 100;
@@ -56,19 +62,30 @@ type AutoSendBudget = {
   monthlyRemaining: number;
 };
 
-export async function processAutomaticFollowUpSends(): Promise<FollowUpAutoSendSummary> {
+export async function processAutomaticFollowUpSends(
+  options: FollowUpAutoSendOptions = {},
+): Promise<FollowUpAutoSendSummary> {
   // Low-email deployments disable unattended customer sends via configuration
   // instead of deleting the feature. Manual reminders are unaffected.
   if (!isFollowUpAutoSendEmailEnabled) {
-    return { processed: 0, sent: 0, skipped: 0, limitReached: false };
+    return {
+      processed: 0,
+      sent: 0,
+      skipped: 0,
+      limitReached: false,
+      nextCursor: null,
+    };
   }
 
   const now = new Date();
+  const maxRows = options.limit ?? BATCH_SIZE * MAX_BATCHES;
   let processed = 0;
   let sent = 0;
   let skipped = 0;
   let limitReached = false;
-  let lastProcessedId: string | null = null;
+  let lastProcessedId: string | null = options.cursor ?? null;
+  let rowsSeen = 0;
+  let exhausted = false;
 
   // Load each business's remaining budget once per run, then decrement as we
   // send so a single batch can never overshoot the plan allowance.
@@ -109,6 +126,14 @@ export async function processAutomaticFollowUpSends(): Promise<FollowUpAutoSendS
   }
 
   for (let batch = 0; batch < MAX_BATCHES; batch++) {
+    const remainingRows = maxRows - rowsSeen;
+
+    if (remainingRows <= 0) {
+      break;
+    }
+
+    const pageLimit = Math.min(BATCH_SIZE, remainingRows);
+
     const conditions = [
       eq(followUps.status, "pending"),
       eq(followUps.sendMode, "automatic"),
@@ -173,13 +198,15 @@ export async function processAutomaticFollowUpSends(): Promise<FollowUpAutoSendS
       .leftJoin(quotes, eq(followUps.quoteId, quotes.id))
       .where(and(...conditions))
       .orderBy(followUps.id)
-      .limit(BATCH_SIZE);
+      .limit(pageLimit);
 
     if (dueFollowUps.length === 0) {
+      exhausted = true;
       break;
     }
 
     for (const row of dueFollowUps) {
+      rowsSeen++;
       const customerEmail = row.quoteCustomerEmail ?? row.inquiryCustomerEmail;
 
       // Creation guards this, but skip defensively so a stale row never blocks the batch.
@@ -367,7 +394,8 @@ export async function processAutomaticFollowUpSends(): Promise<FollowUpAutoSendS
       lastProcessedId = row.followUpId;
     }
 
-    if (dueFollowUps.length < BATCH_SIZE) {
+    if (dueFollowUps.length < pageLimit) {
+      exhausted = true;
       break;
     }
 
@@ -379,7 +407,13 @@ export async function processAutomaticFollowUpSends(): Promise<FollowUpAutoSendS
     }
   }
 
-  return { processed, sent, skipped, limitReached };
+  return {
+    processed,
+    sent,
+    skipped,
+    limitReached,
+    nextCursor: exhausted ? null : lastProcessedId,
+  };
 }
 
 type AutoSendRow = {
