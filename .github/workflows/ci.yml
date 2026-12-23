@@ -257,8 +257,6 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
-      - run: node scripts/test/bootstrap-ci-db.mjs
-      - run: npm run db:migrate
       - name: Build Docker image
         run: |
           docker build \
@@ -269,6 +267,11 @@ jobs:
             --build-arg NEXT_PUBLIC_BETTER_AUTH_URL=http://localhost:3000/api/auth \
             --build-arg REQUO_STORAGE_DRIVER=local \
             -t requo:self-hosted-smoke .
+      - name: Apply migrations from the image
+        run: |
+          docker run --rm --network host \
+            -e DATABASE_MIGRATION_URL=postgresql://postgres:postgres@127.0.0.1:5432/requo \
+            requo:self-hosted-smoke npm run db:migrate:strict
       - name: Start Docker container
         run: |
           docker run -d --name requo-docker-smoke \
