@@ -408,6 +408,13 @@ Response Compression above).
 - Do **not** set `NEXT_CF_BUILD` in a self-hosted deployment — it is a
   Workers-build toggle. The `HYPERDRIVE` and `BROWSER` bindings are also
   Workers-only; Node hosts ignore them.
+- The `docker` CI job builds the root `Dockerfile`, starts the image against a
+  PostgreSQL service after running bootstrap and migrations, waits for
+  `GET /api/health`, then runs `scripts/test/docker-smoke.mjs`: sign up,
+  create a business through onboarding, submit a public inquiry, create a
+  quote from the inquiry, and mark it sent manually. Run the same smoke check
+  against a local container after `npx playwright install chromium`:
+  `PLAYWRIGHT_BASE_URL=http://localhost:3000 node scripts/test/docker-smoke.mjs`.
 
 ## Rollout Order
 
