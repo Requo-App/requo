@@ -31,8 +31,9 @@ for rationale; this section is the operational summary.
 - Rollback is by Worker version (see [Rollback](#rollback)); Cloudflare
   retains previous production versions for instant rollback.
 - Deploys run through Cloudflare's Git-connected Builds from `main`, not
-  GitHub Actions (`.github/workflows/cloudflare-workers.yml` only verifies
-  that the OpenNext bundle builds and fits the size limit).
+  GitHub Actions (`.github/workflows/cloudflare-workers.yml` verifies on
+  pull requests and `main` that the OpenNext bundle builds and fits the
+  Workers size limit; a failed or oversized build fails the check).
 
 ### Cloudflare Git-connected Builds
 
@@ -145,8 +146,9 @@ npx wrangler secret bulk prod.env
 - `WORKER_SELF_REFERENCE` — service binding to this Worker (`requo`),
   required by the cache overrides (`open-next.config.ts`).
 - `BROWSER` — Browser Run (headless Chrome) for PDF/PNG export
-  (`lib/pdf/html-to-image.ts`). Free tier: 10 browser-min/day. Node hosts
-  ignore the binding and use local Playwright.
+  (`lib/pdf/html-to-image-cf.ts`, which Workers builds alias from
+  `@/lib/pdf/html-to-image`). Free tier: 10 browser-min/day. Node hosts
+  ignore the binding and use local Playwright (`lib/pdf/html-to-image.ts`).
 
 Incremental cache: Workers Static Assets remain the read-only store for
 prerendered routes, while `"use cache"` entries use the per-data-center

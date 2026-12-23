@@ -4,6 +4,7 @@ import { resolveGeoCountryHeader } from "./lib/billing/geo-header.mjs";
 import { getContentSecurityPolicyHeader } from "./lib/security/csp";
 
 const isProduction = process.env.NODE_ENV === "production";
+const isCloudflareBuild = process.env.NEXT_CF_BUILD === "1";
 
 function envValue(name: string) {
   return process.env[name]?.trim() || undefined;
@@ -219,23 +220,25 @@ const nextConfig: NextConfig = {
   // the s3/local drivers (and @aws-sdk/client-s3) are dead weight in the
   // single-file OpenNext handler. NEXT_CF_BUILD=1 aliases their specifiers
   // to throwing stubs; unset (Node/hosting/self-host) resolves the real drivers.
+  // Workers PDF/PNG export uses the BROWSER binding, so point the Node PDF
+  // module at its Cloudflare-only counterpart too: keeping Playwright out of
+  // the server graph stops OpenNext from bundling playwright-core (whose
+  // chromium-bidi imports break its esbuild pass).
   turbopack: {
-    resolveAlias:
-      process.env.NEXT_CF_BUILD === "1"
-        ? {
-            "@/lib/storage/local": "./lib/storage/cf-stub.ts",
-            "@/lib/storage/s3": "./lib/storage/cf-stub.ts",
-          }
-        : {},
+    resolveAlias: isCloudflareBuild
+      ? {
+          "@/lib/storage/local": "./lib/storage/cf-stub.ts",
+          "@/lib/storage/s3": "./lib/storage/cf-stub.ts",
+          "@/lib/pdf/html-to-image": "./lib/pdf/html-to-image-cf.ts",
+        }
+      : {},
   },
   // Playwright drives PDF/PNG export on Node runtimes only; keep it (and its
-  // chromium-bidi transitives) out of every bundle, Workers included. The
-  // Workers export path will use Browser Rendering instead.
-  serverExternalPackages: [
-    "@playwright/test",
-    "playwright-core",
-    "chromium-bidi",
-  ],
+  // chromium-bidi transitives) out of Workers builds. The Workers export path
+  // uses Browser Rendering instead.
+  serverExternalPackages: isCloudflareBuild
+    ? []
+    : ["@playwright/test", "playwright-core", "chromium-bidi"],
   // Partial Prefetching: each visible <Link> prefetches its destination's
   // App Shell (static + cached content) instead of a full per-link render.
   // <Link prefetch={true}> additionally resolves per-link runtime data
