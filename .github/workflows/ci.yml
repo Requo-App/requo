@@ -39,7 +39,7 @@ jobs:
       # buildinfo turns typecheck into the warm incremental path, and the
       # ESLint cache file does the same for lint. Both self-invalidate on
       # content change, so a stale restore only costs a partial recheck.
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: |
             tsconfig.tsbuildinfo
