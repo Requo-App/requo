@@ -28,7 +28,7 @@ jobs:
       NEXT_INLINE_CSS_OFF: "1"
       NEXT_CF_BUILD: "1"
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
