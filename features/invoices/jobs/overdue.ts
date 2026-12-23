@@ -91,7 +91,7 @@ export async function processInvoiceOverdue(): Promise<InvoiceOverdueSummary> {
         });
       });
 
-      void sendPushInvoiceOverdueEvent({
+      await sendPushInvoiceOverdueEvent({
         businessId: row.businessId,
         businessSlug: row.businessSlug,
         invoiceId: row.invoiceId,

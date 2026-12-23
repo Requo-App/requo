@@ -3,6 +3,7 @@
 /** Quote send actions: prerequisite gates, send, uncertainty acknowledgement, send-event logging, auto-follow-up stop. */
 
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
 
 import {
   invalidateCacheTags,
@@ -254,13 +255,15 @@ export async function sendQuoteAction(
       );
 
       if (activeAllowance.allowed) {
-        void sendEnableQuoteAutoFollowUpEvent({
-          businessId: businessContext.business.id,
-          quoteId,
-          delayDays,
-          maxAttempts,
-        }).catch((error) => {
-          console.error("Failed to queue auto follow-up for quote.", error);
+        after(async () => {
+          await sendEnableQuoteAutoFollowUpEvent({
+            businessId: businessContext.business.id,
+            quoteId,
+            delayDays,
+            maxAttempts,
+          }).catch((error) => {
+            console.error("Failed to queue auto follow-up for quote.", error);
+          });
         });
       } else {
         autoFollowUpLimitReached = true;
@@ -268,14 +271,16 @@ export async function sendQuoteAction(
     }
 
     if (businessSettings.notifyPushOnQuoteSent) {
-      void sendPushQuoteSentEvent({
-        businessId: businessContext.business.id,
-        businessSlug: businessContext.business.slug,
-        quoteId: quote.id,
-        quoteNumber: result.quoteNumber,
-        customerName: quote.customerName,
-      }).catch((error) => {
-        console.error("Failed to queue push notification for quote sent.", error);
+      after(async () => {
+        await sendPushQuoteSentEvent({
+          businessId: businessContext.business.id,
+          businessSlug: businessContext.business.slug,
+          quoteId: quote.id,
+          quoteNumber: result.quoteNumber,
+          customerName: quote.customerName,
+        }).catch((error) => {
+          console.error("Failed to queue push notification for quote sent.", error);
+        });
       });
     }
 
