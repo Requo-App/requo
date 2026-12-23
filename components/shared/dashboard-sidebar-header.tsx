@@ -29,6 +29,7 @@ export function DashboardSidebarHeader({
   searchInputRef,
   onActivateSearch,
   onDeactivateSearch,
+  searchLabel = "Search",
 }: {
   collapsed: boolean;
   mobile: boolean;
@@ -42,6 +43,8 @@ export function DashboardSidebarHeader({
   query: string;
   onQueryChange: (value: string) => void;
   shortcutHint: string;
+  /** Visible and accessible name for the search trigger. */
+  searchLabel?: string;
   searchTriggerRef: RefObject<HTMLButtonElement | null>;
   searchFieldRef: RefObject<HTMLDivElement | null>;
   searchInputRef: RefObject<HTMLInputElement | null>;
@@ -139,8 +142,8 @@ export function DashboardSidebarHeader({
             <button
               ref={searchTriggerRef}
               type="button"
-              aria-label="Search"
-              title={collapsed ? "Search" : undefined}
+              aria-label={searchLabel}
+              title={collapsed ? searchLabel : undefined}
               onClick={onActivateSearch}
               className={cn(
                 "flex h-8 w-full cursor-pointer items-center rounded-lg bg-sidebar-accent px-2 text-muted-foreground",
@@ -151,7 +154,7 @@ export function DashboardSidebarHeader({
               <Search className="size-4 shrink-0" aria-hidden />
               <Collapsible collapsed={collapsed} className="flex-1">
                 <span className="flex w-full min-w-0 items-center justify-between gap-2">
-                  <span className="truncate text-sm font-medium">Search</span>
+                  <span className="truncate text-sm font-medium">{searchLabel}</span>
                   <span className="shrink-0 text-xs">{shortcutHint}</span>
                 </span>
               </Collapsible>

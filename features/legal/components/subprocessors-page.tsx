@@ -3,7 +3,7 @@ import {
   type LegalDocumentSection,
   LegalParagraph,
 } from "@/features/legal/components/legal-document-page";
-import { legalConfig } from "@/features/legal/config";
+import { getLegalConfig } from "@/features/legal/config";
 
 type Subprocessor = {
   name: string;
@@ -79,7 +79,9 @@ const subprocessors: Subprocessor[] = [
   },
 ];
 
-const subprocessorsSections: LegalDocumentSection[] = [
+function buildSubprocessorsSections(): LegalDocumentSection[] {
+  const legalConfig = getLegalConfig();
+  return [
   {
     id: "overview",
     title: "Overview",
@@ -175,9 +177,13 @@ const subprocessorsSections: LegalDocumentSection[] = [
       </>
     ),
   },
-];
+  ];
+}
 
 export function SubprocessorsPage() {
+  const legalConfig = getLegalConfig();
+  const subprocessorsSections = buildSubprocessorsSections();
+
   return (
     <LegalDocumentPage
       content={subprocessorsSections}

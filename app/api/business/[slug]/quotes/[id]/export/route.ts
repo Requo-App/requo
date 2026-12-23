@@ -47,6 +47,7 @@ export async function GET(
   return exportSingleDocument({
     request,
     printUrl,
+    businessId: requestContext.businessContext.business.id,
     pngFileName: getQuotePngFileName(documentData),
     pdfFileName: getQuotePdfFileName(documentData),
     pdfTitle: `${documentData.quoteNumber} ${documentData.title}`,

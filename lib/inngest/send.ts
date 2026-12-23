@@ -4,7 +4,7 @@ import { eq } from "drizzle-orm";
 
 import { db } from "@/lib/db/client";
 import { pushSubscriptions } from "@/lib/db/schema/push-subscriptions";
-import { inngest } from "@/lib/inngest/client";
+import { enqueueEvent, type EnqueueOptions } from "@/lib/jobs/queue";
 import { sendBatchedNotification } from "@/lib/inngest/batch";
 import {
   inngestEvents,
@@ -42,6 +42,7 @@ async function resolveBusinessPushRecipients(
 
 export async function sendPushInquiryReceivedEvent(
   data: PushInquiryReceivedEventData,
+  options?: EnqueueOptions,
 ): Promise<void> {
   const recipients = await resolveBusinessPushRecipients(
     data.businessId,
@@ -53,11 +54,14 @@ export async function sendPushInquiryReceivedEvent(
   await sendBatchedNotification(
     inngestEvents.pushInquiryReceived,
     recipients,
+    undefined,
+    options,
   );
 }
 
 export async function sendPushQuoteSentEvent(
   data: PushQuoteSentEventData,
+  options?: EnqueueOptions,
 ): Promise<void> {
   const recipients = await resolveBusinessPushRecipients(
     data.businessId,
@@ -69,11 +73,14 @@ export async function sendPushQuoteSentEvent(
   await sendBatchedNotification(
     inngestEvents.pushQuoteSent,
     recipients,
+    undefined,
+    options,
   );
 }
 
 export async function sendPushQuoteResponseEvent(
   data: PushQuoteResponseEventData,
+  options?: EnqueueOptions,
 ): Promise<void> {
   const recipients = await resolveBusinessPushRecipients(
     data.businessId,
@@ -85,11 +92,14 @@ export async function sendPushQuoteResponseEvent(
   await sendBatchedNotification(
     inngestEvents.pushQuoteResponse,
     recipients,
+    undefined,
+    options,
   );
 }
 
 export async function sendPushQuoteDiscussionMessageEvent(
   data: PushQuoteDiscussionMessageEventData,
+  options?: EnqueueOptions,
 ): Promise<void> {
   const recipients = await resolveBusinessPushRecipients(
     data.businessId,
@@ -101,47 +111,45 @@ export async function sendPushQuoteDiscussionMessageEvent(
   await sendBatchedNotification(
     inngestEvents.pushQuoteDiscussionMessage,
     recipients,
+    undefined,
+    options,
   );
 }
 
-export async function sendPushInvoiceSentEvent(data: PushInvoiceSentEventData): Promise<void> {
+export async function sendPushInvoiceSentEvent(data: PushInvoiceSentEventData, options?: EnqueueOptions): Promise<void> {
   const recipients = await resolveBusinessPushRecipients(data.businessId, data);
 
   if (recipients.length === 0) return;
 
-  await sendBatchedNotification(inngestEvents.pushInvoiceSent, recipients);
+  await sendBatchedNotification(inngestEvents.pushInvoiceSent, recipients, undefined, options);
 }
 
-export async function sendPushInvoicePaidEvent(data: PushInvoicePaidEventData): Promise<void> {
+export async function sendPushInvoicePaidEvent(data: PushInvoicePaidEventData, options?: EnqueueOptions): Promise<void> {
   const recipients = await resolveBusinessPushRecipients(data.businessId, data);
 
   if (recipients.length === 0) return;
 
-  await sendBatchedNotification(inngestEvents.pushInvoicePaid, recipients);
+  await sendBatchedNotification(inngestEvents.pushInvoicePaid, recipients, undefined, options);
 }
 
-export async function sendPushInvoiceOverdueEvent(data: PushInvoiceOverdueEventData): Promise<void> {
+export async function sendPushInvoiceOverdueEvent(data: PushInvoiceOverdueEventData, options?: EnqueueOptions): Promise<void> {
   const recipients = await resolveBusinessPushRecipients(data.businessId, data);
 
   if (recipients.length === 0) return;
 
-  await sendBatchedNotification(inngestEvents.pushInvoiceOverdue, recipients);
+  await sendBatchedNotification(inngestEvents.pushInvoiceOverdue, recipients, undefined, options);
 }
 
 export async function sendEnableQuoteAutoFollowUpEvent(
   data: EnableQuoteAutoFollowUpEventData,
+  options?: EnqueueOptions,
 ): Promise<void> {
-  await inngest.send({
-    name: inngestEvents.enableQuoteAutoFollowUp,
-    data,
-  });
+  await enqueueEvent(inngestEvents.enableQuoteAutoFollowUp, data, options);
 }
 
 export async function sendInquiryQualifiedEvent(
   data: InquiryQualifiedEventData,
+  options?: EnqueueOptions,
 ): Promise<void> {
-  await inngest.send({
-    name: inngestEvents.inquiryQualified,
-    data,
-  });
+  await enqueueEvent(inngestEvents.inquiryQualified, data, options);
 }

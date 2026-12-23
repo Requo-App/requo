@@ -1,6 +1,6 @@
 import type { MetadataRoute } from "next";
 
-import { cacheLife } from "next/cache";
+import { connection } from "next/server";
 
 import {
   listPublicInquirySitemapEntries,
@@ -8,7 +8,7 @@ import {
 } from "@/features/inquiries/queries";
 
 import { isMarketingEnabled } from "@/lib/config/features";
-import { getLegalMode } from "@/lib/config/identity";
+import { getIdentity, getLegalMode } from "@/lib/config/identity";
 import { isBillingEnabled } from "@/lib/deployment";
 import { absoluteUrl } from "@/lib/seo/site";
 
@@ -275,10 +275,10 @@ const staticPages = [
 /** Regenerate sitemap periodically; dynamic URLs also refresh on each build of this route. */
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  "use cache";
-  cacheLife("hours");
+  await connection();
 
   const lastModified = new Date();
+  const siteOgImageUrl = getIdentity().ogImageUrl ?? "/opengraph-image";
 
   const rootUrl = absoluteUrl("/");
 
@@ -333,7 +333,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
       // can associate `/` with the OG image (R4 AC 5).
 
-      entry.images = [absoluteUrl("/opengraph-image")];
+      entry.images = [absoluteUrl(siteOgImageUrl)];
 
     }
 

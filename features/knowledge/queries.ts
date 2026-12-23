@@ -133,15 +133,31 @@ export const getBusinessKnowledgeSummary = cache(async (
 });
 
 
-export async function createKnowledgeFileRow(values: {
-  id: string;
-  businessId: string;
-  originalFileName: string;
-  storagePath: string;
-  mimeType: string;
-  byteSize: number;
-}): Promise<void> {
-  await db.insert(businessKnowledgeFiles).values({ ...values, status: "pending" });
+export type KnowledgeFileTx = Parameters<
+  Parameters<typeof db.transaction>[0]
+>[0];
+
+/** Run knowledge-file writes and optional enqueue in one transaction. */
+export async function runKnowledgeFileTransaction<T>(
+  callback: (tx: KnowledgeFileTx) => Promise<T>,
+): Promise<T> {
+  return db.transaction(callback);
+}
+
+export async function createKnowledgeFileRow(
+  values: {
+    id: string;
+    businessId: string;
+    originalFileName: string;
+    storagePath: string;
+    mimeType: string;
+    byteSize: number;
+  },
+  tx?: Parameters<Parameters<typeof db.transaction>[0]>[0],
+): Promise<void> {
+  await ((tx ?? db) as typeof db)
+    .insert(businessKnowledgeFiles)
+    .values({ ...values, status: "pending" });
 }
 
 export async function deleteKnowledgeFileRow(

@@ -122,3 +122,23 @@ calls. AI fallback routing events reuse the request correlation ID and mint an
   Polar, email, AI) remain authoritative for external health and quotas.
 - Correlation IDs are for diagnosis only. Do not use them for authorization,
   idempotency, or billing decisions.
+
+## Cloudflare Workers free-plan watch (operators)
+
+The repository does not configure Cloudflare Notifications; the following
+checks are dashboard-side operator work for Requo Cloud:
+
+- Review Workers Metrics weekly for `Exceeded CPU limit` and error `1102`.
+  Record CPU time for sign-in, sign-up, the dashboard, the quote editor, AI
+  chat, PDF/PNG exports and uploads before deciding whether Workers Paid is
+  needed.
+- Create Cloudflare Notifications for error `1102` and for 80% of each daily
+  allowance used by the Worker (requests, CPU, Durable Objects, Browser Run).
+- Password sign-in stays after Google and magic-link sign-in on the login
+  screen so the default Better Auth hash does not run on every sign-in. Do not
+  weaken the hash to fit the 10 ms CPU limit.
+- Document exports on Workers use Browser Run `page.pdf()` directly and are
+  capped per business; see
+  [Deployment Setup](../setup/deployment.md#bindings-wranglertoml).
+- Testing password hashing and file extraction inside a Durable Object (30 s
+  CPU) is still unverified on the free plan.

@@ -122,12 +122,17 @@ root [`SECURITY.md`](../../SECURITY.md).
 ## Browser security headers and CSP
 
 - Baseline headers are defined in [`next.config.ts`](../../next.config.ts):
-  HSTS (production only), `X-Content-Type-Options: nosniff`,
-  `X-Frame-Options: DENY`, `Referrer-Policy`,
-  `Permissions-Policy`, `Cross-Origin-Opener-Policy: same-origin`, and
-  `X-Permitted-Cross-Domain-Policies: none`. Keep HSTS preload and the existing
-  frame/content-type/referrer/permissions values unchanged unless a security
-  review explicitly accepts the compatibility risk.
+  `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`,
+  `Referrer-Policy`, `Permissions-Policy`,
+  `Cross-Origin-Opener-Policy: same-origin`, and
+  `X-Permitted-Cross-Domain-Policies: none`. HSTS is emitted at runtime from
+  [`proxy.ts`](../../proxy.ts) so one image can serve both deployment modes:
+  Cloud sends `max-age=63072000; includeSubDomains; preload`, self-hosted sends
+  `max-age=63072000` unless the operator sets
+  `REQUO_HSTS_INCLUDE_SUBDOMAINS=true`, and development omits it. Keep the
+  Cloud preload header and the existing frame/content-type/referrer/permissions
+  values unchanged unless a security review explicitly accepts the
+  compatibility risk.
 - The Content Security Policy is built by
   [`lib/security/csp.ts`](../../lib/security/csp.ts). It is a static policy, not
   a per-request nonce. Public pages are prerendered and CDN-cached, and Next.js
@@ -150,8 +155,6 @@ root [`SECURITY.md`](../../SECURITY.md).
   `dangerouslySetInnerHTML` on public pages, and `script-src-attr 'none'`
   (inline event-handler attributes are blocked). Never interpolate untrusted
   text into an inline script or a `dangerouslySetInnerHTML` payload.
-<!-- coderabbit-ai-generated:v1 -->
-<!-- coderabbit-ai-generated-section:v1:9b660cb4e87749c2f076c4a5f67fda7af856e082a5f36e7e812915c70ee4dac9 -->
 
 - Third-party origins are allowlisted only when the integration is configured,
   except for the fixed Turnstile origin below:
@@ -164,7 +167,6 @@ root [`SECURITY.md`](../../SECURITY.md).
   source scoped to images. When adding a new browser integration, extend the
   builder and its unit tests in the same change.
 
-<!-- /coderabbit-ai-generated:v1 -->
 
 - Cloudflare Turnstile's fixed `https://challenges.cloudflare.com` origin is
   always allowed in `script-src` and `frame-src`. The policy is built at build
@@ -188,6 +190,10 @@ root [`SECURITY.md`](../../SECURITY.md).
   and auth responses (static app-shell rules plus business-scoped routes in
   `proxy.ts`). Do not apply it to public pages, logos, OG images, or public
   APIs; those are intentionally embeddable/cross-origin resources.
+- Customer quote links (`/quote/*`) carry a bearer-style token in the path and
+  are served `Cache-Control: private, no-store, max-age=0` with
+  `Referrer-Policy: no-referrer`, so shared caches and referrers do not retain
+  them.
 - `proxy.ts` must not run on crawler or discovery resources. Its matcher
   excludes `robots.txt`, `sitemap.xml`, `llms.txt`, `pricing.md`, `.well-known/*`,
   and social image routes so `finalizeProxyResponse()` cannot attach

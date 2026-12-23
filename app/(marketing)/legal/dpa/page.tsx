@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { cacheLife } from "next/cache";
+import { connection } from "next/server";
 
 import { StructuredData } from "@/components/seo/structured-data";
 import { DpaPage as DpaPageContent } from "@/features/legal/components/dpa-page";
@@ -9,15 +9,20 @@ import {
   getBreadcrumbListStructuredData,
 } from "@/lib/seo/structured-data";
 import { enforceLegalRoute } from "@/lib/config/gating";
+import { getIdentity } from "@/lib/config/identity";
 import { LegalExternalLink } from "@/features/legal/components/legal-external-link";
 import { LegalNotConfigured } from "@/features/legal/components/legal-not-configured";
 
-export const metadata: Metadata = createPageMetadata({
-  description:
-    "Requo Data Processing Agreement (DPA) covering Standard Contractual Clauses, technical and organizational measures, and subprocessor disclosures for business customer data.",
-  pathname: "/legal/dpa",
-  title: "Data Processing Agreement",
-});
+export async function generateMetadata(): Promise<Metadata> {
+  await connection();
+  const productName = getIdentity().productName;
+  return createPageMetadata({
+    description:
+      `${productName} Data Processing Agreement (DPA) covering Standard Contractual Clauses, technical and organizational measures, and subprocessor disclosures for business customer data.`,
+    pathname: "/legal/dpa",
+    title: "Data Processing Agreement",
+  });
+}
 
 export default function DpaPage() {
   const legalBehavior = enforceLegalRoute("dpa");
@@ -27,12 +32,10 @@ export default function DpaPage() {
   if (legalBehavior.kind === "external") {
     return <LegalExternalLink title="Data Processing Addendum" url={legalBehavior.url} />;
   }
-  return <CachedDpaPage  />;
+  return <DpaContent />;
 }
 
-async function CachedDpaPage() {
-  "use cache";
-  cacheLife("hours");
+function DpaContent() {
   const breadcrumbItems = buildBreadcrumbsForPathname("/legal/dpa", {
     "/legal/dpa": "Data Processing Agreement",
   });

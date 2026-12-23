@@ -32,6 +32,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Button } from "@/components/ui/button";
 import { mobileNavbarIconButtonClassName } from "@/components/shell/mobile-header-slot";
+import { downloadExport } from "@/components/shared/download-export";
 import { useOptimisticMutation } from "@/hooks/use-optimistic-mutation";
 import type {
   QuoteCompletionActionState,
@@ -308,19 +309,21 @@ export function QuoteManageDropdown({
             </>
           ) : null}
           {pdfHref ? (
-            <DropdownMenuItem asChild>
-              <a aria-label="Export PDF" href={pdfHref}>
-                <Download />
-                Export PDF
-              </a>
+            <DropdownMenuItem
+              aria-label="Export PDF"
+              onSelect={() => void downloadExport(pdfHref)}
+            >
+              <Download />
+              Export PDF
             </DropdownMenuItem>
           ) : null}
           {pngHref ? (
-            <DropdownMenuItem asChild>
-              <a aria-label="Export PNG" href={pngHref}>
-                <FileText />
-                Export PNG
-              </a>
+            <DropdownMenuItem
+              aria-label="Export PNG"
+              onSelect={() => void downloadExport(pngHref)}
+            >
+              <FileText />
+              Export PNG
             </DropdownMenuItem>
           ) : null}
           {showExportGroup ? <DropdownMenuSeparator /> : null}

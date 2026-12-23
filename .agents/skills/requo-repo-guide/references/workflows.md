@@ -40,7 +40,7 @@ Next.js Cache Components + tags (`lib/cache/`); mutations call per-feature `upda
 
 ## Database changes
 
-Edit `lib/db/schema/`, `npm run db:generate -- --name descriptive_name`, `npm run db:migrate`, commit schema + migration together. Never edit committed migrations or use `db:push` for production. Strict path: `npm run db:migrate:strict` needs `DATABASE_MIGRATION_URL`; `vercel-build` migrates before `next build`. See `docs/database-migrations.md`. Watch the duplicate `0021` prefix history — journal order governs.
+Edit `lib/db/schema/`, `npm run db:generate -- --name descriptive_name`, `npm run db:migrate`, commit schema + migration together. Never edit committed migrations or use `db:push` for production. Strict path: `npm run db:migrate:strict` needs `DATABASE_MIGRATION_URL` and runs in the deploy pipeline before `next build`/promotion (neither Cloudflare Workers nor the self-hosted Docker image migrates on startup). See `docs/database-migrations.md`. Watch the duplicate `0021` prefix history — journal order governs.
 
 ## Testing tiers
 

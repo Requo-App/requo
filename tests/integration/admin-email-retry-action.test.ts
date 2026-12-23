@@ -14,7 +14,7 @@ vi.mock("next/cache", () => ({
 vi.mock("next/headers", () => ({
   headers: async () =>
     new Headers({
-      "x-forwarded-for": "127.0.0.1",
+      "cf-connecting-ip": "127.0.0.1",
       "user-agent": "requo-integration-test",
     }),
 }));

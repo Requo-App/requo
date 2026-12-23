@@ -3,10 +3,10 @@ import type { Metadata } from "next";
 import { getIdentity } from "@/lib/config/identity";
 
 /**
- * Identity values are resolved from configuration at module load. These
- * exports remain constants so the ~90 existing importers keep working; they
- * reflect the deployment identity (Cloud defaults or operator overrides).
- * Changing identity requires a restart/rebuild, per the self-hosting docs.
+ * Identity values are resolved from runtime configuration when the server
+ * process loads. These exports remain constants so the ~90 existing importers
+ * keep working; runtime metadata/routes call the functions below so a
+ * deployment's environment determines its identity without a rebuild.
  */
 const identity = getIdentity();
 
@@ -19,6 +19,9 @@ export const siteDescription = identity.description;
 export const siteSameAs = identity.socialLinks;
 
 const defaultSocialImagePath = "/opengraph-image";
+
+export const siteIconUrl = identity.iconUrl ?? "/logo.svg";
+export const siteOgImageUrl = identity.ogImageUrl ?? defaultSocialImagePath;
 
 export type PageMetadataOptions = {
   title?: string;
@@ -66,6 +69,12 @@ function normalizeConfiguredUrl(url: string) {
  * silently emitting relative social URLs.
  */
 export function assertMetadataBaseResolvable(): URL {
+  // `REQUO_DOMAIN` is the configured canonical origin. Read it through the
+  // runtime config resolver so config-file/env validation stays authoritative.
+  if (process.env.REQUO_DOMAIN?.trim()) {
+    return normalizeConfiguredUrl(getIdentity().domain);
+  }
+
   const betterAuthUrl = process.env.BETTER_AUTH_URL?.trim();
 
   if (betterAuthUrl) {
@@ -93,6 +102,19 @@ export function normalizePathname(pathname: string) {
     : withLeadingSlash;
 }
 
+function isAbsoluteHttpUrl(value: string) {
+  try {
+    const url = new URL(value);
+    return url.protocol === "http:" || url.protocol === "https:";
+  } catch {
+    return false;
+  }
+}
+
+function normalizeAssetUrl(value: string) {
+  return isAbsoluteHttpUrl(value) ? value : normalizePathname(value);
+}
+
 export function getSiteUrl() {
   return assertMetadataBaseResolvable();
 }
@@ -102,6 +124,10 @@ export function getSiteOrigin() {
 }
 
 export function absoluteUrl(pathname = "/") {
+  if (isAbsoluteHttpUrl(pathname)) {
+    return pathname;
+  }
+
   return new URL(normalizePathname(pathname), getSiteUrl()).toString();
 }
 
@@ -127,8 +153,8 @@ export function createPageMetadata({
   description,
   pathname,
   noIndex = false,
-  imagePath = defaultSocialImagePath,
-  twitterImagePath = "/twitter-image",
+  imagePath = identity.ogImageUrl ?? defaultSocialImagePath,
+  twitterImagePath = identity.ogImageUrl ?? "/twitter-image",
   imageAlt = `${siteName} social preview`,
   brandTitle = true,
   openGraphType = "website",
@@ -150,7 +176,7 @@ export function createPageMetadata({
       {
         alt: imageAlt,
         height: 630,
-        url: normalizePathname(imagePath),
+        url: normalizeAssetUrl(imagePath),
         width: 1200,
       },
     ],
@@ -165,7 +191,7 @@ export function createPageMetadata({
     card: "summary_large_image",
     creator: siteTwitterHandle,
     description,
-    images: [normalizePathname(twitterImagePath)],
+    images: [normalizeAssetUrl(twitterImagePath)],
     site: siteTwitterHandle,
     title: socialTitle,
     ...(twitterOverrides ?? {}),

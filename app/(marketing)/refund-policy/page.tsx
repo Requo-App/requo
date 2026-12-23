@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { cacheLife } from "next/cache";
+import { connection } from "next/server";
 
 import { StructuredData } from "@/components/seo/structured-data";
 import { RefundPolicyPage } from "@/features/legal/components/refund-policy-page";
@@ -9,15 +9,20 @@ import {
   getBreadcrumbListStructuredData,
 } from "@/lib/seo/structured-data";
 import { enforceLegalRoute } from "@/lib/config/gating";
+import { getIdentity } from "@/lib/config/identity";
 import { LegalExternalLink } from "@/features/legal/components/legal-external-link";
 import { LegalNotConfigured } from "@/features/legal/components/legal-not-configured";
 
-export const metadata: Metadata = createPageMetadata({
-  description:
-    "The Requo Refund Policy explains refund eligibility, subscription cancellation, and payment provider notes for service businesses using Requo.",
-  pathname: "/refund-policy",
-  title: "Refund Policy",
-});
+export async function generateMetadata(): Promise<Metadata> {
+  await connection();
+  const productName = getIdentity().productName;
+  return createPageMetadata({
+    description:
+      `The ${productName} Refund Policy explains refund eligibility, subscription cancellation, and payment provider notes for service businesses using ${productName}.`,
+    pathname: "/refund-policy",
+    title: "Refund Policy",
+  });
+}
 
 export default function RefundPage() {
   const legalBehavior = enforceLegalRoute("privacy");
@@ -27,12 +32,10 @@ export default function RefundPage() {
   if (legalBehavior.kind === "external") {
     return <LegalExternalLink title="Refund Policy" url={legalBehavior.url} />;
   }
-  return <CachedRefundPage  />;
+  return <RefundContent />;
 }
 
-async function CachedRefundPage() {
-  "use cache";
-  cacheLife("hours");
+function RefundContent() {
 
   const breadcrumbItems = buildBreadcrumbsForPathname("/refund-policy", {
     "/refund-policy": "Refund Policy",

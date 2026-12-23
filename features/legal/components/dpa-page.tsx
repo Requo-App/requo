@@ -1,6 +1,6 @@
 import Link from "next/link";
 
-import { legalConfig } from "@/features/legal/config";
+import { getLegalConfig } from "@/features/legal/config";
 import {
   LegalDocumentPage,
   type LegalDocumentSection,
@@ -9,7 +9,9 @@ import {
   LegalSubheading,
 } from "@/features/legal/components/legal-document-page";
 
-const dpaSections: LegalDocumentSection[] = [
+function buildDpaSections(): LegalDocumentSection[] {
+  const legalConfig = getLegalConfig();
+  return [
   {
     id: "introduction",
     title: "1. Introduction",
@@ -330,9 +332,13 @@ const dpaSections: LegalDocumentSection[] = [
       </>
     ),
   },
-];
+  ];
+}
 
 export function DpaPage() {
+  const legalConfig = getLegalConfig();
+  const dpaSections = buildDpaSections();
+
   return (
     <LegalDocumentPage
       content={dpaSections}

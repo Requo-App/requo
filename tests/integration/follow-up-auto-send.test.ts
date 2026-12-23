@@ -40,6 +40,7 @@ vi.mock("@/lib/env", async (importOriginal) => ({
 import { processAutomaticFollowUpSends } from "@/features/follow-ups/jobs/auto-send";
 import { businesses, businessSubscriptions, followUps, inquiries, quotes } from "@/lib/db/schema";
 import { sendFollowUpAutoSendEmail, sendQuoteAutoFollowUpEmail } from "@/lib/email/transactional";
+import { runBatchedJobSteps } from "@/lib/inngest/job-steps";
 import { getDailyAutoFollowUpSendCount, getMonthlyAutoFollowUpSendCount } from "@/lib/plans/usage";
 
 import { closeTestDb, testDb } from "@/tests/support/db";
@@ -134,6 +135,41 @@ describe("follow-up auto-send job", () => {
 
     expect(second.sent).toBe(0);
     expect(sendFollowUpAutoSendEmail).toHaveBeenCalledTimes(1);
+  });
+
+  it("resumes a stopped batch run without sending twice", async () => {
+    await insertAutomaticFollowUp("resume_a");
+    await insertAutomaticFollowUp("resume_b");
+
+    type Summary = Awaited<ReturnType<typeof processAutomaticFollowUpSends>>;
+    const completed = new Map<string, Summary>();
+    let failStep: string | null = "process-auto-send-1";
+
+    const runStep = async (id: string, run: () => Promise<Summary>) => {
+      const existing = completed.get(id);
+      if (existing) return existing;
+      if (failStep === id) {
+        failStep = null;
+        throw new Error("worker stopped");
+      }
+      const result = await run();
+      completed.set(id, result);
+      return result;
+    };
+
+    await expect(
+      runBatchedJobSteps(runStep, "process-auto-send", (cursor) =>
+        processAutomaticFollowUpSends({ cursor, limit: 1 }),
+      ),
+    ).rejects.toThrow("worker stopped");
+
+    expect(sendFollowUpAutoSendEmail).toHaveBeenCalledTimes(1);
+
+    await runBatchedJobSteps(runStep, "process-auto-send", (cursor) =>
+      processAutomaticFollowUpSends({ cursor, limit: 1 }),
+    );
+
+    expect(sendFollowUpAutoSendEmail).toHaveBeenCalledTimes(2);
   });
 
   it("skips a business without the automatic-follow-up entitlement", async () => {

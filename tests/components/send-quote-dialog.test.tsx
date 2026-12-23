@@ -14,6 +14,7 @@ vi.mock("@/hooks/use-deferred-refresh", () => ({
   useDeferredRefresh: () => deferredRefresh,
 }));
 
+import { toast } from "@/components/shared/notify";
 import { SendQuoteDialog } from "@/features/quotes/components/send-quote-dialog";
 import type { QuoteSendActionState } from "@/features/quotes/types";
 
@@ -48,6 +49,7 @@ function renderDialog(
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
+  delete document.documentElement.dataset.quoteEditorDirty;
 });
 
 describe("send quote dialog feedback", () => {
@@ -80,6 +82,28 @@ describe("send quote dialog feedback", () => {
     );
     expect(screen.getByText("Send quote")).toBeInTheDocument();
     expect(screen.queryByText("Quote sent")).not.toBeInTheDocument();
+  });
+
+  it("offers a jump to the missing scope section when the send is pack-gated", async () => {
+    const sendAction = vi.fn(
+      async (): Promise<QuoteSendActionState> => ({
+        error:
+          'Required scope section "deliverables" is missing. Add it or waive it with manager approval before sending.',
+      }),
+    );
+
+    const testUser = userEvent.setup();
+    renderDialog(sendAction);
+    await testUser.click(screen.getByRole("button", { name: "Send" }));
+    await testUser.click(await screen.findByRole("button", { name: "Send now" }));
+
+    const goToSection = await screen.findByRole("button", {
+      name: "Go to Deliverables section",
+    });
+    await testUser.click(goToSection);
+
+    // The dialog closes so the page section can receive focus/scroll.
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
   });
 
   it("shows the sent confirmation only after the server confirms success", async () => {
@@ -136,5 +160,22 @@ describe("send quote dialog feedback", () => {
     });
 
     await waitFor(() => expect(deferredRefresh.scheduleRefresh).toHaveBeenCalledTimes(1));
+  });
+
+  it("blocks opening while the quote editor has unsaved changes", async () => {
+    document.documentElement.dataset.quoteEditorDirty = "true";
+    const sendAction = vi.fn(
+      async (): Promise<QuoteSendActionState> => ({ success: "Quote sent." }),
+    );
+
+    const testUser = userEvent.setup();
+    renderDialog(sendAction);
+    await testUser.click(screen.getByRole("button", { name: "Send" }));
+
+    expect(toast.error).toHaveBeenCalledWith(
+      "Save your quote changes before sending.",
+    );
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(sendAction).not.toHaveBeenCalled();
   });
 });

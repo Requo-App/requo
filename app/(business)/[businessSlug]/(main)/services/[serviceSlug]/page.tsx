@@ -164,7 +164,10 @@ async function ServiceEditorHeaderRegion({ params }: ServicePageProps) {
       </Suspense>
 
       <Suspense fallback={null}>
-        <FormEditorTourSection userId={session.user.id} />
+        <FormEditorTourSection
+          businessId={businessContext.business.id}
+          userId={session.user.id}
+        />
       </Suspense>
     </>
   );
@@ -218,9 +221,15 @@ async function ServiceEditorTabsRegion({
   );
 }
 
-async function FormEditorTourSection({ userId }: { userId: string }) {
+async function FormEditorTourSection({
+  businessId,
+  userId,
+}: {
+  businessId: string;
+  userId: string;
+}) {
   const profile = await getAccountProfileForUser(userId);
   const showTour = Boolean(profile && !profile.formEditorTourCompletedAt);
 
-  return <FormEditorTour show={showTour} />;
+  return <FormEditorTour businessId={businessId} show={showTour} />;
 }

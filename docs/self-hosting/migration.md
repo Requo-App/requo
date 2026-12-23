@@ -3,6 +3,12 @@
 This release makes deployment decisions configurable without source edits.
 Existing installations keep their behavior unless they opt in.
 
+For the 0.2.0 release, read the "Required settings" and "Breaking changes" at
+the top of [CHANGELOG.md](../../CHANGELOG.md) first: self-hosted background jobs
+now default to the built-in PostgreSQL worker, the production Compose stack no
+longer runs Inngest, server-rendered PDF/PNG exports need the optional browser
+service, and S3 buckets need CORS `PUT` for uploads.
+
 ## What changes by default
 
 Nothing for a Cloud deployment (`REQUO_DEPLOYMENT_MODE=cloud` or unset): the
@@ -18,19 +24,21 @@ gains the following defaults:
 | Legal pages | Requo Cloud copy | `external` mode | `REQUO_LEGAL_MODE=requo` (only if you are Requo) |
 | Brand | Requo wordmark/glyph | Neutral "Service Hub", no glyph | Set `REQUO_PRODUCT_NAME`, `REQUO_LOGO_URL`/`REQUO_LOGO_MODE=glyph` |
 | Email domain | `test.requo.app` fallback | No default | Set `EMAIL_DOMAIN` or `EMAIL_FROM_DEFAULT` |
-| Analytics | Vercel scripts rendered | None | `REQUO_ANALYTICS=vercel` |
+| Analytics | No scripts | No scripts | Not applicable (`REQUO_ANALYTICS` supports only `none`) |
 | Entitlement policy | Derived from billing | `full` without billing | `REQUO_ENTITLEMENT_POLICY=plans` |
 | CSP vendor origins | Always allowed | Conditional on integrations | `REQUO_CSP_*` extra origins |
 
 ## Migration steps
 
-1. Set an identity before rebuilding: at minimum `REQUO_PRODUCT_NAME` and
-   `REQUO_SUPPORT_EMAIL`, plus legal URLs if you use `REQUO_LEGAL_MODE=external`.
-   Identity in static pages and `NEXT_PUBLIC_*` values is baked at build time;
-   set `NEXT_PUBLIC_REQUO_PRODUCT_NAME` as well and rebuild once.
+1. Set an identity in the runtime environment (or mounted config file): at
+   minimum `REQUO_PRODUCT_NAME` and `REQUO_SUPPORT_EMAIL`, plus legal URLs if
+   you use `REQUO_LEGAL_MODE=external`. Branding, metadata, discovery files,
+   legal pages, browser public settings (`NEXT_PUBLIC_*`), and CSP origins are
+   resolved at runtime; no rebuild is required. Restart the process after
+   changing them.
 2. Run `npm run config:check`. Fix any field-level error before deploying. The
-   command prints a public brand fingerprint — record it so build/runtime drift
-   can be detected.
+   command prints a public brand fingerprint — record it so configuration drift
+   between environments can be detected.
 3. Apply migrations: `npm run db:migrate`. Migration `0050_embedding_metadata`
    adds two nullable columns; old rows keep `NULL` metadata and fall back to
    lexical retrieval until backfilled.

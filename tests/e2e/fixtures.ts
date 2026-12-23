@@ -24,7 +24,10 @@ export async function assignIsolatedTestClientIp(page: Page) {
 
   const octet = ((nextTestClientIp - 1) % 254) + 1;
   nextTestClientIp += 1;
-  await page.setExtraHTTPHeaders({ "x-forwarded-for": `192.0.2.${octet}` });
+  await page.setExtraHTTPHeaders({
+    "cf-connecting-ip": `192.0.2.${octet}`,
+    "x-forwarded-for": `192.0.2.${octet}`,
+  });
 }
 
 // The seed hardcodes the owner account, so a DEMO_OWNER_EMAIL/PASSWORD in

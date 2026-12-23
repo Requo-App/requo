@@ -10,7 +10,7 @@
  */
 
 import type { PlanTier } from "@/lib/plans/plans";
-import { PRO_TRIAL_DAYS } from "@/lib/plans/plans";
+import { getProTrialDays } from "@/lib/plans/plans";
 import {
   formatUsageLimitValue,
   getUsageLimit,
@@ -26,58 +26,67 @@ export type PlanCatalogEntry = {
 };
 
 /** Canonical trial copy shared by the pricing page, plan sheet, and docs. */
-export const proTrialSummary = `One-time ${PRO_TRIAL_DAYS}-day Pro trial, no card required`;
+export function getProTrialSummary(): string {
+  return `One-time ${getProTrialDays()}-day Pro trial, no card required`;
+}
 
-export const planCatalog: Record<PlanTier, PlanCatalogEntry> = {
-  free: {
-    id: "free",
-    label: "Free",
-    audience: "Solo owners",
-    description:
-      "Run the complete inquiry-to-payment workflow for one service business.",
-    highlights: [
-      "Complete inquiry → quote → invoice → payment workflow",
-      "Unlimited inquiries, quotes, invoices, and manual payments",
-      "About 10 AI quote drafts per month",
-      "20 Requo email sends per month",
-      "2 live services",
-      "Inquiry, quote, and invoice CSV, PDF, and PNG exports",
-      `One-time ${PRO_TRIAL_DAYS}-day Pro trial; no card required`,
-    ],
-  },
-  pro: {
-    id: "pro",
-    label: "Pro",
-    audience: "Solo owners who want more time back",
-    description:
-      "Save time with automatic follow-ups, more AI drafting, custom emails, and advanced insights.",
-    highlights: [
-      "Automatic follow-ups",
-      "Custom email templates and Requo branding removal",
-      "About 50 AI quote drafts per month",
-      "200 Requo email sends per month",
-      "10 live services",
-      "AI customer agent and workflow recipes",
-      "Advanced analytics and scheduled reports",
-    ],
-  },
-  business: {
-    id: "business",
-    label: "Business",
-    audience: "Small teams",
-    description:
-      "Give a small team shared access, roles, and higher limits.",
-    highlights: [
-      "Everything in Pro",
-      "Up to 5 members with roles",
-      "Audit log access and team analytics",
-      "About 165 AI quote drafts per month",
-      "500 Requo email sends per month",
-      "Unlimited live services",
-      "Up to 500 AI customer agent sessions per month",
-    ],
-  },
-};
+export function getPlanCatalog(): Record<PlanTier, PlanCatalogEntry> {
+  const trialDays = getProTrialDays();
+  return {
+    free: {
+      id: "free",
+      label: "Free",
+      audience: "Solo owners",
+      description:
+        "Run the complete inquiry-to-payment workflow for one service business.",
+      highlights: [
+        "Complete inquiry → quote → invoice → payment workflow",
+        "Unlimited inquiries, quotes, invoices, and manual payments",
+        "About 10 AI quote drafts per month",
+        "20 Requo email sends per month",
+        "2 live services",
+        "Inquiry, quote, and invoice CSV, PDF, and PNG exports",
+        `One-time ${trialDays}-day Pro trial; no card required`,
+      ],
+    },
+    pro: {
+      id: "pro",
+      label: "Pro",
+      audience: "Solo owners who want more time back",
+      description:
+        "Save time with automatic follow-ups, more AI drafting, custom emails, and advanced insights.",
+      highlights: [
+        "Automatic follow-ups",
+        "Custom email templates and Requo branding removal",
+        "About 50 AI quote drafts per month",
+        "200 Requo email sends per month",
+        "10 live services",
+        "AI customer agent and workflow recipes",
+        "Advanced analytics and scheduled reports",
+      ],
+    },
+    business: {
+      id: "business",
+      label: "Business",
+      audience: "Small teams",
+      description:
+        "Give a small team shared access, roles, and higher limits.",
+      highlights: [
+        "Everything in Pro",
+        "Up to 5 members with roles",
+        "Audit log access and team analytics",
+        "About 165 AI quote drafts per month",
+        "500 Requo email sends per month",
+        "Unlimited live services",
+        "Up to 500 AI customer agent sessions per month",
+      ],
+    },
+  };
+}
+
+/** Module-load fallback; runtime callers use the getters. */
+export const proTrialSummary = getProTrialSummary();
+export const planCatalog = getPlanCatalog();
 
 /** "Two months free" annual-billing promo copy. */
 export const annualBillingPromoCopy = "Two months free";
@@ -96,7 +105,7 @@ export const aiDraftingClarification =
   "AI drafting includes new drafts and revisions, so actual usage varies by the action performed.";
 
 /** Extractable pricing FAQs shared by the pricing page UI and its FAQ schema. */
-export const pricingFaqs = [
+const basePricingFaqs = [
   {
     question: "What does a Requo subscription cost?",
     answer:
@@ -143,6 +152,23 @@ export const pricingFaqs = [
       "The accepted quote converts into an invoice without retyping. You send it by email and record each manual payment until the invoice shows paid. Requo tracks payment status; it does not process cards.",
   },
 ] as const;
+
+export function getPricingFaqs() {
+  return basePricingFaqs.map((item) =>
+    item.question === "Is there a free trial?"
+      ? {
+          ...item,
+          answer: item.answer.replace(
+            "14-day",
+            `${getProTrialDays()}-day`,
+          ),
+        }
+      : item,
+  );
+}
+
+/** Module-load fallback; runtime callers use the getter. */
+export const pricingFaqs = getPricingFaqs();
 
 /* ── Pricing comparison ───────────────────────────────────────────────────── */
 

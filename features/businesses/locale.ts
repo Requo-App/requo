@@ -131,6 +131,24 @@ export function isSupportedBusinessCountryCode(value: string) {
   return countryOptionMap.has(normalizeBusinessCountryCode(value));
 }
 
+/**
+ * Best-effort country guess from browser language tags ("en-PH" → "PH").
+ * Used only as a preselect fallback when server geo-detection has no
+ * country; the first supported region in the list wins.
+ */
+export function detectBrowserCountryCode(
+  languages: readonly string[],
+): string | null {
+  for (const language of languages) {
+    const region = language.split("-").at(-1)?.trim().toUpperCase();
+    if (region && region.length === 2 && isSupportedBusinessCountryCode(region)) {
+      return region;
+    }
+  }
+
+  return null;
+}
+
 export function isSupportedBusinessCurrencyCode(value: string) {
   return currencyOptionMap.has(normalizeBusinessCurrencyCode(value));
 }

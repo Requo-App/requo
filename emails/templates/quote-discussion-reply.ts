@@ -38,7 +38,7 @@ export function renderQuoteDiscussionReplyEmail({
     "",
     "Replies to this email are not monitored. Use the quote link above to continue the discussion.",
     "",
-    `Sent by ${businessName} through Requo.`,
+    `Sent by ${businessName} through ${emailBrand.appName}.`,
   ].join("\n");
 
   const html = renderEmailLayout({

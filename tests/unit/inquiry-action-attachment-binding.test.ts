@@ -37,6 +37,7 @@ vi.mock("next/cache", () => ({
   updateTag: vi.fn(),
 }));
 vi.mock("next/navigation", () => ({ redirect: mocks.redirect }));
+vi.mock("next/server", () => ({ after: vi.fn() }));
 
 import { submitPublicInquiryAction } from "@/features/inquiries/actions-public";
 import { signInquiryAttachmentUploadToken } from "@/features/inquiries/attachment-tokens";

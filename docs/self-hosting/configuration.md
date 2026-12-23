@@ -5,12 +5,17 @@ JSON file. No application source edit is required to change a deployment
 decision. Secrets stay in environment variables; config files only reference
 them by name.
 
-> **Build once per deployment.** Identity values that appear in statically
-> generated pages or `NEXT_PUBLIC_*` variables are baked at build time.
-> Integration credentials and most runtime values are read at request time and
-> need only a process restart. Changing identity after a build requires a
-> rebuild. `npm run config:check` prints a public brand fingerprint so a build
-> can be compared with the runtime config.
+> **Runtime identity, build-time assets.** Product identity, legal pages,
+> metadata, `robots.txt`, `sitemap.xml`, `llms.txt`, browser public settings
+> (`NEXT_PUBLIC_*`), and security/CSP origins are resolved at process start
+> from the environment or mounted config file. Changing them needs a process
+> restart, not a rebuild. `GEO_COUNTRY_HEADER` remains build-time because the
+> `/pricing` cache `Vary` header is generated in `next.config.ts`, so set it
+> before building as well as at runtime. `npm run config:check` prints a public
+> brand fingerprint for comparing resolved configurations.
+>
+> Brand-font selection is not yet wired into the root layout; see
+> [branding](./branding.md#fonts).
 
 ## Precedence
 
@@ -31,10 +36,12 @@ npm run config:check   # validate, print a redacted summary and fingerprint
 npm run config:print   # print the redacted resolved configuration
 ```
 
-Invalid configuration fails with a field-level error at process start. Unknown
-keys fail by default; set `REQUO_CONFIG_STRICT=0` to warn and drop them. Secrets
-are never printed — `config:print` reports only whether a referenced key is
-configured.
+Invalid configuration fails validation with a field-level error when the app
+first resolves configuration (for example on the first request or job). Run
+`npm run config:check` before starting or deploying to validate eagerly; it
+also prints a redacted summary and fingerprint. Unknown keys fail by default;
+set `REQUO_CONFIG_STRICT=0` to silently drop them. Secrets are never printed —
+`config:print` reports only whether a referenced key is configured.
 
 ## Sections
 
@@ -49,15 +56,15 @@ configured.
 | `REQUO_SUPPORT_EMAIL`, `REQUO_PRIVACY_EMAIL`, `REQUO_SECURITY_EMAIL` | `@requo.app` | Contact and `security.txt` |
 | `REQUO_HELP_CENTER_URL` | `https://docs.requo.app` | Docs link; `none` hides it |
 | `REQUO_SOCIAL_LINKS` | five URLs (JSON array) | Organization `sameAs`, footer |
-| `REQUO_DOMAIN` | `https://requo.app` | Canonical domain |
+| `REQUO_DOMAIN` | `https://requo.app` | Canonical domain (self-hosted allows `http` or `https`; Cloud requires `https`) |
 | `REQUO_LOGO_URL`, `REQUO_LOGO_MODE` | built-in glyph | Brand mark (`glyph`/`image`/`none`) |
 | `REQUO_ICON_URL`, `REQUO_OG_IMAGE_URL` | generated | Metadata icons/OG |
-| `REQUO_BRAND_FONT` | `apfel` | Build-time font; use `none` for fallback stack |
+| `REQUO_BRAND_FONT` | `apfel` | Not wired into the layout yet; currently bundled ApfelGrotezk |
 | `REQUO_LEGAL_MODE` | `requo` | `requo` / `generic` / `external` |
 | `REQUO_TERMS_URL`, `REQUO_PRIVACY_URL`, `REQUO_DPA_URL`, `REQUO_SECURITY_URL` | unset | External legal documents |
 | `REQUO_LEGAL_ADDRESS`, `REQUO_LEGAL_COUNTRY`, `REQUO_GOVERNING_LAW`, `REQUO_VENUE`, `REQUO_LEGAL_EFFECTIVE_DATE` | current | Legal pages |
+| `REQUO_HOSTING_PROVIDER`, `REQUO_STORAGE_PROVIDER`, `REQUO_PAYMENT_PROVIDER` | current providers | Legal/security page provider labels |
 | `REQUO_SUBPROCESSORS` | Requo's list (JSON) | Subprocessor table |
-| `NEXT_PUBLIC_REQUO_PRODUCT_NAME` | `Requo` | Build-time client brand fallback |
 
 **Self-hosted defaults** are neutral: product name `Service Hub`, support at
 `example.com`, no social links, no brand glyph, `legalMode: external`. Set at
@@ -73,8 +80,9 @@ pages.
 | `REQUO_BILLING_ENABLED` | `true` | `false` | Pricing/checkout UI |
 | `REQUO_AI_ENABLED` | `true` | `true` | AI surfaces |
 | `REQUO_IMPORTER_EXTRACTION_ENABLED` | `true` | `true` | AI-assisted import |
-| `REQUO_ANALYTICS` | `vercel` | `none` | Vercel analytics/speed insights |
+| `REQUO_ANALYTICS` | `none` | `none` | Only `none` is supported; no analytics scripts render |
 | `REQUO_LEGAL_MODE` | `requo` | `external` | Legal page behavior |
+| `REQUO_SIGNUP_MODE` | `open` | `invite-only` | `open`, `invite-only`, or `closed`. The first self-hosted account is always admitted as admin. |
 
 See [marketing](./marketing.md) and [legal](./legal.md) for the route matrix.
 
@@ -89,7 +97,7 @@ mode keeps working unchanged.
 
 | Env | Default | Purpose |
 | --- | --- | --- |
-| `REQUO_TRIAL_DAYS` / `NEXT_PUBLIC_REQUO_TRIAL_DAYS` | `14` | Pro trial length |
+| `REQUO_TRIAL_DAYS` | `14` | Pro trial length |
 | `REQUO_PLAN_LIMITS` | current limits (JSON) | Per-tier overrides |
 | `REQUO_ENTITLEMENT_POLICY` | billing-derived | `full` or `plans` |
 
@@ -110,12 +118,22 @@ effect on entitlements in `full` mode.
 | `REQUO_CSP_SCRIPT_SRC` | empty | Extra script origins (https only) |
 | `REQUO_CSP_CONNECT_SRC` | empty | Extra connect origins (https/wss) |
 | `REQUO_CSP_FRAME_SRC`, `REQUO_CSP_STYLE_SRC`, `REQUO_CSP_IMG_SRC` | empty | Extra origins |
+| `REQUO_HSTS_INCLUDE_SUBDOMAINS` | empty | Set `true` on self-hosted to add `includeSubDomains; preload` to HSTS; Cloud always sends the strict header |
+| `REQUO_BROWSER_WS_ENDPOINT` | empty | Optional `ws://` or `wss://` Playwright browser-server endpoint for Node PDF/PNG exports (Compose `--profile browser` uses `ws://browser:3000/`). When unset, the slim image returns a printable unavailable response; local development falls back to installed Chromium. |
 | `AUTH_SOCIAL_PROVIDERS` | `google` if keys set | Social login buttons |
-| `INNGEST_APP_ID` | `requo` | Isolate installs sharing an Inngest account |
-| `INNGEST_BASE_URL` | provider default | Self-hosted Inngest server |
+| `REQUO_JOBS_DRIVER` | `postgres` self-hosted, `inngest` Cloud | Background jobs driver: built-in PostgreSQL worker or Inngest |
+| `REQUO_JOBS_WORKER_IN_APP` | `1` | Set `0` to disable the in-app PostgreSQL worker when running dedicated worker containers |
+| `INNGEST_APP_ID` | `requo` | Cloud / Inngest driver only: isolate installs sharing an Inngest account |
+| `INNGEST_BASE_URL` | provider default | Cloud / Inngest driver only: Inngest server URL (self-hosted allows `http` or `https`; Cloud requires `https`) |
+| `INNGEST_EVENT_KEY`, `INNGEST_SIGNING_KEY` | empty | Cloud / Inngest driver only: Inngest credentials. Not required for the built-in PostgreSQL worker |
 
 CSP origins must be absolute `https:` (or `wss:` for connect). Wildcards,
-`data:` and `unsafe-eval` are rejected. See
+`data:` and `unsafe-eval` are rejected. The policy and HSTS header are built
+per request in `proxy.ts` from runtime environment values, so changing origins
+or HSTS options needs a process restart rather than a rebuild. HSTS is omitted
+outside production; self-hosted sends `max-age=63072000` unless
+`REQUO_HSTS_INCLUDE_SUBDOMAINS=true` opts in, while Cloud sends
+`includeSubDomains; preload`. See
 [operations](./operations.md) for cron, cache, and health details.
 
 ## Config file example

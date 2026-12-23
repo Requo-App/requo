@@ -44,7 +44,7 @@ const statusFilterOptions: { label: string; value: QuoteStatus | "all" }[] = [
   { label: "Draft", value: "draft" },
   { label: "Sent", value: "sent" },
   { label: "Accepted", value: "accepted" },
-  { label: "Rejected", value: "rejected" },
+  { label: "Declined", value: "rejected" },
   { label: "Expired", value: "expired" },
   { label: "Voided", value: "voided" },
 ];

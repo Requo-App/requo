@@ -110,6 +110,18 @@ export function AssistantChat({
         ? null
         : "Thinking";
 
+  // A turn that ends on an unanswered user message (stream errored
+  // before any content, empty error message, or error state cleared
+  // by a remount) must not fail silently — surface the same retry
+  // affordance the live error state uses.
+  const errorMessage = limitMessage
+    ? null
+    : error?.message.trim()
+      ? error.message
+      : !isLoading && lastBlock?.kind === "user"
+        ? "The assistant didn't respond. Please try again."
+        : null;
+
   const transcriptKey = useMemo(() => {
     const lastText =
       lastBlock?.kind === "assistant"
@@ -254,7 +266,7 @@ export function AssistantChat({
             <AssistantChatExtras
               businessId={businessId}
               businessSlug={businessSlug}
-              errorMessage={error && !limitMessage ? error.message : null}
+              errorMessage={errorMessage}
               limitMessage={limitMessage}
               onRetry={() => void regenerate()}
               plan={plan}

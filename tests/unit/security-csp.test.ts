@@ -5,6 +5,7 @@ import {
   getContentSecurityPolicyHeader,
   type CspOptions,
 } from "@/lib/security/csp";
+import { getRequestContentSecurityPolicyHeader } from "@/lib/security/request-csp";
 
 const production: CspOptions = {
   isProduction: true,
@@ -195,5 +196,52 @@ describe("content security policy", () => {
 
   it("serializes one line so the header cannot be split", () => {
     expect(buildContentSecurityPolicy(production)).not.toMatch(/[\r\n]/);
+  });
+});
+
+describe("per-request content security policy", () => {
+  it("derives origins from the runtime environment on every call", () => {
+    const first = getRequestContentSecurityPolicyHeader({
+      NODE_ENV: "production",
+      REQUO_STORAGE_DRIVER: "s3",
+      S3_BUCKET: "uploads",
+      S3_REGION: "us-east-1",
+      REQUO_CSP_CONNECT_SRC: "https://api.example.com",
+      NEXT_PUBLIC_SENTRY_DSN: "https://key@o1.ingest.sentry.io/1",
+      NEXT_PUBLIC_TURNSTILE_SITE_KEY: "site-key",
+    } as NodeJS.ProcessEnv);
+    expect(first.key).toBe("Content-Security-Policy");
+    expect(directive(first.value, "connect-src")).toContain(
+      "https://api.example.com",
+    );
+    expect(directive(first.value, "connect-src")).toContain(
+      "https://uploads.s3.us-east-1.amazonaws.com",
+    );
+    expect(directive(first.value, "script-src")).toContain(
+      "https://challenges.cloudflare.com",
+    );
+
+    const second = getRequestContentSecurityPolicyHeader({
+      NODE_ENV: "production",
+      REQUO_STORAGE_DRIVER: "supabase",
+      NEXT_PUBLIC_SUPABASE_URL: "https://other.supabase.co",
+    } as NodeJS.ProcessEnv);
+    expect(directive(second.value, "connect-src")).toContain(
+      "wss://other.supabase.co",
+    );
+    expect(directive(second.value, "connect-src")).not.toContain(
+      "api.example.com",
+    );
+    expect(second.value).not.toContain("challenges.cloudflare.com");
+  });
+
+  it("does not add Supabase origins for local storage", () => {
+    const header = getRequestContentSecurityPolicyHeader({
+      NODE_ENV: "production",
+      REQUO_STORAGE_DRIVER: "local",
+      REQUO_REALTIME_DRIVER: "none",
+      NEXT_PUBLIC_SUPABASE_URL: "https://should-not-appear.supabase.co",
+    } as NodeJS.ProcessEnv);
+    expect(header.value).not.toContain("should-not-appear");
   });
 });
