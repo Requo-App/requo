@@ -16,10 +16,10 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import type { PlanTier } from "@/lib/plans/plans";
-import { planCatalog } from "@/lib/plans/catalog";
+import { getPlanCatalog } from "@/lib/plans/catalog";
 
 function getPlanLabel(plan: PlanTier): string {
-  return planCatalog[plan].label;
+  return getPlanCatalog()[plan].label;
 }
 
 export function UpgradeSuccessModal() {
@@ -70,7 +70,7 @@ export function UpgradeSuccessModal() {
     router.refresh();
   }
 
-  const features = planCatalog[plan].highlights;
+  const features = getPlanCatalog()[plan].highlights;
   const label = getPlanLabel(plan);
 
   return (

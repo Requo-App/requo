@@ -1,65 +1,10 @@
-import withBundleAnalyzer from "@next/bundle-analyzer";
 import type { NextConfig } from "next";
 
-import { getContentSecurityPolicyHeader } from "./lib/security/csp";
+import { resolveGeoCountryHeader } from "./lib/billing/geo-header.mjs";
 
 const isProduction = process.env.NODE_ENV === "production";
+const isCloudflareBuild = process.env.NEXT_CF_BUILD === "1";
 
-function envValue(name: string) {
-  return process.env[name]?.trim() || undefined;
-}
-
-// A browser upload can go directly to S3, so the CSP needs the origin of the
-// presigned POST URL. Custom endpoints may use path-style or virtual-host
-// addressing; allow both derived forms.
-function getS3UploadUrls() {
-  const endpoint = envValue("S3_ENDPOINT");
-  const bucket = envValue("S3_BUCKET");
-  const region = envValue("S3_REGION");
-  const urls: string[] = [];
-
-  if (endpoint) {
-    urls.push(endpoint);
-  }
-
-  if (bucket) {
-    if (!endpoint) {
-      const regionSuffix = region && region !== "auto" ? `.${region}` : "";
-      urls.push(`https://${bucket}.s3${regionSuffix}.amazonaws.com`);
-
-      if (region && region !== "auto") {
-        // S3_FORCE_PATH_STYLE puts the bucket in the path instead of the host.
-        urls.push(`https://s3.${region}.amazonaws.com`);
-      }
-    } else {
-      try {
-        const url = new URL(endpoint);
-
-        if (!url.hostname.startsWith(`${bucket}.`)) {
-          urls.push(`${url.protocol}//${bucket}.${url.host}`);
-        }
-      } catch {
-        // The adapter reports an invalid endpoint; CSP ignores malformed URLs.
-      }
-    }
-  }
-
-  return urls;
-}
-
-// Only advertise Supabase origins when this deployment actually uses them.
-// A local/S3 install with Realtime disabled should not ship a dead origin in
-// its Content Security Policy.
-const storageDriver =
-  envValue("REQUO_STORAGE_DRIVER") ??
-  (envValue("NEXT_PUBLIC_SUPABASE_URL") ? "supabase" : "local");
-const realtimeDriver =
-  envValue("REQUO_REALTIME_DRIVER") ??
-  (envValue("SUPABASE_JWT_SECRET") ? "supabase" : "none");
-const supabaseCspUrl =
-  storageDriver === "supabase" || realtimeDriver === "supabase"
-    ? envValue("NEXT_PUBLIC_SUPABASE_URL")
-    : undefined;
 // The instant-navigation testing API is for dedicated end-to-end test builds
 // only. `next dev` exposes it automatically; a production build must opt in
 // explicitly. Never set this for a user-facing deployment.
@@ -93,51 +38,7 @@ const devOnlyExperimental = isProduction
       instantInsights: { validationLevel: "manual-warning" },
     } satisfies NextConfig["experimental"]);
 
-// Operator-supplied CSP origins. Only absolute https origins (wss for connect)
-// are accepted; wildcard/data:/unsafe-eval additions are rejected.
-function cspOrigins(name: string, allowedProtocols: string[]): string[] {
-  const raw = process.env[name]?.trim();
-  if (!raw) return [];
-  const values = raw.startsWith("[")
-    ? (JSON.parse(raw) as unknown)
-    : raw.split(",").map((item) => item.trim());
-  if (!Array.isArray(values)) {
-    throw new Error(`${name} must be a comma-separated list or JSON array of origins.`);
-  }
-  return values.filter((value): value is string => {
-    if (typeof value !== "string") return false;
-    if (value.includes("*") || value.includes("data:") || value.includes("unsafe-eval")) {
-      throw new Error(`${name}: invalid origin "${value}".`);
-    }
-    try {
-      const url = new URL(value);
-      return allowedProtocols.includes(url.protocol);
-    } catch {
-      throw new Error(`${name}: invalid origin "${value}".`);
-    }
-  });
-}
-
-// Enforced after the report-only pass. New directives and third-party
-// integrations must be observed report-only first; see
-// `docs/security/SECURITY.md` before changing the policy.
-const contentSecurityPolicy = getContentSecurityPolicyHeader("enforce", {
-  extra: {
-    connectSrc: cspOrigins("REQUO_CSP_CONNECT_SRC", ["https:", "wss:"]),
-    frameSrc: cspOrigins("REQUO_CSP_FRAME_SRC", ["https:"]),
-    imgSrc: cspOrigins("REQUO_CSP_IMG_SRC", ["https:"]),
-    scriptSrc: cspOrigins("REQUO_CSP_SCRIPT_SRC", ["https:"]),
-    styleSrc: cspOrigins("REQUO_CSP_STYLE_SRC", ["https:"]),
-  },
-  isProduction,
-  sentryDsn: process.env.NEXT_PUBLIC_SENTRY_DSN,
-  storageUploadUrls: storageDriver === "s3" ? getS3UploadUrls() : undefined,
-  supabaseUrl: supabaseCspUrl,
-  turnstileSiteKey: process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY,
-});
-
 const baselineSecurityHeaders = [
-  contentSecurityPolicy,
   {
     key: "Cross-Origin-Opener-Policy",
     value: "same-origin",
@@ -147,14 +48,6 @@ const baselineSecurityHeaders = [
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "X-Frame-Options", value: "DENY" },
   { key: "X-Permitted-Cross-Domain-Policies", value: "none" },
-  ...(isProduction
-    ? [
-        {
-          key: "Strict-Transport-Security",
-          value: "max-age=63072000; includeSubDomains; preload",
-        },
-      ]
-    : []),
 ] satisfies Array<{ key: string; value: string }>;
 
 const sensitiveNoStoreHeaders = [
@@ -200,6 +93,9 @@ const agentDiscoveryHeaders = [
 ] satisfies Array<{ key: string; value: string }>;
 
 const nextConfig: NextConfig = {
+  // The self-hosted Docker image runs `.next/standalone/server.js` with traced
+  // production dependencies only. Cloudflare builds stay with OpenNext.
+  ...(isCloudflareBuild ? {} : { output: "standalone" as const }),
   // Do not advertise the framework in every response.
   poweredByHeader: false,
   // Skip type-checking during `next build` — types are validated separately
@@ -219,23 +115,25 @@ const nextConfig: NextConfig = {
   // the s3/local drivers (and @aws-sdk/client-s3) are dead weight in the
   // single-file OpenNext handler. NEXT_CF_BUILD=1 aliases their specifiers
   // to throwing stubs; unset (Node/hosting/self-host) resolves the real drivers.
+  // Workers PDF/PNG export uses the BROWSER binding, so point the Node PDF
+  // module at its Cloudflare-only counterpart too: keeping Playwright out of
+  // the server graph stops OpenNext from bundling playwright-core (whose
+  // chromium-bidi imports break its esbuild pass).
   turbopack: {
-    resolveAlias:
-      process.env.NEXT_CF_BUILD === "1"
-        ? {
-            "@/lib/storage/local": "./lib/storage/cf-stub.ts",
-            "@/lib/storage/s3": "./lib/storage/cf-stub.ts",
-          }
-        : {},
+    resolveAlias: isCloudflareBuild
+      ? {
+          "@/lib/storage/local": "./lib/storage/cf-stub.ts",
+          "@/lib/storage/s3": "./lib/storage/cf-stub.ts",
+          "@/lib/pdf/html-to-image": "./lib/pdf/html-to-image-cf.ts",
+        }
+      : {},
   },
   // Playwright drives PDF/PNG export on Node runtimes only; keep it (and its
-  // chromium-bidi transitives) out of every bundle, Workers included. The
-  // Workers export path will use Browser Rendering instead.
-  serverExternalPackages: [
-    "@playwright/test",
-    "playwright-core",
-    "chromium-bidi",
-  ],
+  // chromium-bidi transitives) out of Workers builds. The Workers export path
+  // uses Browser Rendering instead.
+  serverExternalPackages: isCloudflareBuild
+    ? []
+    : ["@playwright/test", "playwright-core", "chromium-bidi"],
   // Partial Prefetching: each visible <Link> prefetches its destination's
   // App Shell (static + cached content) instead of a full per-link render.
   // <Link prefetch={true}> additionally resolves per-link runtime data
@@ -504,7 +402,8 @@ const nextConfig: NextConfig = {
           },
           {
             key: "Vary",
-            value: "Accept-Encoding, cf-ipcountry",
+            // Build-time header list: set GEO_COUNTRY_HEADER before `next build`.
+            value: `Accept-Encoding, ${resolveGeoCountryHeader()}`,
           },
         ],
       },
@@ -519,14 +418,15 @@ const nextConfig: NextConfig = {
         ],
       },
       {
+        // Quote links carry customer data and a bearer-style token in the
+        // path. Keep them out of shared caches; each request renders fresh.
         source: "/quote/:path*",
         headers: [
           {
             key: "Cache-Control",
-            value: "public, s-maxage=60, stale-while-revalidate=300",
+            value: "private, no-store, max-age=0",
           },
           { key: "Referrer-Policy", value: "no-referrer" },
-          { key: "Vary", value: "Accept-Encoding" },
         ],
       },
       {
@@ -567,6 +467,13 @@ const nextConfig: NextConfig = {
   },
 };
 
-export default withBundleAnalyzer({ enabled: process.env.ANALYZE === "true" })(
-  nextConfig,
-);
+// Loaded lazily so production installs (`npm ci --omit=dev`) can start
+// without the dev-only analyzer package installed.
+export default async function config(): Promise<NextConfig> {
+  if (process.env.ANALYZE !== "true") {
+    return nextConfig;
+  }
+
+  const { default: withBundleAnalyzer } = await import("@next/bundle-analyzer");
+  return withBundleAnalyzer({ enabled: true })(nextConfig);
+}

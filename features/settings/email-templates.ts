@@ -60,6 +60,11 @@ export type {
 } from "./email-templates-types";
 export {
   emailBlockTypes,
+  emailTemplateSampleItems,
+  formatEmailTemplateSampleMoney,
+  getEmailTemplateSampleItemsForBusinessType,
+  getInvoiceEmailSampleMergeValues,
+  getQuoteEmailSampleMergeValues,
   invoiceEmailMergeTags,
   invoiceEmailSampleMergeValues,
   quoteEmailMergeTags,

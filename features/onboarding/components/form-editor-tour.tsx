@@ -7,6 +7,7 @@ import {
   TourModal,
   type TourModalStep,
 } from "@/features/onboarding/components/tour-modal";
+import { getFormEditorTourStorageKey } from "@/features/onboarding/tour-keys";
 
 /* -------------------------------------------------------------------------- */
 /*  Preview components                                                        */
@@ -105,12 +106,19 @@ const tourSteps: TourModalStep[] = [
   },
 ];
 
-export function FormEditorTour({ show }: { show: boolean }) {
+export function FormEditorTour({
+  businessId,
+  show,
+}: {
+  businessId: string;
+  show: boolean;
+}) {
   return (
     <TourModal
       onComplete={completeFormEditorTourAction}
       show={show}
       steps={tourSteps}
+      storageKey={getFormEditorTourStorageKey(businessId)}
     />
   );
 }

@@ -9,7 +9,7 @@ import { aiRoutingEvents, aiTokenLogs } from "@/lib/db/schema";
 // Token Log Cleanup — deletes ai_token_logs and ai_routing_events entries
 // older than 90 days
 //
-// Runs daily via the wrangler cron trigger at /api/cron/token-log-cleanup. Deletes in
+// Runs daily through the Inngest `cron-token-log-cleanup` function. Deletes in
 // batches of 1000 rows per execution to avoid long-running transactions.
 // ---------------------------------------------------------------------------
 

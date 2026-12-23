@@ -6,6 +6,7 @@ import {
   ArrowLeft,
 } from "lucide-react";
 
+import { useBrand } from "@/components/providers/brand-provider";
 import { Button } from "@/components/ui/button";
 import {
   ResponsiveOverlayBody,
@@ -25,6 +26,8 @@ export function SendQuotePreviewStep({
   customerName: string;
   onBack: () => void;
 }) {
+  const { productName } = useBrand();
+
   return (
             <>
               <ResponsiveOverlayHeader>
@@ -66,7 +69,7 @@ export function SendQuotePreviewStep({
                     {previewData.showWatermark ? (
                       <div className="relative flex justify-end px-4 py-3">
                         <div className="flex items-center gap-2 rounded-full border border-border/70 bg-muted px-3 py-1.5 text-xs font-semibold text-foreground">
-                          Made with Requo
+                          Made with {productName}
                         </div>
                       </div>
                     ) : null}

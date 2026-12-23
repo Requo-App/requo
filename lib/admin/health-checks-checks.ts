@@ -14,6 +14,8 @@ import {
   maskUrl,
   timed,
 } from "./health-checks-env";
+import { getJobsDriver, isJobsWorkerInAppEnabled } from "@/lib/deployment";
+
 export async function checkEnvironment(): Promise<AdminHealthCheckResult> {
   const required = ["DATABASE_URL", "BETTER_AUTH_SECRET", "BETTER_AUTH_URL"];
   const missing = required.filter((key) => !getEnv(key));
@@ -357,6 +359,17 @@ export async function checkRedis(): Promise<AdminHealthCheckResult> {
 }
 
 export async function checkInngest(): Promise<AdminHealthCheckResult> {
+  if (getJobsDriver() === "postgres") {
+    return {
+      name: "Jobs worker",
+      status: "pass",
+      message: isJobsWorkerInAppEnabled()
+        ? "PostgreSQL worker (in-app)"
+        : "PostgreSQL worker (separate containers)",
+      category: "jobs",
+    };
+  }
+
   if (isInngestDevMode()) {
     return {
       name: "Inngest",
@@ -379,7 +392,7 @@ export async function checkInngest(): Promise<AdminHealthCheckResult> {
     name: "Inngest",
     status: "warn",
     message: "Not configured",
-    hint: "Set INNGEST_DEV=1 for local dev or cloud keys for production.",
+    hint: "Set INNGEST_DEV=1 for local dev or cloud keys for production, or use REQUO_JOBS_DRIVER=postgres.",
     category: "jobs",
   };
 }

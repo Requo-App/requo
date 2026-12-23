@@ -44,7 +44,11 @@ export async function QuoteScopeEditorRegion({
       <div className="grid gap-3">
         {requiredKinds.map((kind) => (
           byKind.get(kind)?.state === "waived" ? (
-            <section className="rounded-xl border border-border/70 p-4" key={kind}>
+            <section
+              className="scroll-mt-24 rounded-xl border border-border/70 p-4"
+              id={`quote-scope-${kind}`}
+              key={kind}
+            >
               <div className="flex items-center justify-between gap-3">
                 <h3 className="text-sm font-semibold">{kind.replaceAll("_", " ")}</h3>
                 <p className="text-xs text-muted-foreground">Waived</p>

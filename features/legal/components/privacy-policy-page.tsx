@@ -1,6 +1,6 @@
 import Link from "next/link";
 
-import { legalConfig } from "@/features/legal/config";
+import { getLegalConfig } from "@/features/legal/config";
 import {
   LegalDocumentPage,
   type LegalDocumentSection,
@@ -9,7 +9,9 @@ import {
   LegalSubheading,
 } from "@/features/legal/components/legal-document-page";
 
-const privacySections: LegalDocumentSection[] = [
+function buildPrivacySections(): LegalDocumentSection[] {
+  const legalConfig = getLegalConfig();
+  return [
   {
     id: "introduction",
     legacyIds: ["scope"],
@@ -359,9 +361,13 @@ const privacySections: LegalDocumentSection[] = [
       </>
     ),
   },
-];
+  ];
+}
 
 export function PrivacyPolicyPage() {
+  const legalConfig = getLegalConfig();
+  const privacySections = buildPrivacySections();
+
   return (
     <LegalDocumentPage
       content={privacySections}

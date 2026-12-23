@@ -2,13 +2,15 @@
 /** Terms of Service document sections (content data for LegalDocumentPage). */
 import Link from "next/link";
 
-import { legalConfig } from "@/features/legal/config";
+import { getLegalConfig } from "@/features/legal/config";
 import {
   type LegalDocumentSection,
   LegalParagraph,
 } from "@/features/legal/components/legal-document-page";
 
-export const termsSectionsPart2: LegalDocumentSection[] = [
+export function getTermsSectionsPart2(): LegalDocumentSection[] {
+  const legalConfig = getLegalConfig();
+  return [
   {
     id: "user-content",
     legacyIds: ["public-pages"],
@@ -162,4 +164,5 @@ export const termsSectionsPart2: LegalDocumentSection[] = [
       </>
     ),
   },
-];
+  ];
+}

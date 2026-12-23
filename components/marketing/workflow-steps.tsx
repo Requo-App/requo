@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRight, CheckCircle2, Pause, Play } from "lucide-react";
+import { Pause, Play } from "lucide-react";
 import {
   useCallback,
   useEffect,
@@ -10,14 +10,7 @@ import {
   type KeyboardEvent,
 } from "react";
 
-import {
-  MarketingFeatureMock,
-  MarketingMockFrame,
-} from "@/components/marketing/marketing-feature-mocks";
-import {
-  MockBadge,
-  MockButton,
-} from "@/components/marketing/marketing-mock-primitives";
+import { WorkflowStepPreview } from "@/components/marketing/workflow-previews";
 import { usePageVisible } from "@/hooks/use-page-visible";
 import { usePrefersReducedMotion } from "@/hooks/use-prefers-reduced-motion";
 import { cn } from "@/lib/utils";
@@ -55,54 +48,6 @@ const steps = [
   },
 ] as const;
 
-function AcceptedPreview() {
-  return (
-    <MarketingMockFrame
-      action={<MockBadge label="Accepted" tone="success" />}
-      compact
-      flush
-      title="Quote Q-1048"
-    >
-      <div className="flex min-h-0 flex-1 flex-col justify-center gap-3 p-4">
-        <div className="flex items-center gap-3 rounded-lg bg-accent/60 px-3 py-3">
-          <span className="flex size-8 shrink-0 items-center justify-center rounded-lg border border-border/60 bg-card text-primary">
-            <CheckCircle2 aria-hidden="true" className="size-4" />
-          </span>
-          <div className="min-w-0">
-            <p className="truncate text-sm leading-5 font-semibold tracking-tight text-foreground">
-              Sarah accepted your quote
-            </p>
-            <p className="mt-0.5 truncate text-xs leading-4 text-muted-foreground">
-              Kitchen remodel · Today
-            </p>
-          </div>
-        </div>
-
-        <div className="flex items-baseline justify-between gap-3 border-t border-border/60 pt-3">
-          <p className="text-[0.6875rem] leading-4 font-medium tracking-[0.12em] text-muted-foreground uppercase">
-            Quote total
-          </p>
-          <p className="font-mono text-base leading-5 font-semibold tabular-nums tracking-tight text-foreground">
-            $8,220
-          </p>
-        </div>
-
-        <div className="flex justify-end">
-          <MockButton icon={ArrowRight}>View quote</MockButton>
-        </div>
-      </div>
-    </MarketingMockFrame>
-  );
-}
-
-function StepPreview({ step }: { step: (typeof steps)[number] }) {
-  if (step.preview === "accepted") {
-    return <AcceptedPreview />;
-  }
-
-  return <MarketingFeatureMock compact featureId={step.preview} />;
-}
-
 /**
  * "How it works" tour: the four-step journey is a vertical tab list beside a
  * fixed-height product stage.
@@ -120,8 +65,10 @@ function StepPreview({ step }: { step: (typeof steps)[number] }) {
  *   that does not depend on hover (WCAG 2.2.2).
  * - Reduced motion keeps the manual tour: no cycle, no crossfade, and the
  *   active rail settled full.
- * - The stage renders all four mocks in place and crossfades between them, so
- *   every step keeps the same height; the mocks themselves are decorative.
+ * - The stage renders all four layered illustration scenes in place and
+ *   crossfades between them, so every step keeps the same height; only the
+ *   active step's scene plays while the tour is cycling, and the previews are
+ *   decorative.
  * - Every description reserves the tallest copy's three-line height, so
  *   advancing the tour never changes the tab list height.
  */
@@ -367,7 +314,10 @@ export function WorkflowSteps() {
                 data-workflow-preview={isActive ? "active" : "inactive"}
                 key={step.label}
               >
-                <StepPreview step={step} />
+                <WorkflowStepPreview
+                  playing={isActive && cycling}
+                  preview={step.preview}
+                />
               </div>
             );
           })}

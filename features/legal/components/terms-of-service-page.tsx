@@ -1,12 +1,14 @@
-import { legalConfig } from "@/features/legal/config";
+import { getLegalConfig } from "@/features/legal/config";
 import { LegalDocumentPage } from "@/features/legal/components/legal-document-page";
 
-import { termsSections } from "./terms-of-service-sections";
+import { getTermsSections } from "./terms-of-service-sections";
 
 export function TermsOfServicePage() {
+  const legalConfig = getLegalConfig();
+
   return (
     <LegalDocumentPage
-      content={termsSections}
+      content={getTermsSections()}
       effectiveDate={legalConfig.effectiveDate}
       title="Terms of Service"
     />

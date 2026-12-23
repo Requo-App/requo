@@ -139,7 +139,7 @@ export function BusinessQuoteSettingsForm({
           message="You have unsaved quote settings."
           onCancel={handleCancelChanges}
           state={floatingActionsState}
-          submitLabel="Save"
+          submitLabel="Save settings"
           submitPendingLabel="Saving..."
           visible={shouldRenderFloatingActions}
         />

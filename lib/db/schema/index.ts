@@ -32,3 +32,4 @@ export * from "./compliance";
 export * from "./invoices";
 export * from "./payment-schedules";
 export * from "./scope-blocks";
+export * from "./jobs";

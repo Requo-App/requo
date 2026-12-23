@@ -82,12 +82,13 @@ behavior or architectural fact changes.
 
 Keep only files whose tools require a fixed root location at the repository
 root: `next.config.ts`, `proxy.ts`, `tsconfig.json`, `postcss.config.mjs`,
-`vercel.json`, `components.json`, `docker-compose.yml`, and
+`components.json`, `docker-compose.yml`, `Dockerfile`, and
 `skills-lock.json` (the skills CLI hardcodes its lock file there). Other
 tool configuration lives in `config/` and `package.json` passes the explicit
 path: `eslint --config`, `vitest --config`, `playwright --config`, and
-`drizzle-kit --config`. Test-only helpers live with their tests; development
-Dockerfiles live under `docker/`.
+`drizzle-kit --config`. Test-only helpers live with their tests; the
+self-hosted production image is the root `Dockerfile`, while
+`docker-compose.yml` provides local development services.
 
 Editor integrations do not use the `package.json` lint script, and ESLint does
 not automatically discover `config/eslint.config.mjs` for application files.

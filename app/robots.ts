@@ -1,4 +1,5 @@
 import type { MetadataRoute } from "next";
+import { connection } from "next/server";
 
 import {
   PRIVATE_ROUTE_PREFIXES,
@@ -6,7 +7,9 @@ import {
 } from "@/lib/seo/route-registry";
 import { absoluteUrl, getSiteOrigin } from "@/lib/seo/site";
 
-export default function robots(): MetadataRoute.Robots {
+export default async function robots(): Promise<MetadataRoute.Robots> {
+  await connection();
+
   return {
     host: getSiteOrigin(),
     rules: [

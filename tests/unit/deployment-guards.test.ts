@@ -1,5 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
 
+vi.mock("next/server", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("next/server")>()),
+  connection: vi.fn().mockResolvedValue(undefined),
+}));
+
 /**
  * Verifies server-side self-hosted enforcement, not just the environment
  * parser. The deployment helper is replaced for the whole module graph so

@@ -13,6 +13,7 @@
 import { headers } from "next/headers";
 
 import type { BillingCurrency } from "@/lib/billing/types";
+import { resolveGeoCountryHeader } from "@/lib/billing/geo-header.mjs";
 
 /** Countries mapped to a non-USD fixed pricing currency. */
 export const countryToBillingCurrency: Readonly<
@@ -101,27 +102,10 @@ export function getDisplayCurrencyForCountry(
   return "USD";
 }
 
-function getCountryHeaderNames() {
-  const configured = process.env.GEO_COUNTRY_HEADER?.trim();
-  const defaults = ["cf-ipcountry"];
-
-  return configured
-    ? [configured]
-    : defaults;
-}
-
 function readCountryHeader(
   headerStore: Awaited<ReturnType<typeof headers>>,
 ): string | null {
-  for (const name of getCountryHeaderNames()) {
-    const value = headerStore.get(name)?.trim();
-
-    if (value) {
-      return value;
-    }
-  }
-
-  return null;
+  return headerStore.get(resolveGeoCountryHeader())?.trim() || null;
 }
 
 /** Reads the configured geo header and returns the matching display currency. */

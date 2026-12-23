@@ -2,6 +2,8 @@
 
 /** Public revision-request and owner revise actions. */
 
+import { after } from "next/server";
+
 import {
   getValidationActionState,
 } from "@/lib/action-state";
@@ -94,15 +96,17 @@ export async function requestQuoteRevisionAction(
     );
 
     if (result.notifyPushOnQuoteResponse) {
-      void sendPushQuoteResponseEvent({
-        businessId: result.businessId,
-        businessSlug: result.businessSlug,
-        quoteId: result.quoteId,
-        quoteNumber: result.quoteNumber,
-        customerName: result.customerName,
-        responseLabel: "revision requested",
-      }).catch((error) => {
-        console.error("Failed to queue push notification for revision request.", error);
+      after(async () => {
+        await sendPushQuoteResponseEvent({
+          businessId: result.businessId,
+          businessSlug: result.businessSlug,
+          quoteId: result.quoteId,
+          quoteNumber: result.quoteNumber,
+          customerName: result.customerName,
+          responseLabel: "revision requested",
+        }).catch((error) => {
+          console.error("Failed to queue push notification for revision request.", error);
+        });
       });
     }
 

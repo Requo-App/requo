@@ -1,11 +1,13 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { connection } from "next/server";
 import { Suspense } from "react";
 
 import { PricingPage } from "@/components/marketing/pricing-page";
 import { StructuredData } from "@/components/seo/structured-data";
 import { getPlanPrice } from "@/lib/billing/plans";
 import { isBillingEnabled } from "@/lib/deployment";
+import { getIdentity } from "@/lib/config/identity";
 import { detectDisplayCurrency } from "@/lib/billing/region";
 import type {
   BillingCurrency,
@@ -20,15 +22,18 @@ import {
   getFaqPageStructuredData,
   getProductPricingStructuredData,
 } from "@/lib/seo/structured-data";
-import { pricingFaqs } from "@/lib/plans/catalog";
+import { getPricingFaqs } from "@/lib/plans/catalog";
 import { requireMarketingEnabled } from "@/lib/config/gating";
 
-export const metadata: Metadata = createPageMetadata({
-  description:
-    "Requo pricing: Free, Pro, and Business plans for quote software. Annual billing includes two months free. Local pricing is shown for supported countries; USD is the default.",
-  pathname: "/pricing",
-  title: "Requo Pricing: Free, Pro, and Business Plans",
-});
+export async function generateMetadata(): Promise<Metadata> {
+  await connection();
+  const productName = getIdentity().productName;
+  return createPageMetadata({
+    description: `${productName} pricing: Free, Pro, and Business plans for quote software. Annual billing includes two months free. Local pricing is shown for supported countries; USD is the default.`,
+    pathname: "/pricing",
+    title: `${productName} Pricing: Free, Pro, and Business Plans`,
+  });
+}
 
 const INTERVAL_TO_INCREMENT: Record<BillingInterval, "month" | "year"> = {
   monthly: "month",
@@ -74,9 +79,10 @@ async function PricingPageDynamic() {
     // unavailable during a static pre-render or edge runtime mismatch).
   }
 
+  const identity = getIdentity();
   const productStructuredData = getProductPricingStructuredData({
-    description: "Quote software for service businesses.",
-    name: "Requo",
+    description: identity.description,
+    name: identity.productName,
     offers: buildPricingOffers(currency),
     url: absoluteUrl("/pricing"),
   });
@@ -119,7 +125,7 @@ export default function PricingRoute() {
       })
     : null;
   const faqStructuredData = getFaqPageStructuredData({
-    items: [...pricingFaqs],
+    items: [...getPricingFaqs()],
   });
 
   return (

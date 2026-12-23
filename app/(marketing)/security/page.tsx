@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { cacheLife } from "next/cache";
+import { connection } from "next/server";
 
 import { StructuredData } from "@/components/seo/structured-data";
 import { SecurityPage } from "@/features/legal/components/security-page";
@@ -9,15 +9,20 @@ import {
   getBreadcrumbListStructuredData,
 } from "@/lib/seo/structured-data";
 import { enforceLegalRoute } from "@/lib/config/gating";
+import { getIdentity } from "@/lib/config/identity";
 import { LegalExternalLink } from "@/features/legal/components/legal-external-link";
 import { LegalNotConfigured } from "@/features/legal/components/legal-not-configured";
 
-export const metadata: Metadata = createPageMetadata({
-  description:
-    "Learn how Requo protects your data with TLS 1.3 encryption, AES-256 at rest, role-based access control, security headers, and GDPR-aligned practices.",
-  pathname: "/security",
-  title: "Security",
-});
+export async function generateMetadata(): Promise<Metadata> {
+  await connection();
+  const productName = getIdentity().productName;
+  return createPageMetadata({
+    description:
+      `Learn how ${productName} protects your data with TLS 1.3 encryption, AES-256 at rest, role-based access control, security headers, and GDPR-aligned practices.`,
+    pathname: "/security",
+    title: "Security",
+  });
+}
 
 export default function SecurityRoutePage() {
   const legalBehavior = enforceLegalRoute("security");
@@ -27,12 +32,10 @@ export default function SecurityRoutePage() {
   if (legalBehavior.kind === "external") {
     return <LegalExternalLink title="Security" url={legalBehavior.url} />;
   }
-  return <CachedSecurityRoutePage  />;
+  return <SecurityContent />;
 }
 
-async function CachedSecurityRoutePage() {
-  "use cache";
-  cacheLife("hours");
+function SecurityContent() {
   const breadcrumbItems = buildBreadcrumbsForPathname("/security", {
     "/security": "Security",
   });

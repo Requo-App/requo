@@ -19,22 +19,41 @@ export type FollowUpRemindersSummary = {
   emailsSent: number;
   inAppCreated: number;
   limitReached: boolean;
+  nextCursor: string | null;
+};
+
+export type FollowUpRemindersOptions = {
+  cursor?: string | null;
+  limit?: number;
 };
 
 const BATCH_SIZE = 100;
 const MAX_BATCHES = 10;
 
-export async function processFollowUpReminders(): Promise<FollowUpRemindersSummary> {
+export async function processFollowUpReminders(
+  options: FollowUpRemindersOptions = {},
+): Promise<FollowUpRemindersSummary> {
   const now = new Date();
+  const maxRows = options.limit ?? BATCH_SIZE * MAX_BATCHES;
   let emailsSent = 0;
   let inAppCreated = 0;
   let processed = 0;
   let limitReached = false;
+  let rowsSeen = 0;
+  let exhausted = false;
 
   // Paginated processing of due follow-ups
-  let lastProcessedId: string | null = null;
+  let lastProcessedId: string | null = options.cursor ?? null;
 
   for (let batch = 0; batch < MAX_BATCHES; batch++) {
+    const remainingRows = maxRows - rowsSeen;
+
+    if (remainingRows <= 0) {
+      break;
+    }
+
+    const pageLimit = Math.min(BATCH_SIZE, remainingRows);
+
     const conditions = [
       eq(followUps.status, "pending"),
       isNull(followUps.deletedAt),
@@ -74,13 +93,15 @@ export async function processFollowUpReminders(): Promise<FollowUpRemindersSumma
       .leftJoin(quotes, eq(followUps.quoteId, quotes.id))
       .where(and(...conditions))
       .orderBy(followUps.id)
-      .limit(BATCH_SIZE);
+      .limit(pageLimit);
 
     if (dueFollowUps.length === 0) {
+      exhausted = true;
       break;
     }
 
     for (const row of dueFollowUps) {
+      rowsSeen++;
       const customerName = row.quoteCustomerName ?? row.customerName ?? "a customer";
       const recordLabel = row.quoteNumber
         ? `Quote ${row.quoteNumber}`
@@ -162,7 +183,8 @@ export async function processFollowUpReminders(): Promise<FollowUpRemindersSumma
       lastProcessedId = row.followUpId;
     }
 
-    if (dueFollowUps.length < BATCH_SIZE) {
+    if (dueFollowUps.length < pageLimit) {
+      exhausted = true;
       break;
     }
 
@@ -172,6 +194,16 @@ export async function processFollowUpReminders(): Promise<FollowUpRemindersSumma
         `[follow-up-reminders] Reached max batch limit (${MAX_BATCHES * BATCH_SIZE} items). Some follow-ups may be processed in the next run.`,
       );
     }
+  }
+
+  if (!exhausted) {
+    return {
+      processed,
+      emailsSent,
+      inAppCreated,
+      limitReached,
+      nextCursor: lastProcessedId ?? options.cursor ?? null,
+    };
   }
 
   // Process overdue follow-ups (already reminded) — also paginated
@@ -288,7 +320,13 @@ export async function processFollowUpReminders(): Promise<FollowUpRemindersSumma
     }
   }
 
-  return { processed, emailsSent, inAppCreated, limitReached };
+  return {
+    processed,
+    emailsSent,
+    inAppCreated,
+    limitReached,
+    nextCursor: null,
+  };
 }
 
 function buildReminderEmailHtml(input: {

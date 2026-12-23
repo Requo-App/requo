@@ -402,6 +402,9 @@ export function BusinessEmailTemplateForm({
             <div className="grid w-full items-start gap-6 lg:grid-cols-[minmax(0,640px)_320px] lg:justify-center">
               <div className="mx-auto w-full max-w-[640px] min-w-0 lg:mx-0">
                 <EmailCanvas
+                  businessName={settings.name}
+                  businessType={settings.businessType}
+                  currency={settings.defaultCurrency}
                   blocks={draft.blocks}
                   selectedBlockId={selectedBlockId}
                   editingBlockId={editingBlockId}

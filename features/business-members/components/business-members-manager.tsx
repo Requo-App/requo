@@ -38,6 +38,8 @@ type MembersManagerProps = {
   plan: PlanTier;
   /** Reusable shareable invite-link token, or null when none exists yet. */
   inviteLinkToken: string | null;
+  /** Whether invite emails can actually be delivered on this install. */
+  emailAvailable?: boolean;
   createInviteAction: BusinessMemberAction;
   cancelInviteAction: BusinessMemberAction;
   updateRoleAction: BusinessMemberAction;
@@ -53,6 +55,7 @@ export function BusinessMembersManager({
   view,
   plan,
   inviteLinkToken,
+  emailAvailable = true,
   createInviteAction,
   cancelInviteAction,
   updateRoleAction,
@@ -293,6 +296,7 @@ export function BusinessMembersManager({
         open={inviteOpen}
         role={role}
         inviteLinkUrl={inviteLinkUrl}
+        emailAvailable={emailAvailable}
         isInviteLinkPending={isInviteLinkPending}
         onCreateInviteLink={linkFormAction}
         onRegenerateInviteLink={regenFormAction}

@@ -101,3 +101,11 @@ follow-up, and invoice workflows. The authoritative documentation map is
   documentation source and link to it instead of duplicating detail here.
 - For tests, setup, security, deployment, and domain guidance, use
   the links and source hierarchy in [`docs/README.md`](docs/README.md).
+
+<!-- BEGIN:nextjs-agent-upgrade -->
+
+## Next.js upgrade reminders
+
+Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
+
+<!-- END:nextjs-agent-upgrade -->
