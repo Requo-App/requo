@@ -56,6 +56,12 @@ function titleOf(html) {
   return title ? decodeHtml(title) : null;
 }
 
+function hasRuntimeSetting(html, key, value) {
+  const pair = `${JSON.stringify(key)}:${JSON.stringify(value)}`;
+  const escapedPair = JSON.stringify(pair).slice(1, -1);
+  return html.includes(pair) || html.includes(escapedPair);
+}
+
 async function fetchChecked(url, expectedStatus, label) {
   const response = await fetch(url, { redirect: "manual" });
   assert.equal(response.status, expectedStatus, `${label}: status ${response.status}`);
@@ -83,11 +89,11 @@ async function checkInstallation(installation, other) {
     `${label}: og:url ${ogUrl}`,
   );
   assert.ok(
-    html.includes(`"productName":"${name}"`),
+    hasRuntimeSetting(html, "productName", name),
     `${label}: runtime public settings missing brand`,
   );
   assert.ok(
-    html.includes(`"supportEmail":"${supportEmail}"`),
+    hasRuntimeSetting(html, "supportEmail", supportEmail),
     `${label}: runtime public settings missing support email`,
   );
 
@@ -155,15 +161,20 @@ async function checkInstallation(installation, other) {
     );
   }
 
+  // Cache Components commits to 200 before notFound() renders; Next adds noindex.
   const missing = await fetchChecked(
     `${url}/runtime-brand-missing-page`,
-    404,
+    200,
     `${label} not-found`,
   );
   const missingHtml = await missing.text();
   assert.ok(
     titleOf(missingHtml)?.includes(name),
     `${label}: not-found title missing brand`,
+  );
+  assert.ok(
+    metaContent(missingHtml, "robots")?.includes("noindex"),
+    `${label}: not-found response missing noindex`,
   );
 
   console.log(`docker-runtime-brand-smoke: ${label} OK`);
