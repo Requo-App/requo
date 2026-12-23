@@ -45,7 +45,15 @@ is out of scope.
 ## Health checks
 
 For orchestrator and load-balancer liveness probes, `GET /api/health` returns
-`200 {"status":"ok"}` with no configuration details.
+`200 {"status":"ok"}` with no configuration details. The self-hosted Docker
+image carries a `HEALTHCHECK` that probes this route, and Compose uses the same
+endpoint. The standalone server closes its listener cleanly on `SIGTERM` and
+`SIGINT`; Compose runs with `init: true` so container stops are graceful.
+
+PDF/PNG document exports connect to the Playwright browser server named by
+`REQUO_BROWSER_WS_ENDPOINT` (the Compose `browser` profile provides
+`ws://browser:3000/`). Without it the slim image returns an `EXPORT_UNAVAILABLE`
+JSON response with the print-view URL, and the UI offers "Print instead".
 
 Admin health checks report generic categories (`database`, `storage`, `email`,
 `ai`, `jobs`, `cache`, `billing`, `push`) with `pass`/`fail`/`warn`/`skip` and a

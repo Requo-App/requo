@@ -319,6 +319,26 @@ jobs:
           echo "Timed out waiting for /api/health."
           docker logs requo-docker-smoke || true
           exit 1
+      - name: Wait for Docker HEALTHCHECK
+        shell: bash
+        run: |
+          for attempt in $(seq 1 45); do
+            status=$(docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}' requo-docker-smoke)
+            if [ "$status" = "healthy" ]; then
+              echo "Container is healthy."
+              exit 0
+            fi
+            if [ "$status" = "unhealthy" ] || [ "$(docker inspect -f '{{.State.Running}}' requo-docker-smoke 2>/dev/null)" != "true" ]; then
+              echo "Container health check failed: $status"
+              docker inspect requo-docker-smoke || true
+              docker logs requo-docker-smoke || true
+              exit 1
+            fi
+            sleep 2
+          done
+          echo "Timed out waiting for Docker HEALTHCHECK."
+          docker inspect requo-docker-smoke || true
+          exit 1
       - name: Start second container with a different brand and domain
         run: |
           docker run -d --name requo-docker-smoke-b \
@@ -370,6 +390,15 @@ jobs:
       - run: node scripts/test/docker-smoke.mjs
         env:
           PLAYWRIGHT_BASE_URL: http://localhost:3000
+      - name: Verify graceful shutdown
+        run: |
+          docker stop -t 15 requo-docker-smoke
+          code=$(docker inspect -f '{{.State.ExitCode}}' requo-docker-smoke)
+          echo "Container exit code after SIGTERM: $code"
+          if [ "$code" != "0" ] && [ "$code" != "143" ]; then
+            docker logs requo-docker-smoke || true
+            exit 1
+          fi
       - name: Capture Docker logs
         if: failure()
         run: |

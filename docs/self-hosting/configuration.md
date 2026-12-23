@@ -119,6 +119,7 @@ effect on entitlements in `full` mode.
 | `REQUO_CSP_CONNECT_SRC` | empty | Extra connect origins (https/wss) |
 | `REQUO_CSP_FRAME_SRC`, `REQUO_CSP_STYLE_SRC`, `REQUO_CSP_IMG_SRC` | empty | Extra origins |
 | `REQUO_HSTS_INCLUDE_SUBDOMAINS` | empty | Set `true` on self-hosted to add `includeSubDomains; preload` to HSTS; Cloud always sends the strict header |
+| `REQUO_BROWSER_WS_ENDPOINT` | empty | Optional `ws://` or `wss://` Playwright browser-server endpoint for Node PDF/PNG exports (Compose `--profile browser` uses `ws://browser:3000/`). When unset, the slim image returns a printable unavailable response; local development falls back to installed Chromium. |
 | `AUTH_SOCIAL_PROVIDERS` | `google` if keys set | Social login buttons |
 | `INNGEST_APP_ID` | `requo` | Isolate installs sharing an Inngest account |
 | `INNGEST_BASE_URL` | provider default | Self-hosted Inngest server (self-hosted allows `http` or `https`; Cloud requires `https`) |

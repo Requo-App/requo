@@ -106,6 +106,40 @@ describe("downloadExport", () => {
     expect(openSpy).toHaveBeenCalledWith(printUrl, "_blank", "noopener");
   });
 
+  it("offers the print view when no browser renderer is configured", async () => {
+    const printUrl = "/business/acme/print/quotes/q1?autoprint=0";
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({
+        ok: false,
+        status: 503,
+        headers: { get: () => null },
+        json: async () => ({
+          code: "EXPORT_UNAVAILABLE",
+          error: "Document export is not available on this server.",
+          printUrl,
+        }),
+      })),
+    );
+    const openSpy = vi.spyOn(window, "open").mockImplementation(() => null);
+
+    await downloadExport("/api/business/acme/quotes/q1/export");
+
+    expect(toastError).toHaveBeenCalledTimes(1);
+    const [title, options] = toastError.mock.calls[0] as [
+      string,
+      {
+        description: string;
+        actions: Array<{ label: string; onClick: () => void }>;
+      },
+    ];
+    expect(title).toBe("Export unavailable");
+    expect(options.description).toContain("not available");
+    expect(options.actions[0].label).toBe("Print instead");
+    options.actions[0].onClick();
+    expect(openSpy).toHaveBeenCalledWith(printUrl, "_blank", "noopener");
+  });
+
   it("does not open an untrusted print fallback URL", async () => {
     vi.stubGlobal(
       "fetch",

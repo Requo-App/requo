@@ -48,9 +48,15 @@ export async function downloadExport(href: string): Promise<void> {
     const response = await fetch(href);
     if (!response.ok) {
       const details = await readExportErrorDetails(response);
-      if (details?.code === "EXPORT_DAILY_LIMIT" && details.printUrl) {
+      const printFallback =
+        details?.code === "EXPORT_DAILY_LIMIT"
+          ? "Daily export limit reached"
+          : details?.code === "EXPORT_UNAVAILABLE"
+            ? "Export unavailable"
+            : null;
+      if (printFallback && details?.printUrl) {
         const printUrl = details.printUrl;
-        toast.error("Daily export limit reached", {
+        toast.error(printFallback, {
           description: details.message,
           actions: [
             {

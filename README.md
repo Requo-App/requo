@@ -37,13 +37,14 @@ screen, no Cloud checkout or webhook, no license check, and no phone-home
 dependency. It still includes inquiries, quotes, customers, invoices, manual
 customer payment records, AI workflows, email, files, and notifications.
 
-You provide your own PostgreSQL database, storage, auth secret, and optional
-AI/email provider credentials. The root `Dockerfile` builds a Node.js 24 image
-with Playwright Chromium for PNG/PDF exports; PostgreSQL, Redis, Inngest, and
-the cron scheduler stay external. See
-**[docs/self-hosting.md](docs/self-hosting.md)** for hosts, infrastructure,
-configuration, migrations, scheduling, deployment, and backups. Requo Cloud
-sets `REQUO_DEPLOYMENT_MODE=cloud`; a missing value also defaults to Cloud for
+You provide your own auth secret, branding, and optional AI/email provider
+credentials. The production Compose stack bundles PostgreSQL and Inngest, and
+the root `Dockerfile` builds a slim Node.js 24 standalone image; server-rendered
+PDF/PNG exports use an optional Playwright browser service (or the print view's
+browser print dialog). See **[docs/self-hosting.md](docs/self-hosting.md)** for
+the Compose quick start, hosts, infrastructure, configuration, migrations,
+scheduling, deployment, backups, restore, and upgrades. Requo Cloud sets
+`REQUO_DEPLOYMENT_MODE=cloud`; a missing value also defaults to Cloud for
 backward compatibility. Vercel is not a first-class target.
 
 ## Screenshots

@@ -80,20 +80,23 @@ ENV NODE_ENV=production \
     NEXT_TELEMETRY_DISABLED=1 \
     HOSTNAME=0.0.0.0 \
     PORT=3000 \
-    PLAYWRIGHT_BROWSERS_PATH=/ms-playwright \
     LOCAL_STORAGE_ROOT=/data/storage
-COPY package.json package-lock.json ./
-RUN npm ci --omit=dev && npm cache clean --force
-RUN npx playwright install --with-deps chromium
-COPY --from=builder /app/.next ./.next
+# Next.js standalone output: server.js plus traced production dependencies.
+COPY --from=builder /app/.next/standalone ./
+COPY --from=builder /app/.next/static ./.next/static
 COPY --from=builder /app/public ./public
 COPY --from=builder /app/config ./config
 COPY --from=builder /app/drizzle ./drizzle
 COPY --from=builder /app/scripts/migrate-db.mjs ./scripts/migrate-db.mjs
-COPY --from=builder /app/next.config.ts ./next.config.ts
-COPY --from=builder /app/lib/billing/geo-header.mjs ./lib/billing/geo-header.mjs
-COPY --from=builder /app/lib/security/csp.ts ./lib/security/csp.ts
-RUN mkdir -p /data/storage && chown -R node:node /app /data /ms-playwright
+# Migration runner packages are not imported by the app, so Next leaves them
+# out of standalone's traced node_modules.
+COPY --from=builder /app/node_modules/drizzle-orm ./node_modules/drizzle-orm
+COPY --from=builder /app/node_modules/postgres ./node_modules/postgres
+# Next can copy build-time env files into standalone; never bake them in.
+RUN rm -f .env .env.local .env.production .env.development .env.development.local .env.production.local
+RUN mkdir -p /data/storage && chown -R node:node /app /data
 USER node
 EXPOSE 3000
-CMD ["npm", "run", "start"]
+HEALTHCHECK --interval=15s --timeout=5s --start-period=15s --retries=3 \
+  CMD node -e "fetch('http://127.0.0.1:'+(process.env.PORT||3000)+'/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+CMD ["node", "server.js"]

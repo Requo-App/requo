@@ -1,7 +1,11 @@
 import "server-only";
 
+import { existsSync } from "node:fs";
 import { createRequire } from "node:module";
 
+import { getBrowserWsEndpoint } from "@/lib/env";
+
+import { createExportUnavailableError } from "./export-errors";
 import {
   createPdfFromPng,
 } from "./png-to-pdf";
@@ -35,8 +39,21 @@ async function renderWithPlaywright({
     playwright = createRequire(import.meta.url)(specifier);
   }
   const { chromium } = playwright;
+  const wsEndpoint = getBrowserWsEndpoint();
+  let browser: Awaited<ReturnType<typeof chromium.launch>>;
 
-  const browser = await chromium.launch();
+  try {
+    if (wsEndpoint) {
+      browser = await chromium.connect(wsEndpoint);
+    } else {
+      if (!existsSync(chromium.executablePath())) {
+        throw new Error("Local Playwright Chromium is not installed.");
+      }
+      browser = await chromium.launch();
+    }
+  } catch (error) {
+    throw createExportUnavailableError(error);
+  }
 
   try {
     const context = await browser.newContext({

@@ -102,6 +102,29 @@ const envSchema = z.object({
   S3_PREFIX: emptyToUndefined(z.string().trim().min(1)),
   /** Filesystem root for REQUO_STORAGE_DRIVER=local. */
   LOCAL_STORAGE_ROOT: emptyToUndefined(z.string().trim().min(1)),
+  /**
+   * Optional Playwright browser server for PDF/PNG exports on Node hosts,
+   * e.g. ws://browser:3000/. When unset, exports require local Chromium.
+   */
+  REQUO_BROWSER_WS_ENDPOINT: emptyToUndefined(
+    z
+      .string()
+      .trim()
+      .refine(
+        (value) => {
+          try {
+            const { protocol } = new URL(value);
+            return protocol === "ws:" || protocol === "wss:";
+          } catch {
+            return false;
+          }
+        },
+        {
+          message:
+            "REQUO_BROWSER_WS_ENDPOINT must be a ws:// or wss:// URL.",
+        },
+      ),
+  ),
   /** Geo header used for display currency, e.g. cf-ipcountry. */
   GEO_COUNTRY_HEADER: emptyToUndefined(z.string().trim().min(1)),
   /**
@@ -264,6 +287,11 @@ export const env = envSchema.parse(process.env);
  * widget: a site key without its secret would display a check the server
  * never verifies.
  */
+/** Playwright browser-server endpoint for exports, or null for local Chromium. */
+export function getBrowserWsEndpoint(): string | null {
+  return env.REQUO_BROWSER_WS_ENDPOINT ?? null;
+}
+
 export function getTurnstileConfig() {
   const siteKey = env.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
   const secretKey = env.TURNSTILE_SECRET_KEY;
