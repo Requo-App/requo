@@ -3,6 +3,7 @@
 /** Quote send actions: prerequisite gates, send, uncertainty acknowledgement, send-event logging, auto-follow-up stop. */
 
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
 
 import {
   invalidateCacheTags,
@@ -184,6 +185,7 @@ export async function sendQuoteAction(
         customerName: quote.customerName,
         customerEmail: quote.customerEmail,
         quoteNumber: quote.quoteNumber,
+        version: quote.version,
         title: quote.title,
         publicQuoteUrl,
         currency: quote.currency,
@@ -253,13 +255,15 @@ export async function sendQuoteAction(
       );
 
       if (activeAllowance.allowed) {
-        void sendEnableQuoteAutoFollowUpEvent({
-          businessId: businessContext.business.id,
-          quoteId,
-          delayDays,
-          maxAttempts,
-        }).catch((error) => {
-          console.error("Failed to queue auto follow-up for quote.", error);
+        after(async () => {
+          await sendEnableQuoteAutoFollowUpEvent({
+            businessId: businessContext.business.id,
+            quoteId,
+            delayDays,
+            maxAttempts,
+          }).catch((error) => {
+            console.error("Failed to queue auto follow-up for quote.", error);
+          });
         });
       } else {
         autoFollowUpLimitReached = true;
@@ -267,14 +271,16 @@ export async function sendQuoteAction(
     }
 
     if (businessSettings.notifyPushOnQuoteSent) {
-      void sendPushQuoteSentEvent({
-        businessId: businessContext.business.id,
-        businessSlug: businessContext.business.slug,
-        quoteId: quote.id,
-        quoteNumber: result.quoteNumber,
-        customerName: quote.customerName,
-      }).catch((error) => {
-        console.error("Failed to queue push notification for quote sent.", error);
+      after(async () => {
+        await sendPushQuoteSentEvent({
+          businessId: businessContext.business.id,
+          businessSlug: businessContext.business.slug,
+          quoteId: quote.id,
+          quoteNumber: result.quoteNumber,
+          customerName: quote.customerName,
+        }).catch((error) => {
+          console.error("Failed to queue push notification for quote sent.", error);
+        });
       });
     }
 
@@ -286,13 +292,8 @@ export async function sendQuoteAction(
       ),
     );
 
-    // Quote links carry a public cache header so customers can read them
-    // quickly. `revalidatePath` clears the Next.js server cache for the route,
-    // but the CDN copy (`/quote/:path*`, `s-maxage=60`,
-    // `stale-while-revalidate=300` in next.config.ts) can keep serving a
-    // cached draft 404 until its TTL expires. That ~60s window is accepted:
-    // the page is request-time rendered on the next origin fetch, and there is
-    // no CDN purge hook in this deployment.
+    // Quote links are served `private, no-store` (next.config.ts), so only
+    // the Next.js server cache needs clearing after this write.
     revalidatePath(getBusinessQuotesPath(businessContext.business.slug));
     revalidatePath(getPublicQuoteUrl(quote.publicToken));
 

@@ -188,6 +188,7 @@ export function DashboardSidebar({
         searchInputRef={searchInputRef}
         searchTriggerRef={searchTriggerRef}
         shortcutHint={shortcutHint}
+        searchLabel={onQuickSearch ? undefined : "Search navigation"}
         suppressUserHover={suppressUserHover}
         topSlot={topSlot}
       />

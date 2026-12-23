@@ -36,6 +36,9 @@ type EmailCanvasProps = {
   isPending?: boolean;
   prefersReducedMotion?: boolean;
   templateKind?: "quote" | "invoice" | "follow-up";
+  businessName?: string;
+  currency?: string;
+  businessType?: string;
   onReorder: (next: EmailTemplateBlock[]) => void;
   onSelect: (id: string | null) => void;
   onEdit: (id: string | null) => void;
@@ -63,6 +66,9 @@ export function EmailCanvas({
   isPending,
   prefersReducedMotion,
   templateKind = "quote",
+  businessName,
+  currency,
+  businessType,
   onReorder,
   onSelect,
   onEdit,
@@ -152,6 +158,9 @@ export function EmailCanvas({
                     isPending={isPending}
                     prefersReducedMotion={prefersReducedMotion}
                     templateKind={templateKind}
+                    businessName={businessName}
+                    businessType={businessType}
+                    currency={currency}
                     onSelect={onSelect}
                     onEdit={onEdit}
                     onUpdate={onUpdate}
@@ -192,7 +201,13 @@ export function EmailCanvas({
       >
         {activeBlock ? (
           <div className="rounded-lg border border-border/70 bg-card px-4 py-3 shadow-lg">
-            <BlockContent block={activeBlock} templateKind={templateKind} />
+            <BlockContent
+              block={activeBlock}
+              businessName={businessName}
+              businessType={businessType}
+              currency={currency}
+              templateKind={templateKind}
+            />
           </div>
         ) : null}
       </DragOverlay>

@@ -7,8 +7,9 @@ name: workers-build
 # Deploys run through Cloudflare's GitHub integration, not this workflow.
 
 on:
+  pull_request:
   push:
-    branches: [chore/tooling-bundle, chore/cloudflare-workers]
+    branches: [main]
   workflow_dispatch:
 
 jobs:
@@ -35,6 +36,7 @@ jobs:
       - run: npm ci
       - name: Turbopack build + measure
         run: |
+          set -euo pipefail
           npx opennextjs-cloudflare build
           ls -lh .open-next/server-functions/default/handler.mjs .open-next/middleware/handler.mjs
           python3 - <<'PY'
@@ -45,4 +47,16 @@ jobs:
               tot = sum(p.stat().st_size for p in fs)
               print(pat, len(fs), f"{tot/1048576:.1f} MB")
           PY
-          npx wrangler deploy --dry-run --minify --upload-source-maps=false --outdir /tmp/w1 2>&1 | grep -E "Total Upload|ERROR|exceeded" || true
+          set +e
+          OUTPUT=$(npx wrangler deploy --dry-run --minify --upload-source-maps=false --outdir /tmp/w1 2>&1)
+          STATUS=$?
+          set -e
+          printf '%s\n' "$OUTPUT" | grep -E "Total Upload|ERROR|exceeded|exceeds" || true
+          if [ "$STATUS" -ne 0 ]; then
+            echo "::error::wrangler dry-run failed (exit $STATUS)."
+            exit "$STATUS"
+          fi
+          if printf '%s\n' "$OUTPUT" | grep -qE "ERROR|exceeded|exceeds"; then
+            echo "::error::Workers bundle failed or exceeded the size limit."
+            exit 1
+          fi

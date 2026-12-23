@@ -12,7 +12,7 @@ import {
   isBillingEnabled,
   isBillingProviderEnabled,
 } from "@/lib/deployment";
-import { PRO_TRIAL_DAYS } from "@/lib/plans/plans";
+import { getLimits } from "@/lib/config/limits";
 
 export type UpgradeEligibleBusiness = {
   id: string;
@@ -121,6 +121,6 @@ export async function startBusinessTrialAction(
   revalidatePath(getBusinessSettingsPath(businessSlug, "billing"));
   revalidatePath(homePath);
 
-  return { success: `Your ${PRO_TRIAL_DAYS}-day Pro trial has started.` };
+  return { success: `Your ${getLimits().trialDays}-day Pro trial has started.` };
 }
 

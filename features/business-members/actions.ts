@@ -34,7 +34,7 @@ import {
 import type { BusinessMemberInviteActionState } from "@/features/business-members/action-types";
 import { businessMemberInviteDurationDays } from "@/lib/business-members";
 import { sendBusinessMemberInviteEmail } from "@/lib/email/transactional";
-import { env, isMemberInviteEmailEnabled } from "@/lib/env";
+import { env, isMemberInviteEmailAvailable } from "@/lib/env";
 import { getUsageLimit } from "@/lib/plans/usage-limits";
 import { getBusinessMemberCount } from "@/lib/plans/usage";
 
@@ -107,7 +107,7 @@ export async function createBusinessMemberInviteAction(
     // In low-email mode, skip invite email delivery but still create the
     // secure invite so owners can copy/share the link manually. Email
     // delivery is non-blocking — don't fail the action if email fails.
-    if (isMemberInviteEmailEnabled) {
+    if (isMemberInviteEmailAvailable) {
       sendBusinessMemberInviteEmail({
         inviteId,
         token: inviteToken,
@@ -127,7 +127,7 @@ export async function createBusinessMemberInviteAction(
     revalidatePath(getBusinessMembersPath(businessContext.business.slug));
 
     return {
-      success: isMemberInviteEmailEnabled
+      success: isMemberInviteEmailAvailable
         ? "Invite sent."
         : "Invite created. Copy the link to share it manually.",
       inviteLink: invitePath,

@@ -52,4 +52,19 @@ Update tests when behavior changes. Update `docs/` when architecture or behavior
 
 - One logical change per PR, with a clear description and test plan.
 - Ensure `npm run check` and `npm run test` pass.
+- `main` is protected by the repository ruleset `protect main`, which requires these checks before merge: `check (lint + typecheck + audits + catalog)`, `test (unit + components)`, `integration (real Postgres)`, `e2e (Playwright smoke)`, `build (next build)`, `docker (self-hosted image smoke)` and `opennext build`.
 - For DB changes: `db:generate` → `db:migrate` → commit together. Never edit committed migrations in `drizzle/`.
+
+## Releases
+
+Releases follow semantic versioning (`vMAJOR.MINOR.PATCH`). Before tagging:
+
+1. Bump `version` in `package.json` and `package-lock.json`.
+2. Move the changelog entries into a `## [x.y.z] - YYYY-MM-DD` section with `### Required settings` and `### Breaking changes` at the top (write `None.` when there are none).
+3. Merge with green CI, then push the `vX.Y.Z` tag.
+
+The tag publishes the multi-arch image and creates a GitHub release from the matching CHANGELOG section; the release job fails if the tag, `package.json`, or required changelog headings do not match. CI also tests upgrading from the previous release's published image with real data.
+
+## Contributor terms
+
+Requo is licensed under AGPL-3.0-only. No DCO or CLA is in force yet: the maintainer will choose between a Developer Certificate of Origin (DCO) and a Contributor License Agreement (CLA) with legal advice before accepting larger outside contributions, especially if a commercial license may be offered. Until that choice is documented here, small fixes and documentation changes are welcome under the repository license; ask before sending a larger contribution.

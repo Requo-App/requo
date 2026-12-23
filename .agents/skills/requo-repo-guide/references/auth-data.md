@@ -52,5 +52,5 @@ Validate external input with Zod at the boundary: `schema.safeParse(...)` then `
 - Email: `lib/email/` provider fallback — Resend primary, Mailtrap/Brevo fallback.
 - AI: all provider SDKs behind `lib/ai/` (`router.ts` + `selectModels`); never import a provider SDK in `features/`.
 - Billing: Polar card subscriptions via `lib/billing/`. No payment gateways.
-- Jobs: Inngest events/cron (`lib/inngest/`, `/api/inngest`) + selected Vercel Cron routes (`vercel.json`); check both registrations. Upstash Redis is optional (AI cache, dedup, capacity, rate limits) with in-process fallbacks — not the primary DB.
+- Jobs: Inngest events/cron (`lib/inngest/`, `/api/inngest`) + selected Worker cron routes (`wrangler.toml` `[triggers]`, `/api/cron/*`, GET with `Authorization: Bearer $CRON_SECRET`); check both registrations and `docs/operations/SCHEDULER-OWNERSHIP.md`. Upstash Redis is optional (AI cache, dedup, capacity, rate limits) with in-process fallbacks — not the primary DB.
 - Env: `lib/env.ts` validates names; `.env.example` lists safe names/placeholders. Commit names only, never values; `NEXT_PUBLIC_*` is public by design.

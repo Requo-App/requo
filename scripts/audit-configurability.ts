@@ -22,7 +22,6 @@ const ALLOWED_DIRS = new Set([
   "node_modules",
   ".next",
   ".shrike",
-  "emails/templates",
 ]);
 
 // Paths rendered in the default self-hosted experience. Hardcoding here is a
@@ -30,11 +29,19 @@ const ALLOWED_DIRS = new Set([
 // built-in legal prose are gated off in self-hosted mode and only reported.
 const ENFORCED_PREFIXES = [
   "app/(auth)/",
+  "app/global-error.tsx",
+  "app/help/page.tsx",
   "app/layout.tsx",
+  "app/not-found.tsx",
   "components/marketing/self-hosted-landing.tsx",
   "components/providers/brand-provider.tsx",
   "components/shared/brand-",
+  "components/shared/error-state.tsx",
+  "components/shared/made-with-requo.tsx",
   "components/shell/auth-shell.tsx",
+  "emails/templates/",
+  "features/admin/forbidden-page.ts",
+  "features/quotes/components/send-quote-dialog-preview.tsx",
   "lib/seo/site.ts",
   "lib/security/security-txt.ts",
   "lib/email/senders.ts",

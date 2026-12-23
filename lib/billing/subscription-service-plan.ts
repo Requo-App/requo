@@ -22,7 +22,8 @@ import {
   type BillingProvider,
   type SubscriptionStatus,
 } from "@/lib/db/schema/subscriptions";
-import { PRO_TRIAL_MS, type PlanTier } from "@/lib/plans/plans";
+import { getLimits } from "@/lib/config/limits";
+import type { PlanTier } from "@/lib/plans/plans";
 
 export type BusinessSubscriptionRow = typeof businessSubscriptions.$inferSelect;
 
@@ -54,7 +55,9 @@ export function getPastDueGraceEnd(currentPeriodEnd: Date | null): Date | null {
 
 /** End date for a Pro trial started at `now`. */
 export function getProTrialEndsAt(now = new Date()): Date {
-  return new Date(now.getTime() + PRO_TRIAL_MS);
+  return new Date(
+    now.getTime() + getLimits().trialDays * 24 * 60 * 60 * 1000,
+  );
 }
 
 /** Whether a subscription is inside its Pro trial window. */

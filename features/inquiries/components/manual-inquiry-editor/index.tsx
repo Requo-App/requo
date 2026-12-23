@@ -80,11 +80,14 @@ export function ManualInquiryEditor({
   );
 
   const selectedService = useMemo(
-    () => services.find((service) => service.slug === selectedServiceSlug) ?? services[0],
+    () => services.find((service) => service.slug === selectedServiceSlug),
     [services, selectedServiceSlug],
   );
   const quickInquiryFormConfig = useMemo(
-    () => createManualQuickInquiryFormConfig(selectedService.inquiryFormConfig),
+    () =>
+      selectedService
+        ? createManualQuickInquiryFormConfig(selectedService.inquiryFormConfig)
+        : null,
     [selectedService],
   );
   const formOptions = useMemo(
@@ -98,7 +101,7 @@ export function ManualInquiryEditor({
   );
   const projectFields = useMemo(
     () =>
-      quickInquiryFormConfig.projectFields.filter(
+      (quickInquiryFormConfig?.projectFields ?? []).filter(
         (field) =>
           field.kind === "custom" ||
           (field.kind === "system" &&
@@ -109,7 +112,7 @@ export function ManualInquiryEditor({
   );
   const attachmentField = useMemo(
     () =>
-      quickInquiryFormConfig.projectFields.find(
+      (quickInquiryFormConfig?.projectFields ?? []).find(
         (field): field is InquiryFormSystemFieldDefinition =>
           field.kind === "system" &&
           field.key === "attachment" &&
@@ -148,11 +151,15 @@ export function ManualInquiryEditor({
         if (isAttachmentUploading || attachmentError) event.preventDefault();
       }}
     >
-      <input name="serviceSlug" type="hidden" value={selectedService.slug} />
+      <input name="serviceSlug" type="hidden" value={selectedService?.slug ?? ""} />
 
       <DashboardSidebarStack className="min-w-0">
         <DashboardSection
-          action={<DashboardMetaPill>{selectedService.slug}</DashboardMetaPill>}
+          action={
+            selectedService ? (
+              <DashboardMetaPill>{selectedService.slug}</DashboardMetaPill>
+            ) : undefined
+          }
           contentClassName="flex flex-col gap-5"
           description="Choose the intake form this manual inquiry should follow."
           title="Intake setup"
@@ -169,7 +176,7 @@ export function ManualInquiryEditor({
                 placeholder="Choose a service"
                 searchable
                 searchPlaceholder="Search services"
-                value={selectedService.slug}
+                value={selectedService?.slug ?? ""}
               />
               <FieldDescription>
                 Switch services if this inquiry belongs to a different intake flow.
@@ -188,7 +195,10 @@ export function ManualInquiryEditor({
         <DashboardSection
           contentClassName="flex flex-col gap-5"
           description="Add the customer's name and best way to reply."
-          title={selectedService.inquiryFormConfig.groupLabels.contact}
+          title={
+            selectedService?.inquiryFormConfig.groupLabels.contact ??
+            "Contact details"
+          }
         >
           <FieldGroup>
             <div className="grid gap-5 sm:grid-cols-2">
@@ -319,13 +329,18 @@ export function ManualInquiryEditor({
           title="Request details"
         >
           <FieldGroup>
+            {!selectedService ? (
+              <p className="text-sm text-muted-foreground">
+                Choose a service above to load its intake fields.
+              </p>
+            ) : null}
             <div className="grid gap-5 sm:grid-cols-2">
               {projectFields.map((field) => {
                 const inputName = getInquiryFormFieldInputName(field);
 
                 return (
                   <ManualProjectField
-                    key={`${selectedService.slug}:${inputName}`}
+                    key={`${selectedService?.slug ?? "none"}:${inputName}`}
                     error={getFieldMessage(inputName)}
                     field={field}
                     isPending={isPending}
@@ -372,7 +387,7 @@ export function ManualInquiryEditor({
                 <InquiryAttachmentUploader
                   businessSlug={businessSlug}
                   disabled={isPending}
-                  serviceSlug={selectedService.slug}
+                  serviceSlug={selectedService?.slug ?? ""}
                   helpText={uploadHelpText}
                   id="manual-inquiry-attachment"
                   onChange={setAttachment}
@@ -381,7 +396,7 @@ export function ManualInquiryEditor({
                     if (message) toast.error(message);
                   }}
                   onUploadingChange={setIsAttachmentUploading}
-                  resetKey={`${selectedService.slug}:${fileInputResetKey}`}
+                  resetKey={`${selectedService?.slug ?? "none"}:${fileInputResetKey}`}
                   value={attachment}
                 />
                 <FieldError
@@ -431,16 +446,18 @@ export function ManualInquiryEditor({
         </DashboardSection>
       </DashboardSidebarStack>
 
-      <ManualInquiryPreview
-        customerContactHandle={deferredCustomerContactHandle}
-        customerContactMethod={deferredCustomerContactMethod}
-        customerEmail={deferredCustomerEmail}
-        customerName={deferredCustomerName}
-        projectFields={projectFields}
-        projectValues={deferredProjectValues}
-        selectedFileName={attachment?.fileName ?? null}
-        selectedService={selectedService}
-      />
+      {selectedService ? (
+        <ManualInquiryPreview
+          customerContactHandle={deferredCustomerContactHandle}
+          customerContactMethod={deferredCustomerContactMethod}
+          customerEmail={deferredCustomerEmail}
+          customerName={deferredCustomerName}
+          projectFields={projectFields}
+          projectValues={deferredProjectValues}
+          selectedFileName={attachment?.fileName ?? null}
+          selectedService={selectedService}
+        />
+      ) : null}
     </form>
   );
 }

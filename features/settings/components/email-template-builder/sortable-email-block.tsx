@@ -39,6 +39,9 @@ type SortableEmailBlockProps = {
   isPending?: boolean;
   prefersReducedMotion?: boolean;
   templateKind?: EmailTemplateKind;
+  businessName?: string;
+  currency?: string;
+  businessType?: string;
   onSelect: (id: string | null) => void;
   onEdit: (id: string | null) => void;
   onUpdate?: (id: string, patch: Partial<EmailTemplateBlock>) => void;
@@ -65,6 +68,9 @@ export function SortableEmailBlock({
   isPending,
   prefersReducedMotion,
   templateKind = "quote",
+  businessName,
+  currency,
+  businessType,
   onSelect,
   onEdit,
   onToggleVisibility,
@@ -203,7 +209,13 @@ export function SortableEmailBlock({
           }
           className={editable ? "cursor-text rounded-md" : undefined}
         >
-          <BlockContent block={block} templateKind={templateKind} />
+          <BlockContent
+            block={block}
+            businessName={businessName}
+            businessType={businessType}
+            currency={currency}
+            templateKind={templateKind}
+          />
         </div>
         {selected ? (
           <p className="mt-1 text-caption-2-regular text-muted-foreground">

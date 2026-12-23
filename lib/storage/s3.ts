@@ -10,7 +10,7 @@ import {
   PutObjectCommand,
   S3Client,
 } from "@aws-sdk/client-s3";
-import { createPresignedPost } from "@aws-sdk/s3-presigned-post";
+import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 
 import { env } from "@/lib/env";
 import type {
@@ -47,6 +47,10 @@ function getClient() {
 
   client = new S3Client({
     region: env.S3_REGION ?? "auto",
+    // A browser PUT presigned before the body exists cannot carry a flexible
+    // checksum; the default SDK checksum would sign the empty body instead.
+    requestChecksumCalculation: "WHEN_REQUIRED",
+    responseChecksumValidation: "WHEN_REQUIRED",
     ...(env.S3_ENDPOINT ? { endpoint: env.S3_ENDPOINT } : {}),
     ...(env.S3_FORCE_PATH_STYLE === "1" ||
     env.S3_FORCE_PATH_STYLE === "true"
@@ -92,24 +96,35 @@ export class S3ObjectStorage implements ObjectStorage {
   readonly driver = "s3" as const;
 
   async createUploadTarget(input: CreateStorageUploadTargetInput) {
-    // A presigned POST policy can enforce both the content type and the byte
-    // range. A presigned PUT cannot express an upper bound, which would let a
-    // caller reuse the URL for an arbitrarily large object.
-    const { url, fields } = await createPresignedPost(getClient(), {
-      Bucket: getBucket(),
-      Key: toKey(input.bucket, input.path),
-      Expires: input.expiresInSeconds,
-      Fields: { "Content-Type": input.contentType },
-      Conditions: [
-        ["content-length-range", 1, input.maxBytes],
-        ["eq", "$Content-Type", input.contentType],
-      ],
-    });
+    if (
+      !Number.isInteger(input.contentLength) ||
+      input.contentLength <= 0 ||
+      input.contentLength > input.maxBytes
+    ) {
+      throw new Error("Invalid upload content length.");
+    }
+
+    // Query-signed PUT works with AWS S3, Cloudflare R2, MinIO and B2. Signing
+    // the exact Content-Length binds the URL to one file size, and the inquiry
+    // submission path checks the stored size before accepting the file.
+    const url = await getSignedUrl(
+      getClient(),
+      new PutObjectCommand({
+        Bucket: getBucket(),
+        Key: toKey(input.bucket, input.path),
+        ContentType: input.contentType,
+        ContentLength: input.contentLength,
+      }),
+      {
+        expiresIn: input.expiresInSeconds,
+        signableHeaders: new Set(["content-length", "content-type"]),
+      },
+    );
 
     return {
       url,
-      method: "POST" as const,
-      fields,
+      method: "PUT" as const,
+      headers: { "content-type": input.contentType },
     };
   }
 

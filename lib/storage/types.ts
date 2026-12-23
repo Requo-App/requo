@@ -38,8 +38,9 @@ export function toArrayBuffer(body: Uint8Array): ArrayBuffer {
  * A browser-facing upload target.
  *
  * Every adapter returns a URL and the request shape the browser must use.
- * Supabase and S3 return a presigned target; the local adapter returns an app
- * route guarded by a short-lived signed token.
+ * Supabase and S3 return a presigned target (S3 uses PUT bound to the exact
+ * content length); the local adapter returns an app route guarded by a
+ * short-lived signed token.
  */
 export type StorageUploadTarget = {
   url: string;
@@ -53,6 +54,8 @@ export type CreateStorageUploadTargetInput = {
   bucket: LogicalStorageBucket;
   path: string;
   contentType: string;
+  /** Exact number of bytes the client will upload. */
+  contentLength: number;
   maxBytes: number;
   expiresInSeconds: number;
 };

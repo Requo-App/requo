@@ -3,6 +3,7 @@
 /** Public inquiry submission action (rate-limited, attachment-token bound). */
 
 import { redirect } from "next/navigation";
+import { after } from "next/server";
 
 import { getValidationActionState } from "@/lib/action-state";
 import {
@@ -120,13 +121,15 @@ export async function submitPublicInquiryAction(
       ...getServicesCacheTags(business.id),
     ]);
 
-    void sendPushInquiryReceivedEvent({
-      businessId: business.id,
-      inquiryId: createdInquiry.inquiryId,
-      businessSlug: slug,
-      customerName: validationResult.data.customerName,
-    }).catch((error) => {
-      console.error("Failed to queue push notification for new inquiry.", error);
+    after(async () => {
+      await sendPushInquiryReceivedEvent({
+        businessId: business.id,
+        inquiryId: createdInquiry.inquiryId,
+        businessSlug: slug,
+        customerName: validationResult.data.customerName,
+      }).catch((error) => {
+        console.error("Failed to queue push notification for new inquiry.", error);
+      });
     });
 
   } catch (error) {

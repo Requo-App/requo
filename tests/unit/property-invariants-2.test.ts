@@ -6696,7 +6696,7 @@ describe("quote catalogue invariants", () => {
       sent: "Sent",
       revision_requested: "Revision requested",
       accepted: "Accepted",
-      rejected: "Rejected",
+      rejected: "Declined",
       expired: "Expired",
       voided: "Voided",
     });

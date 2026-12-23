@@ -1,6 +1,6 @@
 import "server-only";
 
-import { inngest } from "@/lib/inngest/client";
+import { dispatchEventPayloads, type EnqueueOptions } from "@/lib/jobs/queue";
 
 // --- Constants ---
 
@@ -148,7 +148,10 @@ async function sleep(ms: number): Promise<void> {
  * On partial delivery failure, retries only failed payloads up to 3
  * attempts with exponential backoff.
  */
-export async function batchSendEvents(events: EventPayload[]): Promise<void> {
+export async function batchSendEvents(
+  events: EventPayload[],
+  options: EnqueueOptions = {},
+): Promise<void> {
   if (events.length === 0) return;
 
   const batchId = generateBatchId();
@@ -161,7 +164,7 @@ export async function batchSendEvents(events: EventPayload[]): Promise<void> {
   }
 
   // Send with retry on partial failure
-  await sendWithRetry(batchId, splitEvents);
+  await sendWithRetry(batchId, splitEvents, options);
 }
 
 /**
@@ -175,6 +178,7 @@ export async function sendBatchedNotification(
   eventName: string,
   recipients: Recipient[],
   maxPerEvent: number = MAX_RECIPIENTS_PER_EVENT,
+  options: EnqueueOptions = {},
 ): Promise<void> {
   if (recipients.length === 0) return;
 
@@ -188,7 +192,7 @@ export async function sendBatchedNotification(
     });
   }
 
-  await batchSendEvents(events);
+  await batchSendEvents(events, options);
 }
 
 // --- Internal Helpers ---
@@ -196,6 +200,7 @@ export async function sendBatchedNotification(
 async function sendWithRetry(
   batchId: string,
   events: EventPayload[],
+  options: EnqueueOptions = {},
 ): Promise<void> {
   let pendingEvents = [...events];
   let attempt = 0;
@@ -205,14 +210,14 @@ async function sendWithRetry(
     const failedEvents: EventPayload[] = [];
 
     try {
-      await inngest.send(pendingEvents as Parameters<typeof inngest.send>[0]);
+      await dispatchEventPayloads(pendingEvents, options);
       delivered += pendingEvents.length;
       pendingEvents = [];
     } catch {
       // On error, try sending individually to isolate failures
       for (const event of pendingEvents) {
         try {
-          await inngest.send(event as Parameters<typeof inngest.send>[0]);
+          await dispatchEventPayloads([event], options);
           delivered++;
         } catch {
           failedEvents.push(event);

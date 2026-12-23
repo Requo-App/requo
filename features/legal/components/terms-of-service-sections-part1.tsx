@@ -1,14 +1,16 @@
 /** Terms sections part 1: acceptance through prohibited use. */
 /** Terms of Service document sections (content data for LegalDocumentPage). */
 
-import { legalConfig } from "@/features/legal/config";
+import { getLegalConfig } from "@/features/legal/config";
 import {
   type LegalDocumentSection,
   LegalList,
   LegalParagraph,
 } from "@/features/legal/components/legal-document-page";
 
-export const termsSectionsPart1: LegalDocumentSection[] = [
+export function getTermsSectionsPart1(): LegalDocumentSection[] {
+  const legalConfig = getLegalConfig();
+  return [
   {
     id: "acceptance",
     legacyIds: ["eligibility"],
@@ -123,4 +125,5 @@ export const termsSectionsPart1: LegalDocumentSection[] = [
       </>
     ),
   },
-];
+  ];
+}

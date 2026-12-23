@@ -7,6 +7,7 @@ import { getEffectiveInvoiceStatusSql } from "@/features/invoices/queries";
 import { getTodayUtcDateString } from "@/features/quotes/utils";
 import { db } from "@/lib/db/client";
 import { activityLogs, businesses, invoices } from "@/lib/db/schema";
+import { getJobsDriver } from "@/lib/deployment";
 import { sendPushInvoiceOverdueEvent } from "@/lib/inngest/send";
 import { newEntityId } from "@/lib/ids";
 
@@ -62,6 +63,14 @@ export async function processInvoiceOverdue(): Promise<InvoiceOverdueSummary> {
 
   for (const row of overdueInvoices) {
     processed++;
+    const overduePush = {
+      businessId: row.businessId,
+      businessSlug: row.businessSlug,
+      invoiceId: row.invoiceId,
+      invoiceNumber: row.invoiceNumber,
+      customerName: row.customerName,
+      dueDate: row.dueDate,
+    };
 
     try {
       await db.transaction(async (tx) => {
@@ -89,18 +98,17 @@ export async function processInvoiceOverdue(): Promise<InvoiceOverdueSummary> {
           createdAt: now,
           updatedAt: now,
         });
+
+        if (getJobsDriver() === "postgres") {
+          await sendPushInvoiceOverdueEvent(overduePush, { tx });
+        }
       });
 
-      void sendPushInvoiceOverdueEvent({
-        businessId: row.businessId,
-        businessSlug: row.businessSlug,
-        invoiceId: row.invoiceId,
-        invoiceNumber: row.invoiceNumber,
-        customerName: row.customerName,
-        dueDate: row.dueDate,
-      }).catch((error) => {
-        console.error("Failed to queue push notification for overdue invoice.", error);
-      });
+      if (getJobsDriver() !== "postgres") {
+        await sendPushInvoiceOverdueEvent(overduePush).catch((error) => {
+          console.error("Failed to queue push notification for overdue invoice.", error);
+        });
+      }
 
       notified++;
     } catch (error) {

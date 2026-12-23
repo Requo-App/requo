@@ -116,7 +116,7 @@ export async function OperationsDeliveryRow(props: OperationsSectionProps) {
                   tone: "positive",
                 },
                 {
-                  label: "Rejected",
+                  label: "Declined",
                   value: formatNumber(verticals.changeOrders.rejected),
                 },
                 {

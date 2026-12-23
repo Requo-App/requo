@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { Pencil, Printer, ReceiptText } from "lucide-react";
+import { Pencil, ReceiptText } from "lucide-react";
 
 import {
   DashboardDetailHeader,
@@ -26,7 +26,6 @@ import {
 import {
   getBusinessInvoiceEditPath,
   getBusinessInvoiceExportPath,
-  getBusinessInvoicePrintPath,
 } from "@/features/businesses/routes";
 import { formatQuoteDate } from "@/features/quotes/utils";
 import {
@@ -148,15 +147,12 @@ async function InvoiceHeaderRegion({ params }: InvoiceDetailPageProps) {
   const canVoidInvoice = canManageFinancials && !isVoided && invoice.paidInCents === 0;
   const canRecordPayment =
     canManageFinancials && !isDraft && !isVoided && invoice.balanceInCents > 0;
-  const printHref = getBusinessInvoicePrintPath(businessSlug, invoice.id);
   const editHref = canEditDraft
     ? getBusinessInvoiceEditPath(businessSlug, invoice.id)
     : null;
-  // One primary per state: Record payment > Send > Print. Edit draft and
-  // Print serve as the secondary; everything else lives in More actions.
-  const showPrimaryPrint = !canRecordPayment && !canMarkSent;
+  // One primary per state: Record payment > Send. Edit draft is the
+  // secondary on drafts; PDF/PNG exports live in More actions.
   const showSecondaryEdit = canMarkSent && editHref !== null;
-  const showSecondaryPrint = canRecordPayment;
 
   return (
     <DashboardDetailHeader
@@ -189,20 +185,6 @@ async function InvoiceHeaderRegion({ params }: InvoiceDetailPageProps) {
               isRequoEmailAvailable={isEmailConfigured}
             />
           ) : null}
-          {showPrimaryPrint ? (
-            <Button
-              asChild
-              aria-label="Print invoice"
-              title="Print invoice"
-              size="sm"
-              className={mobileNavbarIconButtonClassName}
-            >
-              <Link href={printHref}>
-                <Printer data-icon="inline-start" />
-                <span className="hidden lg:inline">Print</span>
-              </Link>
-            </Button>
-          ) : null}
           {showSecondaryEdit && editHref ? (
             <Button
               asChild
@@ -218,24 +200,8 @@ async function InvoiceHeaderRegion({ params }: InvoiceDetailPageProps) {
               </Link>
             </Button>
           ) : null}
-          {showSecondaryPrint ? (
-            <Button
-              asChild
-              variant="outline"
-              aria-label="Print invoice"
-              title="Print invoice"
-              size="sm"
-              className={mobileNavbarIconButtonClassName}
-            >
-              <Link href={printHref}>
-                <Printer data-icon="inline-start" />
-                <span className="hidden lg:inline">Print</span>
-              </Link>
-            </Button>
-          ) : null}
           <InvoiceManageDropdown
             editHref={showSecondaryEdit ? null : editHref}
-            printHref={showPrimaryPrint || showSecondaryPrint ? null : printHref}
             canVoid={canVoidInvoice}
             voidAction={voidInvoiceAction.bind(null, invoice.id)}
             pdfHref={getBusinessInvoiceExportPath(businessSlug, invoice.id, "pdf")}

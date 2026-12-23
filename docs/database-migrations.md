@@ -24,6 +24,15 @@ For Supabase:
 
 `db:migrate` now rejects pooler URLs on `6543` to prevent broken DDL runs.
 
+`db:migrate` runs `scripts/migrate-db.mjs`: plain Node.js using production
+dependencies only, so the same command runs from a checkout and inside the
+self-hosted image (which ships `drizzle/` and the script, but not `tsx`). It
+applies the idempotent plain-PostgreSQL bootstrap (roles and `storage.buckets`
+when missing), then Drizzle migrations, under a PostgreSQL advisory lock so two
+migration containers cannot run at once. Remote hostnames require TLS by
+default; single-label Compose service names such as `db` stay plaintext, and an
+explicit `sslmode` in the URL is honored by postgres.js.
+
 ## Commands
 
 | Command | Purpose |
@@ -31,6 +40,7 @@ For Supabase:
 | `npm run db:generate -- --name <name>` | Generate SQL migration from schema changes (dev only) |
 | `npm run db:migrate` | Apply migrations in normal mode |
 | `npm run db:migrate:strict` | Apply migrations and require `DATABASE_MIGRATION_URL` |
+| `npm run db:bootstrap:vanilla` | Run only the idempotent plain-PostgreSQL bootstrap |
 | `npm run db:reset` | Drop local DB objects and re-run migrations |
 | `npm run db:studio` | Open Drizzle Studio |
 | `npx tsx scripts/mark-migrations-applied.ts` | Mark existing migrations as applied without executing SQL |
@@ -59,19 +69,24 @@ git commit -m "feat: ..."
 Production should never generate new migrations.
 It should only apply committed ones.
 
-`vercel-build` runs:
+Run migrations in the deploy pipeline before building and promoting the app:
 
 ```bash
-npm run db:migrate:strict && next build
+npm run db:migrate:strict && npm run build
 ```
 
-`db:migrate:strict` fails if `DATABASE_MIGRATION_URL` is missing.
+`db:migrate:strict` fails if `DATABASE_MIGRATION_URL` is missing. Neither
+Cloudflare Workers nor the self-hosted app container applies migrations on
+startup; run this step before starting the new container or Worker version.
+From a checkout run it directly; for the image run a one-off container with the
+same image, e.g. `docker run --rm --env-file .env.production <image> npm run
+db:migrate:strict`.
 
 ### 3) Deployment order and backward compatibility
 
-The production build applies migrations before `next build`. While that build
-runs, the previous deployment is still serving traffic, and it must keep
-working against the migrated schema. A failed build leaves that previous
+The deploy pipeline applies migrations before `next build` and promotion. While
+the build runs, the previous deployment is still serving traffic, and it must
+keep working against the migrated schema. A failed build leaves that previous
 deployment in place against the new schema; it does not roll the database back.
 Treat every migration as a change the currently deployed code must survive.
 

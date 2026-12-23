@@ -1,4 +1,4 @@
-import { legalConfig } from "@/features/legal/config";
+import { getLegalConfig } from "@/features/legal/config";
 import {
   LegalDocumentPage,
   type LegalDocumentSection,
@@ -7,7 +7,9 @@ import {
   LegalSubheading,
 } from "@/features/legal/components/legal-document-page";
 
-const refundSections: LegalDocumentSection[] = [
+function buildRefundSections(): LegalDocumentSection[] {
+  const legalConfig = getLegalConfig();
+  return [
   {
     id: "overview",
     title: "1. Overview",
@@ -186,9 +188,13 @@ const refundSections: LegalDocumentSection[] = [
       </>
     ),
   },
-];
+  ];
+}
 
 export function RefundPolicyPage() {
+  const legalConfig = getLegalConfig();
+  const refundSections = buildRefundSections();
+
   return (
     <LegalDocumentPage
       content={refundSections}

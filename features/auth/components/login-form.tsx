@@ -79,6 +79,10 @@ export function LoginForm({
     "/signup",
     rawNext && nextPath !== homePath ? nextPath : null,
   );
+  const errorCallbackURL = getAuthPathWithNext(
+    "/login",
+    rawNext && nextPath !== homePath ? nextPath : null,
+  );
   const [state, setState] = useState<AuthFormState>({});
   const [loadingAction, setLoadingAction] = useState<
     "email" | "magic-link" | SocialAuthProvider | null
@@ -152,6 +156,7 @@ export function LoginForm({
       const error = await requestSocialSignIn(provider, {
         callbackURL: nextPath,
         newUserCallbackURL: "/onboarding",
+        errorCallbackURL,
         fallbackMessage: `We couldn't continue with ${provider} right now.`,
       });
 

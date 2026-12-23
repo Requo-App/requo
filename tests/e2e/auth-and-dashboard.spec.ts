@@ -320,7 +320,7 @@ test("quote delivery offers manual options when Requo email is unavailable @smok
     sendDialog.getByRole("link", { name: "Open email app" }),
   ).toBeVisible();
   await expect(
-    sendDialog.getByRole("button", { name: "I'll send it myself" }),
+    sendDialog.getByRole("button", { name: "Mark as sent manually" }),
   ).toBeVisible();
   await expect(
     sendDialog.getByRole("button", { name: "Send now" }),

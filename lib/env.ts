@@ -14,6 +14,15 @@ const emptyToUndefined = <T extends z.ZodTypeAny>(schema: T) =>
 const envSchema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
   /**
+   * Background jobs driver. Cloud uses `inngest`; self-hosted defaults to
+   * the built-in PostgreSQL worker. `REQUO_JOBS_WORKER_IN_APP=0` disables
+   * the in-app worker when running a separate worker container.
+   */
+  REQUO_JOBS_DRIVER: emptyToUndefined(z.enum(["inngest", "postgres"])),
+  REQUO_JOBS_WORKER_IN_APP: emptyToUndefined(
+    z.enum(["0", "1", "true", "false"]),
+  ),
+  /**
    * `cloud` is the managed Requo Cloud service; `self-hosted` is an
    * independently operated installation. Missing values keep the historical
    * Cloud behavior so existing deployments do not change on upgrade.
@@ -56,6 +65,19 @@ const envSchema = z.object({
   AUTH_REQUIRE_EMAIL_VERIFICATION: emptyToUndefined(
     z.enum(["0", "1", "true", "false"]),
   ),
+  /**
+   * Signup gate: `open`, `invite-only`, or `closed`. Cloud defaults to open;
+   * self-hosted defaults to invite-only after the first bootstrap admin.
+   */
+  REQUO_SIGNUP_MODE: emptyToUndefined(
+    z.enum(["open", "invite-only", "closed"], {
+      error: 'REQUO_SIGNUP_MODE must be "open", "invite-only", or "closed".',
+    }),
+  ),
+  /** Self-hosted opt-in to add includeSubDomains and preload to HSTS. */
+  REQUO_HSTS_INCLUDE_SUBDOMAINS: emptyToUndefined(
+    z.enum(["0", "1", "true", "false"]),
+  ),
   NEXT_PUBLIC_BETTER_AUTH_URL: emptyToUndefined(z.url()),
   /**
    * Optional Cloudflare Turnstile bot protection. Both keys must be set
@@ -89,8 +111,36 @@ const envSchema = z.object({
   S3_PREFIX: emptyToUndefined(z.string().trim().min(1)),
   /** Filesystem root for REQUO_STORAGE_DRIVER=local. */
   LOCAL_STORAGE_ROOT: emptyToUndefined(z.string().trim().min(1)),
+  /**
+   * Optional Playwright browser server for PDF/PNG exports on Node hosts,
+   * e.g. ws://browser:3000/. When unset, exports require local Chromium.
+   */
+  REQUO_BROWSER_WS_ENDPOINT: emptyToUndefined(
+    z
+      .string()
+      .trim()
+      .refine(
+        (value) => {
+          try {
+            const { protocol } = new URL(value);
+            return protocol === "ws:" || protocol === "wss:";
+          } catch {
+            return false;
+          }
+        },
+        {
+          message:
+            "REQUO_BROWSER_WS_ENDPOINT must be a ws:// or wss:// URL.",
+        },
+      ),
+  ),
   /** Geo header used for display currency, e.g. cf-ipcountry. */
   GEO_COUNTRY_HEADER: emptyToUndefined(z.string().trim().min(1)),
+  /**
+   * Trusted reverse-proxy header carrying the client IP on self-hosted
+   * installs (e.g. x-real-ip). Cloud always reads cf-connecting-ip.
+   */
+  REQUO_CLIENT_IP_HEADER: emptyToUndefined(z.string().trim().min(1)),
   RESEND_API_KEY: emptyToUndefined(z.string().min(1)),
   RESEND_FROM_EMAIL: emptyToUndefined(z.string().trim().min(1)),
   RESEND_REPLY_TO_EMAIL: emptyToUndefined(z.email()),
@@ -164,9 +214,6 @@ const envSchema = z.object({
   POLAR_LEGACY_PRO_YEARLY_PRODUCT_ID: emptyToUndefined(z.string().min(1)),
   POLAR_LEGACY_BUSINESS_YEARLY_PRODUCT_ID: emptyToUndefined(z.string().min(1)),
   NEXT_PUBLIC_APP_URL: emptyToUndefined(z.url()),
-  /** Build-time product name used by client-side brand components. */
-  NEXT_PUBLIC_REQUO_PRODUCT_NAME: emptyToUndefined(z.string().trim().min(1)),
-  NEXT_PUBLIC_REQUO_TRIAL_DAYS: emptyToUndefined(z.coerce.number().int().min(1)),
 
   INNGEST_DEV: emptyToUndefined(z.enum(["0", "1"]).or(z.literal("true"))),
   INNGEST_EVENT_KEY: emptyToUndefined(z.string().min(1)),
@@ -249,6 +296,11 @@ export const env = envSchema.parse(process.env);
  * widget: a site key without its secret would display a check the server
  * never verifies.
  */
+/** Playwright browser-server endpoint for exports, or null for local Chromium. */
+export function getBrowserWsEndpoint(): string | null {
+  return env.REQUO_BROWSER_WS_ENDPOINT ?? null;
+}
+
 export function getTurnstileConfig() {
   const siteKey = env.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
   const secretKey = env.TURNSTILE_SECRET_KEY;
@@ -392,6 +444,11 @@ export const isQuoteAutoFollowUpEmailEnabled = !isLowEmailMode;
 export const isAnalyticsDigestEmailEnabled = !isLowEmailMode;
 export const isAnalyticsScheduledReportEmailEnabled = !isLowEmailMode;
 export const isMemberInviteEmailEnabled = !isLowEmailMode;
+
+/** True only when member invite emails can actually be delivered. */
+export const isMemberInviteEmailAvailable = Boolean(
+  isMemberInviteEmailEnabled && isEmailConfigured,
+);
 
 /**
  * Human-readable inventory of which email paths are active for this

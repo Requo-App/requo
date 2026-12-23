@@ -4,9 +4,8 @@ import { makeCronRoute } from "@/lib/security/cron";
 export const maxDuration = 30;
 
 /**
- * Worker cron (wrangler trigger): Clean up AI token logs older than 90 days.
- * Runs daily at 03:00 UTC. Replaces the Inngest `cron-token-log-cleanup` function.
- *
- * Simple DELETE query — no Inngest step functions, no retry logic, completes in <10s.
+ * Legacy cron route (kept for one release): clean up AI token logs older than
+ * 90 days. Runs daily at 03:00 UTC through the Inngest `cron-token-log-cleanup`
+ * function; external schedulers should stop calling this.
  */
 export const GET = makeCronRoute(cleanupTokenLogs);

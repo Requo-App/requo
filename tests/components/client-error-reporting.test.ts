@@ -8,10 +8,17 @@ const sentry = vi.hoisted(() => ({
 
 vi.mock("@sentry/browser", () => sentry);
 
+async function setSentryDsn(dsn: string | null) {
+  const { DEFAULT_PUBLIC_SETTINGS, setPublicSettings } = await import(
+    "@/lib/config/public"
+  );
+  setPublicSettings({ ...DEFAULT_PUBLIC_SETTINGS, sentryDsn: dsn });
+}
+
 describe("reportClientError", () => {
-  beforeEach(() => {
+  beforeEach(async () => {
     vi.resetModules();
-    vi.stubEnv("NEXT_PUBLIC_SENTRY_DSN", "https://key@sentry.example.com/1");
+    await setSentryDsn("https://key@sentry.example.com/1");
     sentry.init.mockClear();
     sentry.captureException.mockClear();
     sentry.getClient.mockClear();
@@ -49,7 +56,7 @@ describe("reportClientError", () => {
   });
 
   it("only logs when no DSN is configured", async () => {
-    vi.stubEnv("NEXT_PUBLIC_SENTRY_DSN", "");
+    await setSentryDsn(null);
 
     const { reportClientError } = await import("@/lib/observability/client");
 

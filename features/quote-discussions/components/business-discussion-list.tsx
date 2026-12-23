@@ -77,7 +77,7 @@ export function BusinessDiscussionList({
                 </p>
               </div>
               <div className="flex shrink-0 items-center gap-2">
-                {item.unreadCount > 0 ? (
+                {item.unreadCount > 0 && item.state !== "archived" ? (
                   <Badge variant="default">
                     {item.unreadCount} new
                   </Badge>

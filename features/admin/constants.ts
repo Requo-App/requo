@@ -36,6 +36,7 @@ export const ADMIN_ACTIONS = [
   "view.audit-logs",
   "view.settings",
   "view.system",
+  "view.jobs",
   // User mutations
   "user.force_verify_email",
   "user.revoke_all_sessions",
@@ -55,6 +56,8 @@ export const ADMIN_ACTIONS = [
   "business.delete",
   // Email delivery recovery
   "email.retry",
+  // Background jobs recovery
+  "job.retry",
   // Impersonation lifecycle
   "impersonation.start",
   "impersonation.stop",
@@ -78,6 +81,7 @@ export const ADMIN_TARGET_TYPES = [
   "ai-request",
   "ai-provider",
   "email",
+  "job",
   "usage",
   "settings",
   "system",

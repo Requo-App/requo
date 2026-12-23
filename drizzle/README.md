@@ -2,7 +2,7 @@
 
 ## Runner semantics (read before touching this directory)
 
-The migration runner (`drizzle-orm` migrator, invoked via `scripts/migrate.ts`)
+The migration runner (`drizzle-orm` migrator, invoked via `scripts/migrate-db.mjs`)
 records one row per applied migration in `drizzle.__drizzle_migrations` but decides
 what to run by comparing each journal entry's `when` timestamp against the single
 highest `created_at` already recorded — **not** against the set of applied hashes.
