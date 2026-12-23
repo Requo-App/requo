@@ -3,10 +3,10 @@ import type { Metadata } from "next";
 import { getIdentity } from "@/lib/config/identity";
 
 /**
- * Identity values are resolved from configuration at module load. These
- * exports remain constants so the ~90 existing importers keep working; they
- * reflect the deployment identity (Cloud defaults or operator overrides).
- * Changing identity requires a restart/rebuild, per the self-hosting docs.
+ * Identity values are resolved from runtime configuration when the server
+ * process loads. These exports remain constants so the ~90 existing importers
+ * keep working; runtime metadata/routes call the functions below so a
+ * deployment's environment determines its identity without a rebuild.
  */
 const identity = getIdentity();
 
@@ -69,6 +69,12 @@ function normalizeConfiguredUrl(url: string) {
  * silently emitting relative social URLs.
  */
 export function assertMetadataBaseResolvable(): URL {
+  // `REQUO_DOMAIN` is the configured canonical origin. Read it through the
+  // runtime config resolver so config-file/env validation stays authoritative.
+  if (process.env.REQUO_DOMAIN?.trim()) {
+    return normalizeConfiguredUrl(getIdentity().domain);
+  }
+
   const betterAuthUrl = process.env.BETTER_AUTH_URL?.trim();
 
   if (betterAuthUrl) {

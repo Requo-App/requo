@@ -15,8 +15,8 @@ import { PricingIntervalToggle } from "@/components/marketing/pricing-interval-t
 import {
   pricingComparison,
   aiDraftingClarification,
-  pricingFaqs,
-  proTrialSummary,
+  getPricingFaqs,
+  getProTrialSummary,
 } from "@/lib/plans/catalog";
 import { authClient } from "@/lib/auth/client";
 import { homePath } from "@/features/businesses/routes";
@@ -52,7 +52,7 @@ export function PricingPage({
           Requo pricing is per business: start free with the complete
           inquiry-to-payment workflow, then upgrade for automatic follow-ups,
           more live services, more AI drafting, and team access.{" "}
-          {proTrialSummary}. Local pricing is shown for supported countries;
+          {getProTrialSummary()}. Local pricing is shown for supported countries;
           subscriptions are billed per business in the currency shown at
           checkout.
         </p>
@@ -187,7 +187,7 @@ export function PricingPage({
           defaultValue="pricing-faq-0"
           type="single"
         >
-          {pricingFaqs.map((item, index) => (
+          {getPricingFaqs().map((item, index) => (
             <AccordionItem
               className="border-b border-border/40"
               key={item.question}

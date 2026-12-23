@@ -2,7 +2,8 @@
 
 Set identity through `REQUO_*` environment variables or a mounted config file.
 Self-hosted defaults are deliberately neutral, not Requo-branded. At minimum
-set `REQUO_PRODUCT_NAME` and `REQUO_SUPPORT_EMAIL`.
+set `REQUO_PRODUCT_NAME` and `REQUO_SUPPORT_EMAIL`. Runtime branding needs a
+process restart after a change, not a rebuild.
 
 The product name appears in:
 
@@ -35,21 +36,20 @@ their license before shipping them in a self-hosted distribution; do not imply
 trademark permission. Font selection is a build-time decision because Next.js
 `localFont()` loads files at build time.
 
-## Build-time versus runtime
+## Runtime versus build-time
 
 | Class | Examples | Change requires |
 | --- | --- | --- |
-| Build-time branding | `NEXT_PUBLIC_REQUO_PRODUCT_NAME`, static metadata, OG images, sitemap | Rebuild |
-| Runtime identity | support email, legal page contents, email sender, `security.txt` | Restart |
+| Runtime identity | product/company name, legal pages, metadata, `robots.txt`, `sitemap.xml`, `llms.txt`, browser public settings (`NEXT_PUBLIC_*`), email sender, `security.txt` | Restart |
+| Build-time assets | brand-font files, bundled logo/icon/OG fallbacks, `/pricing` `Vary` geo header | Rebuild |
 
-Mounted config-file identity overrides do not reach legal page bodies or
-client/edge surfaces that read `legalConfig` from environment variables directly
-(generic error states and the admin forbidden page); mirror those values in
-env. Server metadata, email, and `security.txt` use the resolved config identity.
-See [legal](./legal.md).
+The root layout passes resolved identity and public settings to the browser at
+runtime. Legal pages, error states, and the admin forbidden page use the same
+resolved config identity, including mounted config-file overrides. See
+[legal](./legal.md).
 
 `npm run config:check` reports the public brand fingerprint. Compare it across
-build and runtime to detect drift.
+deployments to detect configuration drift.
 
 ## Email sender
 

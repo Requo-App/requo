@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server";
+import { connection, NextResponse } from "next/server";
 
 import { isMarketingEnabled } from "@/lib/config/features";
 import { isBillingEnabled } from "@/lib/deployment";
@@ -12,9 +12,12 @@ import { billingCurrencies } from "@/lib/billing/currencies";
 import type { PaidPlan } from "@/lib/billing/types";
 import {
   annualBillingPromoCopy,
-  planCatalog,
-  proTrialSummary,
+  getPlanCatalog,
+  getProTrialSummary,
 } from "@/lib/plans/catalog";
+import { getIdentity } from "@/lib/config/identity";
+import { initializeServerConfig } from "@/lib/config/server-init";
+import { absoluteUrl } from "@/lib/seo/site";
 import { planTiers } from "@/lib/plans/plans";
 
 /**
@@ -25,6 +28,10 @@ import { planTiers } from "@/lib/plans/plans";
  * highlights) so this file cannot drift from the pricing page.
  */
 function buildPricingMarkdown(): string {
+  const identity = getIdentity();
+  const productName = identity.productName;
+  const planCatalog = getPlanCatalog();
+  const proTrialSummary = getProTrialSummary();
   const currencyRows = billingCurrencies
     .map((currency) => {
       const price = (plan: PaidPlan, interval: "monthly" | "yearly") =>
@@ -41,9 +48,9 @@ function buildPricingMarkdown(): string {
     .join("\n");
 
   const lines: string[] = [
-    "# Requo Pricing",
+    `# ${productName} Pricing`,
     "",
-    "Quote software for service businesses. Subscriptions are billed per business in the fixed local currency shown at checkout. USD is the default for countries without a local price.",
+    `${identity.description} Subscriptions are billed per business in the fixed local currency shown at checkout. USD is the default for countries without a local price.`,
     "",
     `${proTrialSummary}. When the trial ends, the business returns to Free and its data stays available.`,
     "",
@@ -83,13 +90,15 @@ function buildPricingMarkdown(): string {
 
   lines.push(
     "Local pricing is available in the United Kingdom, Canada, Australia, the eurozone, New Zealand, Singapore, the United Arab Emirates, the Philippines, India, and South Africa.",
-    "See https://requo.app/pricing for the full comparison table.",
+    `See ${absoluteUrl("/pricing")} for the full comparison table.`,
   );
 
   return `${lines.join("\n")}\n`;
 }
 
-export function GET() {
+export async function GET() {
+  await connection();
+  initializeServerConfig();
   if (!isMarketingEnabled() || !isBillingEnabled()) {
     return new NextResponse("Not Found", { status: 404 });
   }

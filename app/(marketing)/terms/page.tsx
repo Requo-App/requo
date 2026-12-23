@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { cacheLife } from "next/cache";
+import { connection } from "next/server";
 
 import { StructuredData } from "@/components/seo/structured-data";
 import { TermsOfServicePage } from "@/features/legal/components/terms-of-service-page";
@@ -9,15 +9,20 @@ import {
   getBreadcrumbListStructuredData,
 } from "@/lib/seo/structured-data";
 import { enforceLegalRoute } from "@/lib/config/gating";
+import { getIdentity } from "@/lib/config/identity";
 import { LegalExternalLink } from "@/features/legal/components/legal-external-link";
 import { LegalNotConfigured } from "@/features/legal/components/legal-not-configured";
 
-export const metadata: Metadata = createPageMetadata({
-  description:
-    "The Requo Terms of Service cover public pages, businesses, user content, AI-assisted features, and liability limits for service businesses using Requo.",
-  pathname: "/terms",
-  title: "Terms of Service",
-});
+export async function generateMetadata(): Promise<Metadata> {
+  await connection();
+  const productName = getIdentity().productName;
+  return createPageMetadata({
+    description:
+      `The ${productName} Terms of Service cover public pages, businesses, user content, AI-assisted features, and liability limits for service businesses using ${productName}.`,
+    pathname: "/terms",
+    title: "Terms of Service",
+  });
+}
 
 export default function TermsPage() {
   const legalBehavior = enforceLegalRoute("terms");
@@ -27,12 +32,10 @@ export default function TermsPage() {
   if (legalBehavior.kind === "external") {
     return <LegalExternalLink title="Terms of Service" url={legalBehavior.url} />;
   }
-  return <CachedTermsPage  />;
+  return <TermsContent />;
 }
 
-async function CachedTermsPage() {
-  "use cache";
-  cacheLife("hours");
+function TermsContent() {
   const breadcrumbItems = buildBreadcrumbsForPathname("/terms", {
     "/terms": "Terms of Service",
   });

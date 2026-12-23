@@ -1,14 +1,15 @@
 /**
  * Content Security Policy builder.
  *
- * The policy is intentionally static. Requo's public pages are prerendered
- * (and partially prefetched) and served from the CDN, so a per-request nonce
- * would force dynamic rendering and disable that cache path. Next.js also
- * emits inline RSC flight scripts that cannot be hashed on static pages. The
- * resulting policy therefore allows `'unsafe-inline'` for scripts and styles.
+ * The policy is intentionally nonce-free: Requo's public pages are cached, and
+ * a per-request nonce would force dynamic rendering and disable that cache
+ * path. Next.js also emits inline RSC flight scripts that cannot be hashed on
+ * cached pages. The resulting policy therefore allows `'unsafe-inline'` for
+ * scripts and styles. `request-csp.ts` assembles the options per request.
  *
- * Keep this module dependency-free so `next.config.ts` can import it without
- * pulling in the application runtime or environment validation.
+ * Keep this module dependency-free so both the proxy and `next.config.ts` can
+ * import it without pulling in the application runtime or environment
+ * validation.
  */
 
 export type CspMode = "report-only" | "enforce";

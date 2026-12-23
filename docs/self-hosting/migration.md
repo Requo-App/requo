@@ -24,13 +24,15 @@ gains the following defaults:
 
 ## Migration steps
 
-1. Set an identity before rebuilding: at minimum `REQUO_PRODUCT_NAME` and
-   `REQUO_SUPPORT_EMAIL`, plus legal URLs if you use `REQUO_LEGAL_MODE=external`.
-   Identity in static pages and `NEXT_PUBLIC_*` values is baked at build time;
-   set `NEXT_PUBLIC_REQUO_PRODUCT_NAME` as well and rebuild once.
+1. Set an identity in the runtime environment (or mounted config file): at
+   minimum `REQUO_PRODUCT_NAME` and `REQUO_SUPPORT_EMAIL`, plus legal URLs if
+   you use `REQUO_LEGAL_MODE=external`. Branding, metadata, discovery files,
+   legal pages, browser public settings (`NEXT_PUBLIC_*`), and CSP origins are
+   resolved at runtime; no rebuild is required. Restart the process after
+   changing them.
 2. Run `npm run config:check`. Fix any field-level error before deploying. The
-   command prints a public brand fingerprint — record it so build/runtime drift
-   can be detected.
+   command prints a public brand fingerprint — record it so configuration drift
+   between environments can be detected.
 3. Apply migrations: `npm run db:migrate`. Migration `0050_embedding_metadata`
    adds two nullable columns; old rows keep `NULL` metadata and fall back to
    lexical retrieval until backfilled.

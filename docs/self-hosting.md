@@ -477,22 +477,15 @@ local development only.
 The root `Dockerfile` builds a thin Node.js 24 image for a VPS or container
 host:
 
-- The build stage runs `npm ci` and `npm run build` with `ARG`/`ENV`
-  placeholders. Pass real values with `--build-arg` for the build-time values
-  the Dockerfile declares: `BETTER_AUTH_URL`, `NEXT_PUBLIC_APP_URL`,
-  `NEXT_PUBLIC_BETTER_AUTH_URL`, `REQUO_PRODUCT_NAME`,
-  `NEXT_PUBLIC_REQUO_PRODUCT_NAME`, `NEXT_PUBLIC_REQUO_TRIAL_DAYS`,
-  `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`,
-  `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `NEXT_PUBLIC_TURNSTILE_SITE_KEY`,
-  `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `NEXT_PUBLIC_SENTRY_DSN`,
-  `GOOGLE_SITE_VERIFICATION`, `GEO_COUNTRY_HEADER`, and the storage/CSP values
-  `REQUO_STORAGE_DRIVER`, `REQUO_REALTIME_DRIVER`, `S3_ENDPOINT`,
-  `S3_BUCKET`, `S3_REGION`, `S3_FORCE_PATH_STYLE`, `REQUO_CSP_SCRIPT_SRC`,
-  `REQUO_CSP_CONNECT_SRC`, `REQUO_CSP_FRAME_SRC`, `REQUO_CSP_STYLE_SRC`, and
-  `REQUO_CSP_IMG_SRC`. Do not pass secrets as build args; supply real
-  `BETTER_AUTH_SECRET` and `DATABASE_URL` only at runtime. For other build-time
-  static identity/metadata values, build on a Node 24 host with those variables
-  set, or add the matching builder `ARG`/`ENV` lines to the Dockerfile.
+- The build stage runs `npm ci` and `npm run build` with placeholder
+  `ARG`/`ENV` values. Runtime identity, branding, legal pages, metadata,
+  discovery files, `NEXT_PUBLIC_*` values, storage/Supabase origins, and CSP
+  origins are read when the container runs (CSP per request in `proxy.ts`), so
+  pass them with `-e` or `--env-file` instead of `--build-arg`. Remaining
+  build-time values are `GEO_COUNTRY_HEADER` (for the `/pricing` cache `Vary`
+  header), `GOOGLE_SITE_VERIFICATION`, and bundled brand-font assets. Do not
+  pass secrets as build args; supply `BETTER_AUTH_SECRET` and `DATABASE_URL`
+  only at runtime, and restart the container after changing runtime values.
 - The runtime stage runs `npm ci --omit=dev`, installs Playwright Chromium
   under `/ms-playwright` for PNG/PDF exports, runs as the non-root `node` user,
   writes local storage under `LOCAL_STORAGE_ROOT=/data/storage` (mount a
@@ -507,12 +500,10 @@ host:
   container does not run migrations on startup.
 
 ```bash
-docker build \
-  --build-arg REQUO_PRODUCT_NAME="Acme Quotes" \
-  --build-arg NEXT_PUBLIC_REQUO_PRODUCT_NAME="Acme Quotes" \
-  --build-arg BETTER_AUTH_URL=https://quotes.example.com \
-  -t requo:local .
+docker build -t requo:local .
 docker run --env-file .env.production -p 3000:3000 \
+  -e REQUO_PRODUCT_NAME="Acme Quotes" \
+  -e BETTER_AUTH_URL=https://quotes.example.com \
   -e LOCAL_STORAGE_ROOT=/data/storage \
   -v requo-storage:/data/storage requo:local
 # Optional mounted config: add
@@ -533,27 +524,24 @@ npm run build
 npm run start
 ```
 
-### Identity and build-time limits
+### Runtime identity and build-time limits
 
-- Static metadata, `sitemap.xml`, `robots.txt`, `llms.txt`, and
-  `NEXT_PUBLIC_*` values are baked at build time. Set identity variables (for
-  example `REQUO_PRODUCT_NAME` and `NEXT_PUBLIC_REQUO_PRODUCT_NAME`) before
-  building; changing them at runtime requires a rebuild. `npm run config:check`
-  prints a public brand fingerprint to compare build and runtime config.
-- Legal pages and client/edge surfaces that use `legalConfig` (legal copy,
-  generic error states, the admin forbidden page) read `REQUO_*` environment
-  variables directly with Requo defaults rather than `lib/config`. Mounted
-  config-file identity overrides do not reach those surfaces; mirror identity
-  values in environment variables when you rely on them. Server metadata,
-  email, and `security.txt` use the resolved config identity. See
-  [legal pages](self-hosting/legal.md).
+- Identity, legal pages, metadata, `robots.txt`, `sitemap.xml`, `llms.txt`,
+  browser public settings (`NEXT_PUBLIC_*`), brand marks, and provider labels
+  are resolved from the runtime environment or mounted config file. Changing
+  them requires a process restart, not a rebuild. `npm run config:check` prints
+  a public brand fingerprint for comparing resolved configurations.
+- Legal pages, generic error states, and the admin forbidden page use the
+  resolved config identity from `lib/config`, including mounted config-file
+  overrides. See [legal pages](self-hosting/legal.md).
 - Brand-font selection (`REQUO_BRAND_FONT` / `REQUO_BRAND_FONT_URL`) is not yet
   wired into the root layout: the build currently loads the bundled ApfelGrotezk
   font files. See [branding](self-hosting/branding.md#fonts).
-- Cache and security headers: the `/pricing` `Vary` geo header and CSP origins
-  (Supabase, S3 upload host, Sentry, Turnstile, and `REQUO_CSP_*`) are generated
-  from build-time environment values in `next.config.ts`. Set them before
-  building as well as at runtime, and rebuild after changing those origins.
+- Cache and security headers: the `/pricing` `Vary` geo header is generated at
+  build time from `GEO_COUNTRY_HEADER`, so set it before building as well as at
+  runtime. CSP origins (Supabase, S3 upload host, Sentry, Turnstile, and
+  `REQUO_CSP_*`) are generated per request in `proxy.ts` from runtime
+  environment values; changing them requires a restart, not a rebuild.
 
 Health checks are available to administrators in the admin console. The
 storage row probes the selected driver, and the billing row reports `Not used`

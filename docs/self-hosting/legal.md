@@ -23,13 +23,13 @@ A missing URL renders a "not configured" page with the configured support
 email instead of fabricated legal text. `generic` mode inserts an
 "operator must review" notice; it is not legal advice.
 
-Legal page bodies and client/edge surfaces that import `legalConfig`
-(generic error states and the admin forbidden page) read `REQUO_*` environment
-variables directly with Requo defaults rather than `lib/config`. Mounted
-config-file identity and legal overrides do not reach those surfaces; mirror
-identity values (including `REQUO_HOSTING_PROVIDER`, `REQUO_STORAGE_PROVIDER`,
-and `REQUO_PAYMENT_PROVIDER`) in environment variables if you rely on them.
-Server metadata, email, and `security.txt` use the resolved config identity.
+Legal page bodies, generic error states, and the admin forbidden page resolve
+identity and legal values from `lib/config` at runtime, so both environment
+variables and mounted config-file overrides reach them. Changing them requires
+a process restart, not a rebuild. `REQUO_HOSTING_PROVIDER`,
+`REQUO_STORAGE_PROVIDER`, and `REQUO_PAYMENT_PROVIDER` override the provider
+labels shown on the legal and security pages. Server metadata, email, and
+`security.txt` use the same resolved config identity.
 
 ## Subprocessors
 
