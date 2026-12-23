@@ -185,6 +185,10 @@ root [`SECURITY.md`](../../SECURITY.md).
   and auth responses (static app-shell rules plus business-scoped routes in
   `proxy.ts`). Do not apply it to public pages, logos, OG images, or public
   APIs; those are intentionally embeddable/cross-origin resources.
+- Customer quote links (`/quote/*`) carry a bearer-style token in the path and
+  are served `Cache-Control: private, no-store, max-age=0` with
+  `Referrer-Policy: no-referrer`, so shared caches and referrers do not retain
+  them.
 - `proxy.ts` must not run on crawler or discovery resources. Its matcher
   excludes `robots.txt`, `sitemap.xml`, `llms.txt`, `pricing.md`, `.well-known/*`,
   and social image routes so `finalizeProxyResponse()` cannot attach

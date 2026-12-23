@@ -520,14 +520,15 @@ const nextConfig: NextConfig = {
         ],
       },
       {
+        // Quote links carry customer data and a bearer-style token in the
+        // path. Keep them out of shared caches; each request renders fresh.
         source: "/quote/:path*",
         headers: [
           {
             key: "Cache-Control",
-            value: "public, s-maxage=60, stale-while-revalidate=300",
+            value: "private, no-store, max-age=0",
           },
           { key: "Referrer-Policy", value: "no-referrer" },
-          { key: "Vary", value: "Accept-Encoding" },
         ],
       },
       {
