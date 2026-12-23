@@ -69,7 +69,9 @@ country headers.
 - All `/api/cron/*` handlers are `GET` routes with
   `Authorization: Bearer $CRON_SECRET` (fail closed).
 - Cloud schedule source is `wrangler.toml` `[triggers]`.
-- Self-host Compose runs Inngest and the app registers jobs at `/api/inngest`;
+- Self-host Compose runs background jobs through the built-in PostgreSQL worker
+  (`REQUO_JOBS_DRIVER=postgres`, `REQUO_JOBS_WORKER_IN_APP=1`); Cloud keeps
+  Inngest and registers the same job registry at `/api/inngest`;
   legacy `/api/cron/*` routes remain for external schedulers for one release.
   One scheduler owner per recurring task; see
   `docs/operations/SCHEDULER-OWNERSHIP.md`.

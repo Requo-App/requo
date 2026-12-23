@@ -13,6 +13,7 @@ import {
   createKnowledgeFileRow,
   deleteKnowledgeFileRow,
   getKnowledgeFileIdForBusiness,
+  runKnowledgeFileTransaction,
 } from "@/features/knowledge/queries";
 import { getBusinessActionContext } from "@/lib/db/business-access";
 import { hasFeatureAccess } from "@/lib/plans";
@@ -20,8 +21,9 @@ import { getUsageLimit } from "@/lib/plans/usage-limits";
 import { getObjectStorage } from "@/lib/storage";
 import { getFileExtension, resolveSafeContentType } from "@/lib/files";
 import { KNOWLEDGE_FILE_ACCEPT } from "@/features/knowledge/types";
-import { inngest } from "@/lib/inngest/client";
 import { inngestEvents } from "@/lib/inngest/events";
+import { getJobsDriver } from "@/lib/deployment";
+import { enqueueEvent, enqueueJob } from "@/lib/jobs/queue";
 import { newEntityId } from "@/lib/ids";
 import { firstString } from "@/lib/zod-helpers";
 import {
@@ -167,6 +169,7 @@ export async function uploadKnowledgeFileAction(
   const fileId = newEntityId();
   const extension = finalExtension;
   const storagePath = `${businessId}/${fileId}${extension.toLowerCase()}`;
+  const knowledgeJobPayload = { businessId, fileId };
 
   try {
     await getObjectStorage().put({
@@ -176,55 +179,80 @@ export async function uploadKnowledgeFileAction(
       contentType: safeContentType,
     });
 
-    await createKnowledgeFileRow({
-      id: fileId,
-      businessId,
-      originalFileName: parsed.data.fileName,
-      storagePath,
-      mimeType: safeContentType,
-      byteSize: parsed.data.byteSize,
-    });
+    let queued = false;
+    try {
+      await runKnowledgeFileTransaction(async (tx) => {
+        await createKnowledgeFileRow(
+          {
+            id: fileId,
+            businessId,
+            originalFileName: parsed.data.fileName,
+            storagePath,
+            mimeType: safeContentType,
+            byteSize: parsed.data.byteSize,
+          },
+          tx,
+        );
+
+        // PostgreSQL jobs enqueue in the same transaction as the row. Cloud
+        // keeps Inngest, which cannot join a database transaction and is sent
+        // after commit below.
+        if (getJobsDriver() === "postgres") {
+          await enqueueJob("knowledge-file-uploaded", knowledgeJobPayload, { tx });
+          queued = true;
+        }
+      });
+    } catch (error) {
+      console.error("Failed to create knowledge file row.", error);
+      try {
+        await getObjectStorage().delete({
+          bucket: KNOWLEDGE_FILES_BUCKET,
+          path: storagePath,
+        });
+      } catch {
+        // Ignore cleanup failures.
+      }
+      try {
+        await deleteKnowledgeFileRow(fileId, businessId);
+      } catch (cleanupError) {
+        console.error(
+          "Failed to remove the orphaned knowledge file row.",
+          cleanupError,
+        );
+      }
+      return { error: "We couldn't upload that file right now." };
+    }
+
+    if (!queued) {
+      try {
+        await enqueueEvent(
+          inngestEvents.knowledgeFileUploaded,
+          knowledgeJobPayload,
+        );
+        queued = true;
+      } catch (error) {
+        // Keep the row and stored object: the scheduled pending-file recovery
+        // job retries processing once the queue is reachable again.
+        console.error(
+          "Failed to queue knowledge file processing; recovery will retry.",
+          error,
+        );
+      }
+    }
 
     invalidateKnowledgeCache(businessId);
 
-    // Fire-and-forget processing; failures surface as file status.
-    await inngest.send({
-      name: inngestEvents.knowledgeFileUploaded,
-      data: { businessId, fileId },
-    });
+    return {
+      success: queued
+        ? "File uploaded and processing will start shortly."
+        : "File uploaded. Processing will retry shortly.",
+      fileId,
+      status: "pending",
+    };
   } catch (error) {
-    console.error("Failed to create knowledge file row.", error);
-
-    // Best-effort cleanup of the uploaded object.
-    try {
-      await getObjectStorage().delete({
-        bucket: KNOWLEDGE_FILES_BUCKET,
-        path: storagePath,
-      });
-    } catch {
-      // Ignore cleanup failures.
-    }
-
-    // The row has to go too. Leaving it behind left a "pending" file whose
-    // object was gone: it could never process, the UI offered no retry, and
-    // it permanently consumed one of the plan's knowledge-source slots.
-    try {
-      await deleteKnowledgeFileRow(fileId, businessId);
-    } catch (cleanupError) {
-      console.error(
-        "Failed to remove the orphaned knowledge file row.",
-        cleanupError,
-      );
-    }
-
+    console.error("Failed to upload knowledge file.", error);
     return { error: "We couldn't upload that file right now." };
   }
-
-  return {
-    success: "File uploaded and processing will start shortly.",
-    fileId,
-    status: "pending",
-  };
 }
 
 export async function deleteKnowledgeFileAction(
