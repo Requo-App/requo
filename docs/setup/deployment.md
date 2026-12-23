@@ -42,8 +42,11 @@ Builds):
 
 - Build command:
   `npx opennextjs-cloudflare build && find .open-next -name '*.map' -delete`
-- Deploy command:
-  `npx wrangler deploy --minify --upload-source-maps=false && npx opennextjs-cloudflare populateCache remote`
+- Deploy command: `npm run deploy:cloudflare`
+  (`npm run db:migrate:strict` → `wrangler deploy --minify
+  --upload-source-maps=false` → `opennextjs-cloudflare populateCache remote`).
+  The migration runs first and strict mode fails the chain before the new
+  Worker version deploys if it cannot connect or a migration fails.
 - Previews are **disabled**. Reason: with observability on, `wrangler
   preview` uploads sourcemaps and the upload exceeds the 60 MiB limit.
   (Production deploys pass `--upload-source-maps=false` for the same reason.)
@@ -64,6 +67,10 @@ These are set in the Builds settings, not as Worker secrets:
   `SUPABASE_SERVICE_ROLE_KEY`.
 - Workers build toggles: `NEXT_PPREFETCH_OFF=1`, `NEXT_INLINE_CSS_OFF=1`,
   `NEXT_CF_BUILD=1`.
+- `DATABASE_MIGRATION_URL` — the **real** production direct Postgres URL
+  (port 5432, not the 6543 pooler) so the deploy command can run
+  `npm run db:migrate:strict` before the new version goes live. Keep it as a
+  secret Builds setting; it is not a `NEXT_PUBLIC_*` value.
 - `CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING` as a dummy: local binding
   resolution during builds must not demand a real local Hyperdrive string;
   the runtime binding uses the remote Cloudflare-side config (see
@@ -420,7 +427,7 @@ Response Compression above).
 
 1. Provision the database and set `DATABASE_URL` plus `DATABASE_MIGRATION_URL`.
 2. Set Better Auth envs and deploy the app at the intended public origin.
-3. Run `npm run db:migrate`.
+3. Run `npm run db:migrate:strict` (the production deploy command runs it automatically for Cloudflare Workers).
 4. Configure Supabase storage credentials and verify upload-backed flows.
 5. Configure email providers and verify forgot-password plus quote-send flows.
 6. Configure at least one AI provider and verify the inquiry assistant.
