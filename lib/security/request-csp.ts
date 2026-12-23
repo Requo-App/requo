@@ -5,7 +5,7 @@ function envValue(env: NodeJS.ProcessEnv, name: string): string | undefined {
 }
 
 // A browser upload can go directly to S3, so the CSP needs the origin of the
-// presigned POST URL. Custom endpoints may use path-style or virtual-host
+// presigned upload URL. Custom endpoints may use path-style or virtual-host
 // addressing; allow both derived forms.
 function getS3UploadUrls(env: NodeJS.ProcessEnv): string[] {
   const endpoint = envValue(env, "S3_ENDPOINT");

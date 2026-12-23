@@ -452,8 +452,10 @@ File uploads go through one provider-neutral storage port. Choose a driver with
 - `supabase` uses Supabase Storage. Set `NEXT_PUBLIC_SUPABASE_URL`, a
   browser-safe key (`NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` or
   `NEXT_PUBLIC_SUPABASE_ANON_KEY`), and `SUPABASE_SERVICE_ROLE_KEY`.
-- `s3` uses one S3-compatible bucket (AWS S3, MinIO). Set the `S3_*`
-  variables; `S3_PREFIX` keeps the logical buckets apart.
+- `s3` uses one S3-compatible bucket (AWS S3, Cloudflare R2, MinIO,
+  Backblaze B2). Set the `S3_*` variables; `S3_PREFIX` keeps the logical
+  buckets apart. Use `S3_REGION=auto` for R2, set the bucket's real region for
+  AWS S3, and set `S3_FORCE_PATH_STYLE=1` for MinIO.
 - `local` writes under `LOCAL_STORAGE_ROOT`. This is the Compose default and
   the zero-dependency choice for a single host. Use a persistent volume, and do
   not use local disk across multiple app instances unless the directory is
@@ -468,25 +470,25 @@ checks. Keep buckets private: downloads and approval artifacts are proxied
 through authenticated or token-scoped application routes, never a public bucket
 URL.
 
-Cloudflare R2 and Backblaze B2 are unsupported by this browser POST upload flow.
-
-Inquiry attachments upload directly to S3 with a presigned POST policy that
-caps the object at the plan limit. The bucket must allow browser `POST`
-requests from the application origin; a typical CORS rule is:
+Inquiry attachments upload directly to S3 with a presigned `PUT` URL. The
+signature fixes the object key, content type, and exact `Content-Length`, so
+the provider rejects a different byte count. Before accepting the inquiry, the
+application checks the stored object's size and detected file type. The bucket
+must allow browser `PUT` requests from the application origin; a typical CORS
+rule is:
 
 ```json
 [
   {
     "AllowedOrigins": ["https://requo.example.com"],
-    "AllowedMethods": ["POST"],
+    "AllowedMethods": ["PUT"],
     "AllowedHeaders": ["Content-Type"],
     "MaxAgeSeconds": 3000
   }
 ]
 ```
 
-The policy also fixes the object key and content type. Downloads remain
-same-origin through Requo, so the bucket itself stays private.
+Downloads remain same-origin through Requo, so the bucket itself stays private.
 
 Realtime is separate. `REQUO_REALTIME_DRIVER=supabase` requires
 `NEXT_PUBLIC_SUPABASE_URL`, a browser-safe key

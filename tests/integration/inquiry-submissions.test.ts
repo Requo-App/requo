@@ -274,7 +274,12 @@ describe("features/inquiries public and manual submissions", () => {
     });
   });
 
-  it.each(["mismatched-bytes", "unavailable-object", "oversized-object"])(
+  it.each([
+    "mismatched-bytes",
+    "unavailable-object",
+    "oversized-object",
+    "wrong-size-object",
+  ])(
     "rejects %s before persisting an inquiry",
     async (failure) => {
       const business = await getPublicInquiryBusinessBySlug(ids.businessSlug);
@@ -282,7 +287,12 @@ describe("features/inquiries public and manual submissions", () => {
       const bytes = Buffer.from("This text is not a PDF, despite the extension and metadata.");
       storage.info.mockResolvedValue({
         data: {
-          size: failure === "oversized-object" ? 6 * 1024 * 1024 : bytes.length,
+          size:
+            failure === "oversized-object"
+              ? 6 * 1024 * 1024
+              : failure === "wrong-size-object"
+                ? bytes.length + 1
+                : bytes.length,
           contentType: "application/pdf",
         },
         error: null,

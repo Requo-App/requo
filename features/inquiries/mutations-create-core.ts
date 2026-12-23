@@ -82,6 +82,7 @@ export async function createInquirySubmission({
 
     if (
       observedSize <= 0 ||
+      observedSize !== attachmentUpload.fileSize ||
       (typeof maxAttachmentBytes === "number" &&
         observedSize > maxAttachmentBytes)
     ) {
