@@ -3,6 +3,12 @@
 This release makes deployment decisions configurable without source edits.
 Existing installations keep their behavior unless they opt in.
 
+For the 0.2.0 release, read the "Required settings" and "Breaking changes" at
+the top of [CHANGELOG.md](../../CHANGELOG.md) first: self-hosted background jobs
+now default to the built-in PostgreSQL worker, the production Compose stack no
+longer runs Inngest, server-rendered PDF/PNG exports need the optional browser
+service, and S3 buckets need CORS `PUT` for uploads.
+
 ## What changes by default
 
 Nothing for a Cloud deployment (`REQUO_DEPLOYMENT_MODE=cloud` or unset): the

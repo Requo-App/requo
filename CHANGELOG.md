@@ -4,9 +4,33 @@ All notable changes to this project are documented here. Format follows [Keep a 
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-24
+
+### Required settings
+
+- Set `REQUO_DEPLOYMENT_MODE` explicitly: `cloud` for managed Requo Cloud, `self-hosted` for independent installs (a missing value defaults to `cloud`).
+- Self-hosted installs: start from `.env.self-hosted.example` and `compose.production.yml`, set at least `REQUO_PUBLIC_URL`, `POSTGRES_PASSWORD`, `BETTER_AUTH_SECRET`, `REQUO_PRODUCT_NAME`, and `REQUO_SUPPORT_EMAIL`, and validate custom configuration with `npm run config:check`.
+- Identity and legal settings resolve at runtime (restart after changes): set `REQUO_PRODUCT_NAME`, `REQUO_COMPANY_NAME`, `REQUO_SUPPORT_EMAIL`, `REQUO_DOMAIN`, `REQUO_LEGAL_MODE` (`external` is the self-hosted default), and the `REQUO_*_URL` links, or mount a config file with `REQUO_CONFIG_FILE`.
+- Background jobs: self-hosted defaults to the built-in PostgreSQL worker (`REQUO_JOBS_DRIVER=postgres`, `REQUO_JOBS_WORKER_IN_APP=1`), so run the migrations that create `jobs` and `job_schedules` and turn off any external cron schedule once the worker runs. To keep external Inngest, set `REQUO_JOBS_DRIVER=inngest`. The legacy `/api/cron/*` routes remain for one release and require `CRON_SECRET` (at least 16 characters).
+- S3-compatible storage (`REQUO_STORAGE_DRIVER=s3`): allow browser `PUT` with `Content-Type` in the bucket CORS policy (this replaces `POST`). Use `S3_REGION=auto` for Cloudflare R2, the bucket's real region for AWS S3, and `S3_FORCE_PATH_STYLE=1` for MinIO.
+- Server-rendered PDF/PNG exports: the slim image has no bundled Chromium. Set `REQUO_BROWSER_WS_ENDPOINT=ws://browser:3000/` and start Compose with `--profile browser`; without it, exports offer the print-view fallback.
+- Signup: after the first self-hosted account becomes installation admin, new accounts require an invite unless `REQUO_SIGNUP_MODE=open`. Without an email provider, set `AUTH_REQUIRE_EMAIL_VERIFICATION=false`.
+
+### Breaking changes
+
+- Self-hosted mode now ships neutral defaults: marketing pages off, legal mode `external`, neutral "Service Hub" identity until configured, full entitlements without a billing driver, and invite-only sign-ups after the first account. Cloud keeps its checked-in branding, catalog, and plans. See [docs/self-hosting/migration.md](docs/self-hosting/migration.md).
+- Vercel is no longer a first-class target; a Vercel deployment needs an external scheduler and a trusted `GEO_COUNTRY_HEADER` (set at build time and runtime) and cannot use local-disk storage or local Chromium exports.
+- `REQUO_ANALYTICS` accepts only `none`; analytics provider scripts are no longer rendered.
+- `NEXT_PUBLIC_REQUO_PRODUCT_NAME` and `NEXT_PUBLIC_REQUO_TRIAL_DAYS` are no longer read. Use runtime `REQUO_PRODUCT_NAME` and `REQUO_TRIAL_DAYS` (or the mounted config file); clients receive them from runtime public settings without a rebuild.
+- The production Compose stack no longer runs Inngest. Self-hosted background jobs run in the app's PostgreSQL worker by default, so existing installs must stop duplicate external cron/Inngest scheduling (legacy cron routes remain for one release behind `CRON_SECRET`).
+- The self-hosted image is now slim and does not bundle Chromium; server-rendered PDF/PNG exports require the optional Playwright `browser` service and `REQUO_BROWSER_WS_ENDPOINT`.
+- S3-compatible browser uploads use a presigned `PUT` signed for the exact `Content-Length` instead of a presigned `POST` policy; bucket CORS must allow browser `PUT` with `Content-Type`.
+- Open self-hosted sign-ups are no longer the default: the first account becomes admin and later accounts need an invite unless `REQUO_SIGNUP_MODE=open` (or `closed` to refuse all).
+
 ### Added
 
 - Browser inquiry attachments now upload to S3-compatible storage with a presigned `PUT` signed for the exact `Content-Length`, so `REQUO_STORAGE_DRIVER=s3` works with Cloudflare R2, Backblaze B2, AWS S3, and MinIO. Submissions reject a stored object whose size differs from the signed upload token, and CORS only needs `PUT` with `Content-Type`.
+- Added tag-driven releases: pushing a `vX.Y.Z` tag publishes the multi-arch image, creates a GitHub release from the matching CHANGELOG section with required settings and breaking changes first, and checks the release notes against `package.json`. CI also runs an upgrade smoke against the previous release's published image, seeding real rows through the previous app, migrating with the new image, and verifying the rows survive unchanged. The README now has a short self-host quick start.
 - Added a built-in PostgreSQL background-jobs worker for self-hosted installs (`REQUO_JOBS_DRIVER=postgres`, the default for `REQUO_DEPLOYMENT_MODE=self-hosted`; Cloud keeps `inngest`). All jobs now come from one registry shared by both drivers, with durable `jobs` and `job_schedules` tables, `FOR UPDATE SKIP LOCKED` claiming, retries with backoff, per-job concurrency limits, crash recovery, and a PostgreSQL advisory lock so only one instance schedules cron runs. The worker starts with the app via `instrumentation.ts` (`REQUO_JOBS_WORKER_IN_APP=1` default); the optional Compose `worker` profile adds dedicated worker containers. Admins can review waiting, failed, and recent jobs and retry failed jobs at `/admin/jobs`. The production Compose stack no longer bundles Inngest, knowledge uploads stay stored and retry processing when queueing fails, and PostgreSQL-driver enqueues join the triggering transaction for overdue invoices and knowledge uploads. Legacy `/api/cron/*` routes remain for one release.
 - Added a server-enforced signup policy (`REQUO_SIGNUP_MODE`: `open`, `invite-only`, or `closed`). The first account on a fresh self-hosted database becomes admin under a PostgreSQL advisory lock; self-hosted defaults to invite-only after that and Cloud defaults to open. Password, magic-link, and Google sign-up enforce the policy, and invite links admit sign-up through a short-lived cookie or a matching pending email invite.
 - Email-less self-hosted installs can invite teammates with copyable links: the Members invite dialog explains that email delivery is unavailable and keeps the link prominent, while invite pages offer account creation that preserves the invite destination. Invite email also reports when delivery is skipped.
