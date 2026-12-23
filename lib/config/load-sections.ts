@@ -107,6 +107,9 @@ export function applyIdentityEnvOverrides(identity: IdentityConfig): IdentityCon
     REQUO_GOVERNING_LAW: "governingLaw",
     REQUO_VENUE: "venue",
     REQUO_LEGAL_EFFECTIVE_DATE: "effectiveDate",
+    REQUO_HOSTING_PROVIDER: "hostingProvider",
+    REQUO_STORAGE_PROVIDER: "storageProvider",
+    REQUO_PAYMENT_PROVIDER: "paymentProvider",
   };
   for (const [name, key] of Object.entries(legalEnv)) {
     const value = readEnv(name);

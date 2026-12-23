@@ -169,9 +169,6 @@ const envSchema = z.object({
   POLAR_LEGACY_PRO_YEARLY_PRODUCT_ID: emptyToUndefined(z.string().min(1)),
   POLAR_LEGACY_BUSINESS_YEARLY_PRODUCT_ID: emptyToUndefined(z.string().min(1)),
   NEXT_PUBLIC_APP_URL: emptyToUndefined(z.url()),
-  /** Build-time product name used by client-side brand components. */
-  NEXT_PUBLIC_REQUO_PRODUCT_NAME: emptyToUndefined(z.string().trim().min(1)),
-  NEXT_PUBLIC_REQUO_TRIAL_DAYS: emptyToUndefined(z.coerce.number().int().min(1)),
 
   INNGEST_DEV: emptyToUndefined(z.enum(["0", "1"]).or(z.literal("true"))),
   INNGEST_EVENT_KEY: emptyToUndefined(z.string().min(1)),

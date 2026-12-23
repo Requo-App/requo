@@ -316,6 +316,53 @@ jobs:
           echo "Timed out waiting for /api/health."
           docker logs requo-docker-smoke || true
           exit 1
+      - name: Start second container with a different brand and domain
+        run: |
+          docker run -d --name requo-docker-smoke-b \
+            --network host \
+            -e PORT=3100 \
+            -e REQUO_DEPLOYMENT_MODE=self-hosted \
+            -e DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:5432/requo \
+            -e BETTER_AUTH_SECRET=test-secret-at-least-32-characters-long-so-zod-passes \
+            -e BETTER_AUTH_URL=http://localhost:3100 \
+            -e AUTH_REQUIRE_EMAIL_VERIFICATION=false \
+            -e DISABLE_TRANSACTIONAL_EMAILS=1 \
+            -e DISABLE_MAGIC_LINK=1 \
+            -e REQUO_PRODUCT_NAME="Boreal Desk" \
+            -e REQUO_COMPANY_NAME="Boreal Studio LLC" \
+            -e REQUO_SUPPORT_EMAIL=support@boreal.example.com \
+            -e REQUO_PRIVACY_EMAIL=privacy@boreal.example.com \
+            -e REQUO_SECURITY_EMAIL=security@boreal.example.com \
+            -e REQUO_DOMAIN=https://boreal.example.com \
+            -e REQUO_LEGAL_MODE=generic \
+            -e REQUO_CSP_CONNECT_SRC=https://api.boreal.example.com \
+            -e REQUO_MARKETING_ENABLED=false \
+            -e REQUO_BILLING_DRIVER=none \
+            -e REQUO_ANALYTICS=none \
+            -e REQUO_STORAGE_DRIVER=local \
+            -e EMAIL_DOMAIN=boreal.example.com \
+            -e "EMAIL_FROM_DEFAULT=Boreal Desk <quotes@boreal.example.com>" \
+            requo:self-hosted-smoke
+      - name: Wait for second /api/health
+        shell: bash
+        run: |
+          for attempt in $(seq 1 60); do
+            if curl -fsS http://localhost:3100/api/health; then
+              echo
+              exit 0
+            fi
+            if [ "$(docker inspect -f '{{.State.Running}}' requo-docker-smoke-b 2>/dev/null)" != "true" ]; then
+              echo "Second container exited before becoming healthy."
+              docker logs requo-docker-smoke-b || true
+              exit 1
+            fi
+            sleep 2
+          done
+          echo "Timed out waiting for second /api/health."
+          docker logs requo-docker-smoke-b || true
+          exit 1
+      - name: Verify the same image serves two runtime brands
+        run: node scripts/test/docker-runtime-brand-smoke.mjs
       - run: npx playwright install --with-deps chromium
       - run: node scripts/test/docker-smoke.mjs
         env:
@@ -325,6 +372,7 @@ jobs:
         run: |
           mkdir -p test-results/docker-smoke
           docker logs requo-docker-smoke > test-results/docker-smoke/container.log 2>&1 || true
+          docker logs requo-docker-smoke-b > test-results/docker-smoke/container-b.log 2>&1 || true
       - name: Upload Docker smoke failure artifacts
         if: failure()
         uses: actions/upload-artifact@v4
@@ -332,6 +380,6 @@ jobs:
           name: docker-smoke-failure
           path: test-results/docker-smoke/
           retention-days: 7
-      - name: Remove Docker container
+      - name: Remove Docker containers
         if: always()
-        run: docker rm -f requo-docker-smoke || true
+        run: docker rm -f requo-docker-smoke requo-docker-smoke-b || true

@@ -19,6 +19,9 @@ const CONFIG_ENV_KEYS = [
   "REQUO_SUPPORT_EMAIL",
   "REQUO_HELP_CENTER_URL",
   "REQUO_LEGAL_MODE",
+  "REQUO_HOSTING_PROVIDER",
+  "REQUO_STORAGE_PROVIDER",
+  "REQUO_PAYMENT_PROVIDER",
   "REQUO_MARKETING_ENABLED",
   "REQUO_ANALYTICS",
   "REQUO_PLAN_LIMITS",
@@ -71,6 +74,34 @@ describe("configuration loader", () => {
     const config = getConfig();
     expect(config.identity.productName).toBe("Acme Quotes");
     expect(config.identity.supportEmail).toBe("support@example.com");
+  });
+
+  it("resolves runtime public settings for the browser store", async () => {
+    vi.stubEnv("REQUO_PRODUCT_NAME", "Acme Quotes");
+    vi.stubEnv("REQUO_SUPPORT_EMAIL", "support@example.com");
+    vi.stubEnv("REQUO_HOSTING_PROVIDER", "Hetzner");
+    vi.stubEnv("REQUO_STORAGE_PROVIDER", "MinIO");
+    vi.stubEnv("REQUO_PAYMENT_PROVIDER", "Stripe");
+    vi.stubEnv("NEXT_PUBLIC_SENTRY_DSN", "https://key@o1.ingest.sentry.io/1");
+    vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "https://project.supabase.co");
+    vi.stubEnv("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY", "publishable-key");
+    vi.stubEnv("NEXT_PUBLIC_VAPID_PUBLIC_KEY", "vapid-key");
+
+    const { getRuntimePublicSettings } = await import(
+      "@/lib/config/public-server"
+    );
+    const settings = getRuntimePublicSettings();
+
+    expect(settings.trialDays).toBe(14);
+    expect(settings.legal.productName).toBe("Acme Quotes");
+    expect(settings.legal.supportEmail).toBe("support@example.com");
+    expect(settings.legal.hostingProvider).toBe("Hetzner");
+    expect(settings.legal.storageProvider).toBe("MinIO");
+    expect(settings.legal.paymentProvider).toBe("Stripe");
+    expect(settings.sentryDsn).toBe("https://key@o1.ingest.sentry.io/1");
+    expect(settings.supabaseUrl).toBe("https://project.supabase.co");
+    expect(settings.supabaseKey).toBe("publishable-key");
+    expect(settings.vapidPublicKey).toBe("vapid-key");
   });
 
   it("lets operators override or hide the help-center link", () => {

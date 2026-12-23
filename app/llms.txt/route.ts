@@ -1,14 +1,19 @@
+import { connection } from "next/server";
 import { NextResponse } from "next/server";
 
 import { getPlanPriceLabel } from "@/lib/billing/plans";
-import { planCatalog, proTrialSummary } from "@/lib/plans/catalog";
+import { getPlanCatalog, getProTrialSummary } from "@/lib/plans/catalog";
+import { initializeServerConfig } from "@/lib/config/server-init";
 import { getIdentity } from "@/lib/config/identity";
 import { isMarketingEnabled } from "@/lib/config/features";
 import { isBillingEnabled } from "@/lib/deployment";
 import { planTiers } from "@/lib/plans/plans";
 
 function buildLlmsContent() {
+  initializeServerConfig();
   const identity = getIdentity();
+  const planCatalog = getPlanCatalog();
+  const proTrialSummary = getProTrialSummary();
   const name = identity.productName;
 
   const planLines = planTiers
@@ -55,7 +60,9 @@ ${pages}${plans}
 `;
 }
 
-export function GET() {
+export async function GET() {
+  await connection();
+  initializeServerConfig();
   const identity = getIdentity();
   if (!isBillingEnabled() || !isMarketingEnabled()) {
     return new NextResponse(

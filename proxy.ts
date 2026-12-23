@@ -8,6 +8,8 @@ import {
   isValidActiveBusinessSlug,
 } from "@/features/businesses/routes";
 import { renderAdminForbiddenPageHtml } from "@/features/admin/forbidden-page";
+import { getRuntimeLegalConfig } from "@/features/legal/config.server";
+import { getRequestContentSecurityPolicyHeader } from "@/lib/security/request-csp";
 import {
   isPrivateRoutePrefix,
   isPublicRoutePrefix,
@@ -65,7 +67,7 @@ function isAdminConsolePath(pathname: string): boolean {
  * round trip, and the admin chrome is never painted.
  */
 function adminForbiddenResponse(): NextResponse {
-  return new NextResponse(renderAdminForbiddenPageHtml(), {
+  return new NextResponse(renderAdminForbiddenPageHtml(getRuntimeLegalConfig()), {
     status: 403,
     headers: {
       "content-type": "text/html; charset=utf-8",
@@ -116,7 +118,7 @@ async function guardAdminConsoleRequest(
   }
 
   if (!isOptimisticAdminUser(user)) {
-    return adminForbiddenResponse();
+    return finalizeProxyResponse(request, adminForbiddenResponse());
   }
 
   return null;
@@ -129,6 +131,8 @@ async function guardAdminConsoleRequest(
  */
 function finalizeProxyResponse(request: NextRequest, response: NextResponse) {
   const pathname = request.nextUrl.pathname;
+  const csp = getRequestContentSecurityPolicyHeader();
+  response.headers.set(csp.key, csp.value);
 
   if (!isPublicRoutePrefix(pathname) && !isPrivateRoutePrefix(pathname)) {
     response.headers.set("X-Robots-Tag", AUTHENTICATED_APP_NOINDEX);
@@ -185,7 +189,10 @@ export async function proxy(request: NextRequest) {
     request.nextUrl.pathname === "/" &&
     prefersMarkdownOverHtml(request.headers.get("accept"))
   ) {
-    return NextResponse.rewrite(new URL("/api/public/markdown", request.url));
+    return finalizeProxyResponse(
+      request,
+      NextResponse.rewrite(new URL("/api/public/markdown", request.url)),
+    );
   }
 
   // Legacy account URLs redirect into the unified business settings

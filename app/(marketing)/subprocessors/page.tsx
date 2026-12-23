@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { cacheLife } from "next/cache";
+import { connection } from "next/server";
 
 import { StructuredData } from "@/components/seo/structured-data";
 import { SubprocessorsPage } from "@/features/legal/components/subprocessors-page";
@@ -9,15 +9,20 @@ import {
   getBreadcrumbListStructuredData,
 } from "@/lib/seo/structured-data";
 import { enforceLegalRoute } from "@/lib/config/gating";
+import { getIdentity } from "@/lib/config/identity";
 import { LegalExternalLink } from "@/features/legal/components/legal-external-link";
 import { LegalNotConfigured } from "@/features/legal/components/legal-not-configured";
 
-export const metadata: Metadata = createPageMetadata({
-  description:
-    "List of third-party subprocessors used by Requo, including their purpose, data location, and links to privacy policies.",
-  pathname: "/subprocessors",
-  title: "Subprocessors",
-});
+export async function generateMetadata(): Promise<Metadata> {
+  await connection();
+  const productName = getIdentity().productName;
+  return createPageMetadata({
+    description:
+      `List of third-party subprocessors used by ${productName}, including their purpose, data location, and links to privacy policies.`,
+    pathname: "/subprocessors",
+    title: "Subprocessors",
+  });
+}
 
 export default function SubprocessorsRoute() {
   const legalBehavior = enforceLegalRoute("subprocessors");
@@ -27,12 +32,10 @@ export default function SubprocessorsRoute() {
   if (legalBehavior.kind === "external") {
     return <LegalExternalLink title="Subprocessors" url={legalBehavior.url} />;
   }
-  return <CachedSubprocessorsRoute  />;
+  return <SubprocessorsContent />;
 }
 
-async function CachedSubprocessorsRoute() {
-  "use cache";
-  cacheLife("hours");
+function SubprocessorsContent() {
   const breadcrumbItems = buildBreadcrumbsForPathname("/subprocessors", {
     "/subprocessors": "Subprocessors",
   });

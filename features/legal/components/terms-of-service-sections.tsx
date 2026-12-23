@@ -1,12 +1,17 @@
 /** Terms of Service document sections (assembled from part slices). */
 import type { LegalDocumentSection } from "@/features/legal/components/legal-document-page";
 
-import { termsSectionsPart1 } from "./terms-of-service-sections-part1";
-import { termsSectionsPart2 } from "./terms-of-service-sections-part2";
-import { termsSectionsPart3 } from "./terms-of-service-sections-part3";
+import { getTermsSectionsPart1 } from "./terms-of-service-sections-part1";
+import { getTermsSectionsPart2 } from "./terms-of-service-sections-part2";
+import { getTermsSectionsPart3 } from "./terms-of-service-sections-part3";
 
-export const termsSections: LegalDocumentSection[] = [
-  ...termsSectionsPart1,
-  ...termsSectionsPart2,
-  ...termsSectionsPart3,
-];
+export function getTermsSections(): LegalDocumentSection[] {
+  return [
+    ...getTermsSectionsPart1(),
+    ...getTermsSectionsPart2(),
+    ...getTermsSectionsPart3(),
+  ];
+}
+
+/** Default snapshot for standalone callers; runtime renders call the getter. */
+export const termsSections = getTermsSections();

@@ -21,6 +21,7 @@ All notable changes to this project are documented here. Format follows [Keep a 
 
 ### Changed
 
+- Branding, metadata, discovery files (`robots.txt`, `sitemap.xml`, `llms.txt`), legal pages, error screens, browser public settings (`NEXT_PUBLIC_*`), and Content Security Policy origins now resolve from runtime configuration instead of build time, so one image can serve differently branded installations without rebuilding. `GEO_COUNTRY_HEADER` remains build-time for `/pricing`'s cache `Vary` header; changing runtime identity requires a process restart.
 - Deployment billing is now a capability rather than a hard-coded self-hosted exception. Installations without a billing driver resolve to the full product tier, and checkout, portal, webhook, trial, expiry, and upgrade surfaces all use the same server-side gate. Email verification can be disabled explicitly for installs that run without email.
 - Every marketing page now closes with the shared `CtaSection` card panel instead of the ink closing block.
 - Each step in the "How it works" tour now renders a layered product scene — a recessed backdrop panel behind a raised mock card — with a small loop (row selection, line-item match, follow-up completion, acceptance) that runs only while that step is active and the tour is cycling; pausing the tour or reduced motion holds the static first frame.

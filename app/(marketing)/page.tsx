@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { cacheLife } from "next/cache";
+import { connection } from "next/server";
 
 import {
   faqItems,
@@ -9,6 +10,7 @@ import { MarketingHero } from "@/components/marketing/marketing-hero";
 import { SelfHostedLanding } from "@/components/marketing/self-hosted-landing";
 import { StructuredData } from "@/components/seo/structured-data";
 import { isMarketingEnabled } from "@/lib/config/features";
+import { getIdentity } from "@/lib/config/identity";
 import { isBillingEnabled } from "@/lib/deployment";
 import {
   getFaqPageStructuredData,
@@ -18,55 +20,77 @@ import {
   absoluteUrl,
   createPageMetadata,
   getSiteOrigin,
-  siteName,
 } from "@/lib/seo/site";
 
-const marketingDescription =
-  "Quote software for service businesses. Capture inquiries, draft professional quotes, track viewed and accepted status, and follow up before opportunities go cold.";
+export async function generateMetadata(): Promise<Metadata> {
+  await connection();
+  const identity = getIdentity();
 
-export const metadata: Metadata = {
-  ...createPageMetadata({
-    absoluteTitle: "Requo | Quote & Inquiry Management for Service Businesses",
-    description: marketingDescription,
-    pathname: "/",
-  }),
-  keywords: [
-    "quote software",
-    "quotation software",
-    "estimate software",
-    "proposal software",
-    "service business software",
-    "inquiry management",
-    "quote tracking",
-    "follow-up software",
-    "custom quote software",
-    "inquiry to quote",
-  ],
-};
+  return {
+    ...createPageMetadata({
+      absoluteTitle: `${identity.productName} | Quote & Inquiry Management for Service Businesses`,
+      description: identity.description,
+      pathname: "/",
+    }),
+    keywords: [
+      "quote software",
+      "quotation software",
+      "estimate software",
+      "proposal software",
+      "service business software",
+      "inquiry management",
+      "quote tracking",
+      "follow-up software",
+      "custom quote software",
+      "inquiry to quote",
+    ],
+  };
+}
 
 export default function MarketingPage() {
   if (!isMarketingEnabled()) {
     return <SelfHostedLanding />;
   }
-  return <CachedMarketingHome />;
+  const identity = getIdentity();
+  return (
+    <CachedMarketingHome
+      billingEnabled={isBillingEnabled()}
+      description={identity.description}
+      pricingUrl={absoluteUrl("/pricing")}
+      siteName={identity.productName}
+      url={getSiteOrigin()}
+    />
+  );
 }
 
-async function CachedMarketingHome() {
+async function CachedMarketingHome({
+  billingEnabled,
+  description,
+  pricingUrl,
+  siteName,
+  url,
+}: {
+  billingEnabled: boolean;
+  description: string;
+  pricingUrl: string;
+  siteName: string;
+  url: string;
+}) {
   "use cache";
   cacheLife("hours");
   const softwareApplicationStructuredData = getSoftwareApplicationStructuredData(
     {
-      description: marketingDescription,
+      description,
       featureList: landingFeatureItems.map((item) => item.title),
       name: siteName,
-      offers: !isBillingEnabled()
+      offers: !billingEnabled
         ? []
         : [
-            { price: 0, priceCurrency: "USD", url: absoluteUrl("/pricing") },
-            { price: 9, priceCurrency: "USD", url: absoluteUrl("/pricing") },
-            { price: 24, priceCurrency: "USD", url: absoluteUrl("/pricing") },
+            { price: 0, priceCurrency: "USD", url: pricingUrl },
+            { price: 9, priceCurrency: "USD", url: pricingUrl },
+            { price: 24, priceCurrency: "USD", url: pricingUrl },
           ],
-      url: getSiteOrigin(),
+      url,
     },
   );
   const faqPageStructuredData = getFaqPageStructuredData({

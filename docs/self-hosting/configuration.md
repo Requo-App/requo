@@ -5,19 +5,17 @@ JSON file. No application source edit is required to change a deployment
 decision. Secrets stay in environment variables; config files only reference
 them by name.
 
-> **Build once per deployment.** Identity values that appear in statically
-> generated pages or `NEXT_PUBLIC_*` variables are baked at build time.
-> Integration credentials and most runtime values are read at request time and
-> need only a process restart. Changing identity after a build requires a
-> rebuild. `GEO_COUNTRY_HEADER` is also read at build time for the `/pricing`
-> cache `Vary` header, so set it before building as well as at runtime.
-> `npm run config:check` prints a public brand fingerprint so a build can be
-> compared with the runtime config.
+> **Runtime identity, build-time assets.** Product identity, legal pages,
+> metadata, `robots.txt`, `sitemap.xml`, `llms.txt`, browser public settings
+> (`NEXT_PUBLIC_*`), and security/CSP origins are resolved at process start
+> from the environment or mounted config file. Changing them needs a process
+> restart, not a rebuild. `GEO_COUNTRY_HEADER` remains build-time because the
+> `/pricing` cache `Vary` header is generated in `next.config.ts`, so set it
+> before building as well as at runtime. `npm run config:check` prints a public
+> brand fingerprint for comparing resolved configurations.
 >
-> Legal page bodies and client/edge surfaces that read `legalConfig` directly
-> from environment variables do not see mounted config-file identity overrides;
-> mirror those values in env. Brand-font selection is not yet wired into the
-> root layout; see [branding](./branding.md#fonts).
+> Brand-font selection is not yet wired into the root layout; see
+> [branding](./branding.md#fonts).
 
 ## Precedence
 
@@ -65,8 +63,8 @@ set `REQUO_CONFIG_STRICT=0` to silently drop them. Secrets are never printed —
 | `REQUO_LEGAL_MODE` | `requo` | `requo` / `generic` / `external` |
 | `REQUO_TERMS_URL`, `REQUO_PRIVACY_URL`, `REQUO_DPA_URL`, `REQUO_SECURITY_URL` | unset | External legal documents |
 | `REQUO_LEGAL_ADDRESS`, `REQUO_LEGAL_COUNTRY`, `REQUO_GOVERNING_LAW`, `REQUO_VENUE`, `REQUO_LEGAL_EFFECTIVE_DATE` | current | Legal pages |
+| `REQUO_HOSTING_PROVIDER`, `REQUO_STORAGE_PROVIDER`, `REQUO_PAYMENT_PROVIDER` | current providers | Legal/security page provider labels |
 | `REQUO_SUBPROCESSORS` | Requo's list (JSON) | Subprocessor table |
-| `NEXT_PUBLIC_REQUO_PRODUCT_NAME` | `Requo` | Build-time client brand fallback |
 
 **Self-hosted defaults** are neutral: product name `Service Hub`, support at
 `example.com`, no social links, no brand glyph, `legalMode: external`. Set at
@@ -98,7 +96,7 @@ mode keeps working unchanged.
 
 | Env | Default | Purpose |
 | --- | --- | --- |
-| `REQUO_TRIAL_DAYS` / `NEXT_PUBLIC_REQUO_TRIAL_DAYS` | `14` | Pro trial length |
+| `REQUO_TRIAL_DAYS` | `14` | Pro trial length |
 | `REQUO_PLAN_LIMITS` | current limits (JSON) | Per-tier overrides |
 | `REQUO_ENTITLEMENT_POLICY` | billing-derived | `full` or `plans` |
 
@@ -124,7 +122,9 @@ effect on entitlements in `full` mode.
 | `INNGEST_BASE_URL` | provider default | Self-hosted Inngest server |
 
 CSP origins must be absolute `https:` (or `wss:` for connect). Wildcards,
-`data:` and `unsafe-eval` are rejected. See
+`data:` and `unsafe-eval` are rejected. The policy is built per request in
+`proxy.ts` from runtime environment values, so changing origins needs a process
+restart rather than a rebuild. See
 [operations](./operations.md) for cron, cache, and health details.
 
 ## Config file example
