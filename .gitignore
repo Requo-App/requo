@@ -33,6 +33,7 @@
 # misc
 .DS_Store
 *.pem
+*.bundle
 
 # debug
 npm-debug.log*
