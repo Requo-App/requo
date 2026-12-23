@@ -36,7 +36,8 @@ function decodeHtml(value) {
     .replaceAll("&#x27;", "'");
 }
 
-function metaContent(html, key) {
+function metaContents(html, key) {
+  const contents = [];
   for (const match of html.matchAll(/<meta\b[^>]*>/gi)) {
     const tag = match[0];
     const name =
@@ -46,9 +47,13 @@ function metaContent(html, key) {
     const content =
       tag.match(/\bcontent="([^"]*)"/i)?.[1] ??
       tag.match(/\bcontent='([^']*)'/i)?.[1];
-    return content === undefined ? null : decodeHtml(content);
+    if (content !== undefined) contents.push(decodeHtml(content));
   }
-  return null;
+  return contents;
+}
+
+function metaContent(html, key) {
+  return metaContents(html, key)[0] ?? null;
 }
 
 function titleOf(html) {
@@ -173,7 +178,7 @@ async function checkInstallation(installation, other) {
     `${label}: not-found title missing brand`,
   );
   assert.ok(
-    metaContent(missingHtml, "robots")?.includes("noindex"),
+    metaContents(missingHtml, "robots").some((value) => value.includes("noindex")),
     `${label}: not-found response missing noindex`,
   );
 
