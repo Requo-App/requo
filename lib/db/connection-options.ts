@@ -21,9 +21,11 @@ export function getDatabaseConnectionOptions(databaseUrl: string) {
 export function isSupabasePoolerDatabaseUrl(databaseUrl: string) {
   try {
     const url = new URL(databaseUrl);
+    const hostname = url.hostname.toLowerCase();
 
     return (
-      url.hostname.includes(supabasePoolerHostFragment) ||
+      hostname === supabasePoolerHostFragment ||
+      hostname.endsWith(`.${supabasePoolerHostFragment}`) ||
       url.port === supabasePoolerPort
     );
   } catch {

@@ -33,11 +33,24 @@ export function sanitizeStorageFileName(fileName: string, fallback = "file") {
   const normalized = fileName
     .normalize("NFKD")
     .replace(/[^\w.\-]+/g, "-")
-    .replace(/-+/g, "-")
-    .replace(/^-+|-+$/g, "")
     .toLowerCase();
 
-  return normalized.slice(0, 120) || fallback;
+  let sanitized = "";
+  for (const character of normalized) {
+    if (
+      character === "-" &&
+      (sanitized.length === 0 || sanitized.endsWith("-"))
+    ) {
+      continue;
+    }
+    sanitized += character;
+  }
+
+  if (sanitized.endsWith("-")) {
+    sanitized = sanitized.slice(0, -1);
+  }
+
+  return sanitized.slice(0, 120) || fallback;
 }
 
 export function isAcceptedFileType(
