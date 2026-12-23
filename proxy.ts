@@ -9,6 +9,15 @@ import {
 } from "@/features/businesses/routes";
 import { renderAdminForbiddenPageHtml } from "@/features/admin/forbidden-page";
 import { getRuntimeLegalConfig } from "@/features/legal/config.server";
+import {
+  getInviteTokenFromPathname,
+  inviteSignupCookieMaxAgeSeconds,
+  inviteSignupCookieName,
+} from "@/lib/auth/invite-signup-cookie";
+import {
+  getStrictTransportSecurityHeader,
+  strictTransportSecurityHeaderName,
+} from "@/lib/security/hsts";
 import { getRequestContentSecurityPolicyHeader } from "@/lib/security/request-csp";
 import {
   isPrivateRoutePrefix,
@@ -133,6 +142,24 @@ function finalizeProxyResponse(request: NextRequest, response: NextResponse) {
   const pathname = request.nextUrl.pathname;
   const csp = getRequestContentSecurityPolicyHeader();
   response.headers.set(csp.key, csp.value);
+
+  const hsts = getStrictTransportSecurityHeader();
+  if (hsts) {
+    response.headers.set(strictTransportSecurityHeaderName, hsts);
+  }
+
+  const inviteToken = getInviteTokenFromPathname(pathname);
+  if (inviteToken) {
+    response.cookies.set({
+      name: inviteSignupCookieName,
+      value: inviteToken,
+      httpOnly: true,
+      sameSite: "lax",
+      secure: request.nextUrl.protocol === "https:",
+      path: "/",
+      maxAge: inviteSignupCookieMaxAgeSeconds,
+    });
+  }
 
   if (!isPublicRoutePrefix(pathname) && !isPrivateRoutePrefix(pathname)) {
     response.headers.set("X-Robots-Tag", AUTHENTICATED_APP_NOINDEX);

@@ -82,6 +82,7 @@ pages.
 | `REQUO_IMPORTER_EXTRACTION_ENABLED` | `true` | `true` | AI-assisted import |
 | `REQUO_ANALYTICS` | `none` | `none` | Only `none` is supported; no analytics scripts render |
 | `REQUO_LEGAL_MODE` | `requo` | `external` | Legal page behavior |
+| `REQUO_SIGNUP_MODE` | `open` | `invite-only` | `open`, `invite-only`, or `closed`. The first self-hosted account is always admitted as admin. |
 
 See [marketing](./marketing.md) and [legal](./legal.md) for the route matrix.
 
@@ -117,14 +118,18 @@ effect on entitlements in `full` mode.
 | `REQUO_CSP_SCRIPT_SRC` | empty | Extra script origins (https only) |
 | `REQUO_CSP_CONNECT_SRC` | empty | Extra connect origins (https/wss) |
 | `REQUO_CSP_FRAME_SRC`, `REQUO_CSP_STYLE_SRC`, `REQUO_CSP_IMG_SRC` | empty | Extra origins |
+| `REQUO_HSTS_INCLUDE_SUBDOMAINS` | empty | Set `true` on self-hosted to add `includeSubDomains; preload` to HSTS; Cloud always sends the strict header |
 | `AUTH_SOCIAL_PROVIDERS` | `google` if keys set | Social login buttons |
 | `INNGEST_APP_ID` | `requo` | Isolate installs sharing an Inngest account |
 | `INNGEST_BASE_URL` | provider default | Self-hosted Inngest server (self-hosted allows `http` or `https`; Cloud requires `https`) |
 
 CSP origins must be absolute `https:` (or `wss:` for connect). Wildcards,
-`data:` and `unsafe-eval` are rejected. The policy is built per request in
-`proxy.ts` from runtime environment values, so changing origins needs a process
-restart rather than a rebuild. See
+`data:` and `unsafe-eval` are rejected. The policy and HSTS header are built
+per request in `proxy.ts` from runtime environment values, so changing origins
+or HSTS options needs a process restart rather than a rebuild. HSTS is omitted
+outside production; self-hosted sends `max-age=63072000` unless
+`REQUO_HSTS_INCLUDE_SUBDOMAINS=true` opts in, while Cloud sends
+`includeSubDomains; preload`. See
 [operations](./operations.md) for cron, cache, and health details.
 
 ## Config file example

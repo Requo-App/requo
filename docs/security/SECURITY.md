@@ -122,12 +122,17 @@ root [`SECURITY.md`](../../SECURITY.md).
 ## Browser security headers and CSP
 
 - Baseline headers are defined in [`next.config.ts`](../../next.config.ts):
-  HSTS (production only), `X-Content-Type-Options: nosniff`,
-  `X-Frame-Options: DENY`, `Referrer-Policy`,
-  `Permissions-Policy`, `Cross-Origin-Opener-Policy: same-origin`, and
-  `X-Permitted-Cross-Domain-Policies: none`. Keep HSTS preload and the existing
-  frame/content-type/referrer/permissions values unchanged unless a security
-  review explicitly accepts the compatibility risk.
+  `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`,
+  `Referrer-Policy`, `Permissions-Policy`,
+  `Cross-Origin-Opener-Policy: same-origin`, and
+  `X-Permitted-Cross-Domain-Policies: none`. HSTS is emitted at runtime from
+  [`proxy.ts`](../../proxy.ts) so one image can serve both deployment modes:
+  Cloud sends `max-age=63072000; includeSubDomains; preload`, self-hosted sends
+  `max-age=63072000` unless the operator sets
+  `REQUO_HSTS_INCLUDE_SUBDOMAINS=true`, and development omits it. Keep the
+  Cloud preload header and the existing frame/content-type/referrer/permissions
+  values unchanged unless a security review explicitly accepts the
+  compatibility risk.
 - The Content Security Policy is built by
   [`lib/security/csp.ts`](../../lib/security/csp.ts). It is a static policy, not
   a per-request nonce. Public pages are prerendered and CDN-cached, and Next.js

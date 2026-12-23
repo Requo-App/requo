@@ -4,6 +4,11 @@ import { admin, captcha, magicLink } from "better-auth/plugins";
 import { nextCookies } from "better-auth/next-js";
 
 import { ensureProfileForUser } from "@/lib/auth/business-bootstrap";
+import {
+  inviteSignupCookieName,
+  normalizeInviteToken,
+} from "@/lib/auth/invite-signup-cookie";
+import { applySignupPolicy } from "@/lib/auth/signup-policy";
 import { extractFirstName } from "@/features/account/name";
 import { getClientIpHeaderName } from "@/lib/client-ip";
 import { db } from "@/lib/db/client";
@@ -345,6 +350,13 @@ export const auth = betterAuth({
   databaseHooks: {
     user: {
       create: {
+        before: async (user, context) => {
+          const inviteToken = normalizeInviteToken(
+            context?.getCookie(inviteSignupCookieName),
+          );
+
+          return applySignupPolicy({ email: user.email, inviteToken });
+        },
         after: async (user) => {
           await ensureProfileForUser({
             id: user.id,

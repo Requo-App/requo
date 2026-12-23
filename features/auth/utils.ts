@@ -38,16 +38,27 @@ function normalizeAuthErrorMessage(
   return message;
 }
 
+const signupPolicyErrorMessages: Record<string, string> = {
+  SIGNUP_CLOSED: "New sign-ups are closed on this installation.",
+  SIGNUP_INVITE_REQUIRED:
+    "New sign-ups are invite-only. Open your invite link or ask a business owner for an invite.",
+};
+
 export function getAuthErrorMessage(
   error: {
+    code?: string | null;
     message?: string | null;
     statusText?: string | null;
   } | null | undefined,
   fallback: string,
 ) {
-  return normalizeAuthErrorMessage(
-    error?.message || error?.statusText,
-    fallback,
+  const codeMessage = error?.code
+    ? signupPolicyErrorMessages[error.code]
+    : undefined;
+
+  return (
+    codeMessage ??
+    normalizeAuthErrorMessage(error?.message || error?.statusText, fallback)
   );
 }
 
@@ -68,6 +79,10 @@ export function getMagicLinkQueryErrorMessage(
       return magicLinkQueryErrorFallback;
     case "new_user_signup_disabled":
       return "Sign-in links can’t create new accounts from this page. Create an account first.";
+    case "SIGNUP_CLOSED":
+      return "New sign-ups are closed on this installation.";
+    case "SIGNUP_INVITE_REQUIRED":
+      return "New sign-ups are invite-only. Open your invite link or ask a business owner for an invite.";
     case "failed_to_create_user":
     case "failed_to_create_session":
       return "We couldn’t complete sign-in. Try again or use another sign-in method.";
@@ -102,6 +117,7 @@ export async function requestSocialSignIn(
   options: {
     callbackURL: string;
     newUserCallbackURL: string;
+    errorCallbackURL?: string;
     fallbackMessage: string;
   },
 ): Promise<string | null> {
@@ -109,6 +125,9 @@ export async function requestSocialSignIn(
     provider,
     callbackURL: options.callbackURL,
     newUserCallbackURL: options.newUserCallbackURL,
+    ...(options.errorCallbackURL
+      ? { errorCallbackURL: options.errorCallbackURL }
+      : {}),
   });
 
   if (result.error) {
