@@ -168,14 +168,21 @@ function extractMetadata(html: string): NonNullable<AuditResult["metadata"]> {
   };
 }
 
+const htmlEntityDecodeMap: Record<string, string> = {
+  "&amp;": "&",
+  "&lt;": "<",
+  "&gt;": ">",
+  "&quot;": '"',
+  "&#x27;": "'",
+};
+
 function stripTags(value: string): string {
   return value
     .replace(/<[^>]*>/g, " ")
-    .replace(/&amp;/g, "&")
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/&quot;/g, '"')
-    .replace(/&#x27;/g, "'")
+    .replace(
+      /&(?:amp|lt|gt|quot|#x27);/g,
+      (entity) => htmlEntityDecodeMap[entity] ?? entity,
+    )
     .replace(/\s+/g, " ")
     .trim();
 }

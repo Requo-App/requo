@@ -1015,7 +1015,9 @@ async function main() {
   await mustSee(inquiryRow, "seeded inquiry row");
   await hold(page, 550);
   await clickTarget(page, inquiryRow);
-  await page.waitForURL(new RegExp(`/inquiries/${options.inquiryId}$`));
+  await page.waitForURL((url) =>
+    url.pathname.endsWith(`/inquiries/${options.inquiryId}`),
+  );
   await settle(page, { delay: 1000 });
 
   // --- Scene 4: read the inquiry, generate a quote --------------------------

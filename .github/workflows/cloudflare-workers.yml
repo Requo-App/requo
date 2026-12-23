@@ -1,5 +1,8 @@
 name: workers-build
 
+permissions:
+  contents: read
+
 # Verifies the OpenNext Cloudflare bundle builds and fits the Workers size
 # limit on a full-size runner (the 2-core/8GB Codespace OOMs during esbuild
 # bundling). Prints handler + manifest sizes and the dry-run Total Upload

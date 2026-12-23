@@ -44,7 +44,7 @@ describe("features/follow-ups/utils — due date parsing", () => {
       hour12: false,
     }).format(instant);
 
-    expect(local.replace(",", "").replace(" ", " ")).toBe(expected.replace(" ", " "));
+    expect(local.replace(",", "")).toBe(expected);
   });
 
   it("keeps the calendar day for zones east of UTC+9", () => {

@@ -27,13 +27,19 @@ const installations = [
   },
 ];
 
+const htmlEntities = {
+  "&amp;": "&",
+  "&lt;": "<",
+  "&gt;": ">",
+  "&quot;": '"',
+  "&#x27;": "'",
+};
+
 function decodeHtml(value) {
-  return value
-    .replaceAll("&amp;", "&")
-    .replaceAll("&lt;", "<")
-    .replaceAll("&gt;", ">")
-    .replaceAll("&quot;", '"')
-    .replaceAll("&#x27;", "'");
+  return value.replace(
+    /&(?:amp|lt|gt|quot|#x27);/g,
+    (entity) => htmlEntities[entity] ?? entity,
+  );
 }
 
 function metaContents(html, key) {
