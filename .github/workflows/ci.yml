@@ -143,7 +143,7 @@ jobs:
       - run: npm run test:e2e:smoke
       - name: Upload Playwright report
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: playwright-smoke-report
           path: |
@@ -559,7 +559,7 @@ jobs:
           docker logs requo-upgrade-new > test-results/docker-smoke/upgrade-new.log 2>&1 || true
       - name: Upload Docker smoke failure artifacts
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: docker-smoke-failure
           path: test-results/docker-smoke/
