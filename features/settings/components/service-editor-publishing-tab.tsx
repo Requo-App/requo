@@ -66,12 +66,12 @@ export function ServiceEditorPublishingTab({
                     Pricing & Packages
                   </p>
                   <p className="text-xs text-muted-foreground">
-                    Configure reusable packages and line items in your product catalog to quote this service faster.
+                    Configure reusable packages and line items in your quote library to quote this service faster.
                   </p>
                 </div>
                 <Button asChild size="sm" variant="outline" className="shrink-0">
                   <Link href={quoteLibraryHref}>
-                    Open catalog
+                    Open quote library
                     <ArrowUpRight className="size-3.5" />
                   </Link>
                 </Button>

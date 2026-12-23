@@ -4,12 +4,15 @@
  * The browser bundle must stay free of a monitoring SDK on the happy path, so
  * the Sentry browser SDK is imported only after the first reported error. With
  * no `NEXT_PUBLIC_SENTRY_DSN` configured, reporting degrades to the console —
- * the same channel the boundaries used before this module existed.
+ * the same channel the boundaries used before this module existed. The DSN is
+ * delivered at runtime by the root layout, so changing it needs no rebuild.
  *
  * Privacy: quote and inquiry URLs carry opaque tokens in the pathname, and
  * fetch breadcrumbs capture URLs. Request context and breadcrumbs are stripped
  * before an event leaves the browser.
  */
+import { getPublicSettingsStore } from "@/lib/config/public";
+
 type SentryModule = typeof import("@sentry/browser");
 
 export type ClientErrorReport = {
@@ -23,9 +26,7 @@ export type ClientErrorReport = {
 let sentryPromise: Promise<SentryModule | null> | null = null;
 
 function getDsn(): string | null {
-  const dsn = process.env.NEXT_PUBLIC_SENTRY_DSN?.trim();
-
-  return dsn ? dsn : null;
+  return getPublicSettingsStore()?.sentryDsn ?? null;
 }
 
 async function loadSentry(): Promise<SentryModule | null> {

@@ -226,6 +226,31 @@ describe("auth forms", () => {
     await waitFor(() => expect(screen.getByLabelText("First name")).toHaveValue(""));
   });
 
+  it("shows the signup policy message when the server denies signup", async () => {
+    signUpEmailMock.mockResolvedValue({
+      error: {
+        code: "SIGNUP_INVITE_REQUIRED",
+        message: "New sign-ups are invite-only.",
+      },
+    });
+
+    const user = userEvent.setup();
+    render(<SignupForm />);
+
+    await user.type(screen.getByLabelText("First name"), "Alicia");
+    await user.type(screen.getByLabelText("Last name"), "Cruz");
+    await user.type(screen.getByLabelText("Email address"), "alicia@example.com");
+    await user.type(screen.getByLabelText("Password"), "Password123!");
+    await user.click(screen.getByRole("button", { name: "Create account" }));
+
+    await waitFor(() =>
+      expect(toastErrorMock).toHaveBeenCalledWith(
+        "New sign-ups are invite-only. Open your invite link or ask a business owner for an invite.",
+        { description: "We couldn't complete that request." },
+      ),
+    );
+  });
+
   it("requests a password reset with the reset-password redirect", async () => {
     const user = userEvent.setup();
     render(<ForgotPasswordForm />);

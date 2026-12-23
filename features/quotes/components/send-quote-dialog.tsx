@@ -101,6 +101,21 @@ export function SendQuoteDialog({
     isRequoEmailAvailable && isEmailContact && quote.customerEmail;
 
   function handleOpenChange(next: boolean) {
+    if (next && document.documentElement.dataset.quoteEditorDirty === "true") {
+      toast.error("Save your quote changes before sending.");
+      // Draw the eye to the floating save bar that holds the fix.
+      const bar = document.querySelector<HTMLElement>(
+        "[data-floating-form-actions]",
+      );
+      if (bar) {
+        bar.classList.add("ring-2", "ring-destructive/60");
+        window.setTimeout(
+          () => bar.classList.remove("ring-2", "ring-destructive/60"),
+          2000,
+        );
+      }
+      return;
+    }
     if (next) {
       setStep("ready");
       setSendSuccessMessage(undefined);
@@ -136,6 +151,20 @@ export function SendQuoteDialog({
     } catch {
       toast.error(`Couldn't copy ${label.toLowerCase()}.`);
     }
+  }
+
+  function handleGoToScopeSection(kind: string) {
+    handleOpenChange(false);
+    window.requestAnimationFrame(() => {
+      const el = document.getElementById(`quote-scope-${kind}`);
+      if (!el) return;
+      el.scrollIntoView({ behavior: "smooth", block: "center" });
+      el.classList.add("ring-2", "ring-destructive/60");
+      window.setTimeout(
+        () => el.classList.remove("ring-2", "ring-destructive/60"),
+        2500,
+      );
+    });
   }
 
   function handleCopyLink() {
@@ -343,6 +372,7 @@ export function SendQuoteDialog({
             onAcknowledgePricing={handleAcknowledgePricing}
             onCopyLink={handleCopyLink}
             onCopyMessage={handleCopyMessage}
+            onGoToScopeSection={handleGoToScopeSection}
             onMarkAsSent={handleMarkAsSent}
             onOpenEmailApp={handleOpenEmailApp}
             onSendWithRequo={handleSendWithRequo}

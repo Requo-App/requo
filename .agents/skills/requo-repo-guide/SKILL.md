@@ -17,6 +17,8 @@ Single Next.js app for service-business inquiry → quote → follow-up → invo
 
 Use when touching dashboard pages, server actions, route handlers, business-scoped reads/writes, Better Auth, Supabase storage, Agent/Assistant, Polar billing, feature gates, status pills, loading skeletons, tours, or optimistic CRUD.
 
+For hosting, Docker/VPS, deployment mode, `REQUO_*` config/env, geo headers, or cron scheduling, also use `.agents/skills/requo-self-host/SKILL.md`.
+
 Do not use for generic React/Next.js performance (see `vercel-react-best-practices`) or generic Postgres design (see `supabase-postgres-best-practices`).
 
 ## Quick Reference
@@ -28,6 +30,7 @@ Do not use for generic React/Next.js performance (see `vercel-react-best-practic
 | Agent vs Assistant, 4 Agent tools, money rule, router, confirmations, entitlement vs role, billing | [references/ai-billing.md](references/ai-billing.md) |
 | Domain words, IDs vs numbers, payment/follow-up/acceptance terms | [references/domain.md](references/domain.md) |
 | File layout, TS/Zod, action/mutation/query/handler shapes, cache tags, migrations, tests, checks | [references/workflows.md](references/workflows.md) |
+| Hosts, Docker/VPS, self-host config/env, identity limits, geo, cron scheduling | [../requo-self-host/SKILL.md](../requo-self-host/SKILL.md) |
 
 ## Working Defaults
 

@@ -2203,27 +2203,23 @@ describe("billing pricing and trial arithmetic invariants", () => {
     );
   });
 
-  it.each([
-    ["30", 30],
-    [" 21 ", 21],
-    ["365", 365],
-    ["0", 14],
-    ["-3", 14],
-    ["7.5", 14],
-    ["abc", 14],
-    ["", 14],
-  ])("parses NEXT_PUBLIC_REQUO_TRIAL_DAYS=%j to %i days", async (raw, expected) => {
-    vi.stubEnv("NEXT_PUBLIC_REQUO_TRIAL_DAYS", raw);
-    vi.resetModules();
-    try {
-      const mod = await import("@/lib/plans/plans");
-      expect(mod.PRO_TRIAL_DAYS).toBe(expected);
-      expect(mod.PRO_TRIAL_MS).toBe(expected * DAY_MS);
-    } finally {
-      vi.unstubAllEnvs();
-      vi.resetModules();
-    }
-  });
+  it.each([1, 7, 21, 30, 365])(
+    "resolves the runtime trial length of %i days from public settings",
+    async (expected) => {
+      const [{ getPublicSettings, setPublicSettings }, mod] = await Promise.all([
+        import("@/lib/config/public"),
+        import("@/lib/plans/plans"),
+      ]);
+      const previous = getPublicSettings();
+      setPublicSettings({ ...previous, trialDays: expected });
+      try {
+        expect(mod.getProTrialDays()).toBe(expected);
+        expect(mod.getProTrialMs()).toBe(expected * DAY_MS);
+      } finally {
+        setPublicSettings(previous);
+      }
+    },
+  );
 });
 
 describe("service slug and public URL invariants", () => {

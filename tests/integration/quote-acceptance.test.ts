@@ -17,7 +17,7 @@ import { getAcceptanceForBusiness } from "@/features/quotes/queries";
 import { hashAcceptanceSnapshot } from "@/features/quotes/acceptance";
 import { saveScheduleForQuote } from "@/features/payment-schedules/mutations";
 import { upsertScopeBlockForQuote } from "@/features/scope-blocks/mutations";
-import { quoteAcceptances, quotes } from "@/lib/db/schema";
+import { inquiries, quoteAcceptances, quotes } from "@/lib/db/schema";
 
 import { closeTestDb, testDb } from "@/tests/support/db";
 import {
@@ -361,6 +361,37 @@ describe("quote acceptance record", () => {
     for (const result of results) {
       expect(result.status).toBe("fulfilled");
     }
+  }, 15_000);
+
+  it("moves the linked inquiry to lost when the customer declines", async () => {
+    const created = await createQuoteForBusiness({
+      businessId: ids.businessId,
+      actorUserId: ids.ownerUserId,
+      currency: "USD",
+      inquiryId: ids.inquiryId,
+      quote: quoteInput({ title: "Decline quote" }),
+    });
+    const sent = await markQuoteSentForBusiness({
+      businessId: ids.businessId,
+      quoteId: created!.id,
+      actorUserId: ids.ownerUserId,
+      sendMethod: "manual",
+    });
+
+    const declined = await respondToPublicQuoteByToken({
+      token: sent!.publicToken!,
+      response: "rejected",
+      message: "not for me",
+      expectedVersion: 1,
+    });
+    expect(declined?.status).toBe("rejected");
+
+    const [inquiry] = await testDb
+      .select()
+      .from(inquiries)
+      .where(eq(inquiries.id, ids.inquiryId))
+      .limit(1);
+    expect(inquiry.status).toBe("lost");
   }, 15_000);
 
   it("does not accept a quote that belongs to another business", async () => {

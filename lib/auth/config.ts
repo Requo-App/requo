@@ -4,7 +4,13 @@ import { admin, captcha, magicLink } from "better-auth/plugins";
 import { nextCookies } from "better-auth/next-js";
 
 import { ensureProfileForUser } from "@/lib/auth/business-bootstrap";
+import {
+  inviteSignupCookieName,
+  normalizeInviteToken,
+} from "@/lib/auth/invite-signup-cookie";
+import { applySignupPolicy } from "@/lib/auth/signup-policy";
 import { extractFirstName } from "@/features/account/name";
+import { getClientIpHeaderName } from "@/lib/client-ip";
 import { db } from "@/lib/db/client";
 import * as schema from "@/lib/db/schema";
 import {
@@ -246,6 +252,13 @@ export const auth = betterAuth({
     updateAge: 60 * 60 * 24,
     cookieCache: {
       enabled: true,
+      // The 5-minute default makes optimistic gates (e.g. the admin
+      // proxy) treat idle-but-valid sessions as signed out after any
+      // short idle gap. 30 minutes keeps those fast paths warm; the
+      // database session (7 days) stays the source of truth and
+      // authorization re-reads it server-side, so a stale cache can
+      // never grant access on its own.
+      maxAge: 60 * 30,
     },
   },
   advanced: {
@@ -265,9 +278,8 @@ export const auth = betterAuth({
           },
         }
       : {}),
-    // Prefer concrete proxy headers before x-forwarded-for so "::" is not used as a stable client key when a better header exists.
     ipAddress: {
-      ipAddressHeaders: ["cf-connecting-ip", "x-real-ip", "x-forwarded-for"],
+      ipAddressHeaders: [getClientIpHeaderName()],
     },
   },
   rateLimit: {
@@ -338,6 +350,13 @@ export const auth = betterAuth({
   databaseHooks: {
     user: {
       create: {
+        before: async (user, context) => {
+          const inviteToken = normalizeInviteToken(
+            context?.getCookie(inviteSignupCookieName),
+          );
+
+          return applySignupPolicy({ email: user.email, inviteToken });
+        },
         after: async (user) => {
           await ensureProfileForUser({
             id: user.id,

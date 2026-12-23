@@ -179,6 +179,7 @@ export async function POST(request: Request) {
       bucket: publicInquiryAttachmentBucket,
       path: storagePath,
       contentType: contentType || "application/octet-stream",
+      contentLength: size,
       maxBytes,
       expiresInSeconds: uploadTokenLifetimeSeconds,
     });

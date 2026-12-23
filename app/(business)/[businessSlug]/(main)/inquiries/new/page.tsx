@@ -69,13 +69,16 @@ async function NewInquiryContent({
   const requestedServiceSlug = Array.isArray(resolvedSearchParams.form)
     ? resolvedSearchParams.form[0]
     : resolvedSearchParams.form;
+  // No silent default: an explicit ?form= deep link pre-selects its
+  // service, otherwise the owner picks one — a manually added job must
+  // never be filed under whichever service happens to be first/default.
   const initialServiceSlug =
     (requestedServiceSlug &&
       services.find((service) => service.slug === requestedServiceSlug)?.slug) ??
-    services[0]?.slug;
+    "";
   const uploadHelpText = getPublicInquiryAttachmentHelpText(businessContext.business.plan);
 
-  if (!initialServiceSlug) {
+  if (services.length === 0) {
     return (
       <DashboardEmptyState
         action={

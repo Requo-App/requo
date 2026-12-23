@@ -1,13 +1,15 @@
 /** Terms sections part 3: ownership through changes and contact. */
 /** Terms of Service document sections (content data for LegalDocumentPage). */
 
-import { legalConfig } from "@/features/legal/config";
+import { getLegalConfig } from "@/features/legal/config";
 import {
   type LegalDocumentSection,
   LegalParagraph,
 } from "@/features/legal/components/legal-document-page";
 
-export const termsSectionsPart3: LegalDocumentSection[] = [
+export function getTermsSectionsPart3(): LegalDocumentSection[] {
+  const legalConfig = getLegalConfig();
+  return [
   {
     id: "ownership",
     legacyIds: ["feedback"],
@@ -162,4 +164,5 @@ export const termsSectionsPart3: LegalDocumentSection[] = [
       </>
     ),
   },
-];
+  ];
+}

@@ -22,6 +22,7 @@ import { processQuoteExpiringSoon } from "@/features/quotes/jobs/expiring-soon";
 import { processQuoteViewedFollowUps } from "@/features/quotes/jobs/viewed-follow-ups";
 import { getQuoteBusinessIdForAutoFollowUp } from "@/features/quotes/mutations";
 import { getLocalDateString } from "@/features/follow-ups/utils";
+import { runBatchedJobSteps } from "@/lib/inngest/job-steps";
 import {
   businesses,
   businessNotifications,
@@ -107,6 +108,42 @@ describe("quote jobs with business-local dates", () => {
     );
     const [stored] = await testDb.select().from(quotes).where(eq(quotes.id, eligibleId));
     expect(stored.autoFollowUpAttempts).toBe(1);
+  });
+
+  it("resumes a stopped batch run without sending twice", async () => {
+    setNow("2026-06-10T02:00:00Z");
+    await insertQuote("resume_a", { autoFollowUpEnabled: true });
+    await insertQuote("resume_b", { autoFollowUpEnabled: true });
+
+    type Summary = Awaited<ReturnType<typeof processQuoteAutoFollowUps>>;
+    const completed = new Map<string, Summary>();
+    let failStep: string | null = "process-auto-follow-ups-1";
+
+    const runStep = async (id: string, run: () => Promise<Summary>) => {
+      const existing = completed.get(id);
+      if (existing) return existing;
+      if (failStep === id) {
+        failStep = null;
+        throw new Error("worker stopped");
+      }
+      const result = await run();
+      completed.set(id, result);
+      return result;
+    };
+
+    await expect(
+      runBatchedJobSteps(runStep, "process-auto-follow-ups", (cursor) =>
+        processQuoteAutoFollowUps({ cursor, limit: 1 }),
+      ),
+    ).rejects.toThrow("worker stopped");
+
+    expect(sendQuoteAutoFollowUpEmail).toHaveBeenCalledTimes(1);
+
+    await runBatchedJobSteps(runStep, "process-auto-follow-ups", (cursor) =>
+      processQuoteAutoFollowUps({ cursor, limit: 1 }),
+    );
+
+    expect(sendQuoteAutoFollowUpEmail).toHaveBeenCalledTimes(2);
   });
 
   it("does not auto-follow-up after a Pro trial has ended", async () => {

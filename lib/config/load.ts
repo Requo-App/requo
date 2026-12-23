@@ -119,10 +119,13 @@ export function getConfig(): AppConfig {
 
   const deploymentMode = parseDeploymentMode(process.env.REQUO_DEPLOYMENT_MODE);
   const fileConfig = readFileConfig();
-  let base = deepMerge(stripComments(defaultsFile) as unknown as Record<string, unknown>, fileConfig);
-  if (deploymentMode === "self-hosted") {
-    base = deepMerge(base, { identity: SELF_HOSTED_IDENTITY });
-  }
+  // Self-hosted neutral identity replaces checked-in defaults but still loses
+  // to a mounted config file and inline env.
+  let base = deepMerge(
+    stripComments(defaultsFile) as unknown as Record<string, unknown>,
+    deploymentMode === "self-hosted" ? { identity: SELF_HOSTED_IDENTITY } : {},
+  );
+  base = deepMerge(base, fileConfig);
 
   const sectionEnv: Record<string, unknown> = {
     identity: readJson("REQUO_IDENTITY_JSON"),

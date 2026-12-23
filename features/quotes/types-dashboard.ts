@@ -208,6 +208,7 @@ export type QuoteSendPayload = {
   taxLabel: string | null;
   totalInCents: number;
   validUntil: string;
+  version: number;
   status: QuoteStatus;
   updatedAt: Date;
   items: DashboardQuoteItem[];

@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, eq, isNull, sql } from "drizzle-orm";
+import { and, asc, eq, gte, isNull, sql } from "drizzle-orm";
 
 import { renderAnalyticsScheduledReportEmail } from "@/emails/templates/analytics-scheduled-report";
 import { resolveEffectivePlanFromSubscriptionFields } from "@/lib/billing/subscription-service";
@@ -29,7 +29,47 @@ export type AnalyticsScheduledReportsSummary = {
   sent?: number;
   failed?: number;
   errors?: Array<{ reportId: string; error: string }>;
+  nextCursor: string | null;
 };
+
+export type AnalyticsScheduledReportsOptions = {
+  cursor?: string | null;
+  limit?: number;
+};
+
+type ScheduledReportCursor = {
+  reportId: string;
+  recipientIndex: number;
+};
+
+function encodeReportCursor(cursor: ScheduledReportCursor): string {
+  return JSON.stringify(cursor);
+}
+
+function decodeReportCursor(
+  raw: string | null | undefined,
+): ScheduledReportCursor | null {
+  if (!raw) return null;
+
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (
+      typeof parsed === "object" &&
+      parsed !== null &&
+      typeof (parsed as { reportId?: unknown }).reportId === "string" &&
+      typeof (parsed as { recipientIndex?: unknown }).recipientIndex ===
+        "number" &&
+      Number.isInteger((parsed as { recipientIndex: number }).recipientIndex) &&
+      (parsed as { recipientIndex: number }).recipientIndex >= 0
+    ) {
+      return parsed as ScheduledReportCursor;
+    }
+  } catch {
+    // Invalid cursors behave like a fresh run.
+  }
+
+  return null;
+}
 
 const SCHEDULE_PERIODS_MS: Record<string, number> = {
   daily: 24 * 60 * 60 * 1000,
@@ -115,16 +155,30 @@ function formatDate(date: Date): string {
   });
 }
 
-export async function sendAnalyticsScheduledReports(): Promise<AnalyticsScheduledReportsSummary> {
+export async function sendAnalyticsScheduledReports(
+  options: AnalyticsScheduledReportsOptions = {},
+): Promise<AnalyticsScheduledReportsSummary> {
   if (!isAnalyticsScheduledReportEmailEnabled) {
-    return { skipped: true, reason: "low_email_mode" };
+    return { skipped: true, reason: "low_email_mode", nextCursor: null };
   }
 
   if (!isEmailConfigured) {
-    return { skipped: true, reason: "email_not_configured" };
+    return { skipped: true, reason: "email_not_configured", nextCursor: null };
   }
 
   const now = new Date();
+  const maxSends = options.limit ?? Number.POSITIVE_INFINITY;
+  const resume = decodeReportCursor(options.cursor);
+  const reportConditions = [
+    eq(analyticsScheduledReports.enabled, true),
+    isNull(businesses.deletedAt),
+  ];
+
+  if (resume) {
+    reportConditions.push(
+      gte(analyticsScheduledReports.id, resume.reportId),
+    );
+  }
 
   const reports = await db
     .select({
@@ -148,12 +202,8 @@ export async function sendAnalyticsScheduledReports(): Promise<AnalyticsSchedule
       businessSubscriptions,
       eq(businessSubscriptions.businessId, businesses.id),
     )
-    .where(
-      and(
-        eq(analyticsScheduledReports.enabled, true),
-        isNull(businesses.deletedAt),
-      ),
-    );
+    .where(and(...reportConditions))
+    .orderBy(asc(analyticsScheduledReports.id));
 
   const entitled = reports.filter((row) =>
     hasFeatureAccess(
@@ -168,6 +218,9 @@ export async function sendAnalyticsScheduledReports(): Promise<AnalyticsSchedule
 
   let sent = 0;
   let failed = 0;
+  let sendsUsed = 0;
+  let nextCursor: string | null = null;
+  let stop = false;
   const errors: Array<{ reportId: string; error: string }> = [];
 
   const appUrl =
@@ -175,7 +228,15 @@ export async function sendAnalyticsScheduledReports(): Promise<AnalyticsSchedule
     getIdentity().domain ||
     "https://app.requo.io";
 
-  for (const { report, business } of dueReports) {
+  for (let index = 0; index < dueReports.length && !stop; index++) {
+    const { report, business } = dueReports[index]!;
+    const startIndex =
+      resume && resume.reportId === report.id
+        ? Math.min(resume.recipientIndex, report.recipientEmails.length)
+        : 0;
+
+    let partialReportCursor: ScheduledReportCursor | null = null;
+
     try {
       const periodDays = SCHEDULE_PERIOD_DAYS[report.schedule] ?? 7;
       const periodLabel = SCHEDULE_LABELS[report.schedule] ?? "Weekly";
@@ -210,7 +271,7 @@ export async function sendAnalyticsScheduledReports(): Promise<AnalyticsSchedule
           { label: "Inquiries", value: metrics.inquirySubmissions },
           { label: "Quotes sent", value: metrics.quotesSent },
           { label: "Quotes accepted", value: metrics.quotesAccepted },
-          { label: "Quotes rejected", value: metrics.quotesRejected },
+          { label: "Quotes declined", value: metrics.quotesRejected },
           {
             label: "Form conversion rate",
             value: formConversionRate,
@@ -228,7 +289,13 @@ export async function sendAnalyticsScheduledReports(): Promise<AnalyticsSchedule
 
       const periodKey = periodStart.toISOString().split("T")[0]!;
 
-      for (const recipientEmail of report.recipientEmails) {
+      for (
+        let recipientIndex = startIndex;
+        recipientIndex < report.recipientEmails.length;
+        recipientIndex++
+      ) {
+        const recipientEmail = report.recipientEmails[recipientIndex]!;
+
         await sendEmailWithFallback({
           emailType: "notification",
           to: recipientEmail,
@@ -250,6 +317,27 @@ export async function sendAnalyticsScheduledReports(): Promise<AnalyticsSchedule
             event: "analytics_scheduled_report",
           },
         });
+
+        sendsUsed++;
+
+        if (
+          sendsUsed >= maxSends &&
+          recipientIndex + 1 < report.recipientEmails.length
+        ) {
+          partialReportCursor = {
+            reportId: report.id,
+            recipientIndex: recipientIndex + 1,
+          };
+          break;
+        }
+      }
+
+      if (partialReportCursor) {
+        // Leave lastSentAt untouched so the next step resumes the same
+        // report at the next recipient.
+        nextCursor = encodeReportCursor(partialReportCursor);
+        stop = true;
+        continue;
       }
 
       await db
@@ -267,6 +355,17 @@ export async function sendAnalyticsScheduledReports(): Promise<AnalyticsSchedule
         error,
       );
     }
+
+    if (sendsUsed >= maxSends) {
+      const nextReport = dueReports[index + 1];
+      nextCursor = nextReport
+        ? encodeReportCursor({
+            reportId: nextReport.report.id,
+            recipientIndex: 0,
+          })
+        : null;
+      stop = true;
+    }
   }
 
   return {
@@ -275,5 +374,6 @@ export async function sendAnalyticsScheduledReports(): Promise<AnalyticsSchedule
     sent,
     failed,
     ...(errors.length > 0 ? { errors } : {}),
+    nextCursor,
   };
 }

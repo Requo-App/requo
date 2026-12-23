@@ -7,7 +7,7 @@
  * splitting the repository:
  *
  * 1. Shared infrastructure (`lib/`) must not import product features at
- *    runtime. `lib/inngest/functions/` is the async composition root and may
+ *    runtime. `lib/inngest/functions/` and `lib/jobs/handlers/` are async composition roots and may
  *    call feature jobs; other reviewed exceptions are listed in
  *    `INFRASTRUCTURE_ALLOWLIST`.
  * 2. Generic UI (`components/`, excluding the composition layers) must not
@@ -136,8 +136,8 @@ export const UI_ALLOWLIST: Readonly<
   },
 };
 
-/** Async orchestration lives with Inngest and intentionally calls features. */
-const COMPOSITION_ROOT = "lib/inngest/functions/";
+/** Async orchestration (driver-neutral job handlers and legacy Inngest wrappers) intentionally calls features. */
+const COMPOSITION_ROOTS = ["lib/inngest/functions/", "lib/jobs/handlers/"];
 
 /** Cross-feature UI composition is public; other nested folders are private. */
 const PUBLIC_FEATURE_SUBDIRECTORIES = new Set(["components"]);
@@ -293,7 +293,7 @@ export function auditSource(
 
     if (
       sourceIsLib &&
-      !relPath.startsWith(COMPOSITION_ROOT) &&
+      !COMPOSITION_ROOTS.some((root) => relPath.startsWith(root)) &&
       !isAllowedFeatureImport(relPath, target, INFRASTRUCTURE_ALLOWLIST)
     ) {
       offenders.push({

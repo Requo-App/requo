@@ -14,13 +14,13 @@ UI and needs no Polar credentials. See
 
 - The application is a Next.js App Router deployment. Production runs on
   Cloudflare Workers via OpenNext (`requo.app` custom-domain routes);
-  self-hosted installs run under Node. See
-  [Deployment Setup](../setup/deployment.md) for the authoritative
+  self-hosted installs run as Node.js 24 via Docker or VPS (root `Dockerfile`).
+  See [Deployment Setup](../setup/deployment.md) for the authoritative
   production topology, bindings, and rollback procedure.
-- `wrangler.toml` cron triggers schedule the quote-expiry, subscription-
-  expiry, token-log-cleanup, approval-expiry, and inquiry-upload-cleanup
-  route handlers daily. `wrangler.toml` cron triggers are the schedule
-  source of truth in production.
+- Inngest schedules the quote-expiry, subscription-expiry, token-log-cleanup,
+  approval-expiry, and inquiry-upload-cleanup jobs daily, along with all other
+  recurring tasks. The legacy `/api/cron/*` routes remain for one release for
+  older self-hosted schedulers.
 - PostgreSQL is the application database. Supabase provides storage and
   Realtime integrations. Inngest handles registered event-driven and cron
   functions through `/api/inngest`.
@@ -48,13 +48,15 @@ copy secrets into docs or logs. Keep Better Auth URL/origins, Supabase storage
 and Realtime settings, Inngest keys, Polar server/products/webhook secret, and
 email sender/provider settings aligned with the deployment.
 
-Cron route handlers use `CRON_SECRET` where implemented. Inngest schedules and
-event functions are registered in `lib/inngest/functions/`; Worker cron
-triggers and Inngest are separate scheduling systems. The
+Inngest schedules and event functions are registered in
+`lib/inngest/functions/` and own all recurring work. Legacy `/api/cron/*`
+route handlers require `CRON_SECRET` and remain for one release for older
+self-hosted schedulers. The
 [scheduler ownership inventory](SCHEDULER-OWNERSHIP.md) is the authoritative
-list of which scheduler owns each recurring task. Verify both service
-dashboards after changing job registration or schedules. Provider dashboards
-are authoritative for external service health and quotas.
+list of schedules, re-run safety, and failure visibility for each recurring
+task. Verify the Inngest dashboard after changing job registration or
+schedules. Provider dashboards are authoritative for external service health
+and quotas.
 
 Server logs are structured JSON and carry a correlation ID; production
 Worker Logs are enabled in `wrangler.toml` (`[observability]`). See

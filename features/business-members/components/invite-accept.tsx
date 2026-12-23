@@ -33,6 +33,10 @@ function getLoginNext(token: string) {
   return `/login?next=${encodeURIComponent(getBusinessMemberInvitePath(token))}`;
 }
 
+function getSignupNext(token: string) {
+  return `/signup?next=${encodeURIComponent(getBusinessMemberInvitePath(token))}`;
+}
+
 function InviteAcceptCard({
   businessName,
   detail,
@@ -77,24 +81,32 @@ function InviteAcceptCard({
 function InviteSignInCard({
   businessName,
   detail,
+  signupHint,
   token,
 }: {
   businessName: string;
   detail: ReactNode;
+  signupHint: ReactNode;
   token: string;
 }) {
   return (
     <AuthShell
       badge="Invite"
-      description="Sign in to accept this business access invite."
+      description="Sign in or create an account to accept this business access invite."
       layout="centered"
       title={`Join ${businessName}`}
     >
       <div className="flex flex-col gap-4 text-sm leading-normal sm:leading-7 text-muted-foreground">
         <p>{detail}</p>
-        <Button asChild>
-          <Link href={getLoginNext(token)}>Sign in</Link>
-        </Button>
+        <div className="flex flex-col gap-2">
+          <Button asChild size="lg">
+            <Link href={getLoginNext(token)}>Sign in</Link>
+          </Button>
+          <Button asChild size="lg" variant="outline">
+            <Link href={getSignupNext(token)}>Create an account</Link>
+          </Button>
+        </div>
+        <p>{signupHint}</p>
       </div>
     </AuthShell>
   );
@@ -130,6 +142,7 @@ export async function BusinessMemberInviteContent({
               .
             </>
           }
+          signupHint="New here? Create an account, then accept this invite."
           token={token}
         />
       );
@@ -180,6 +193,13 @@ export async function BusinessMemberInviteContent({
           <>
             This invite was sent to{" "}
             <span className="font-medium text-foreground">{invite.email}</span>.
+          </>
+        }
+        signupHint={
+          <>
+            New here? Create an account with{" "}
+            <span className="font-medium text-foreground">{invite.email}</span>,
+            then accept this invite.
           </>
         }
         token={token}

@@ -7,6 +7,7 @@ import {
   type AdminAction,
   type AdminTargetType,
 } from "@/features/admin/constants";
+import { getClientIpAddress } from "@/lib/client-ip";
 import { db } from "@/lib/db/client";
 import { adminAuditLogs } from "@/lib/db/schema";
 import { newEntityId } from "@/lib/ids";
@@ -73,18 +74,6 @@ export type WriteAdminAuditLogInput = AdminAuditDescriptor & {
   tx?: DbWriter;
 };
 
-/**
- * Header precedence used to read the request's client IP. Mirrors the
- * Better Auth `ipAddressHeaders` config in `lib/auth/config.ts` so the
- * admin audit log and Better Auth's own rate-limit fingerprinting agree
- * on which header wins.
- */
-const ADMIN_IP_ADDRESS_HEADERS = [
-  "cf-connecting-ip",
-  "x-real-ip",
-  "x-forwarded-for",
-] as const;
-
 /** Header store interface we accept — satisfied by Next's `Headers` instance. */
 type HeaderStore = Pick<Headers, "get">;
 
@@ -99,45 +88,11 @@ function normalizeHeaderValue(value: string | null | undefined): string | null {
 }
 
 /**
- * Extract the first usable IP from an `x-forwarded-for`-style list.
- * Forwarded headers are comma-separated; we pick the first non-empty
- * segment so the originating client IP (left-most) is preferred over
- * intermediary proxies.
- */
-function firstForwardedIp(value: string | null): string | null {
-  if (!value) {
-    return null;
-  }
-
-  for (const segment of value.split(",")) {
-    const normalized = normalizeHeaderValue(segment);
-    if (normalized) {
-      return normalized;
-    }
-  }
-
-  return null;
-}
-
-/**
- * Resolve the request's client IP using Better Auth's `ipAddressHeaders`
- * precedence. Exported for tests and other admin helpers that need to
- * record the same IP we'd use for rate limiting.
+ * Resolve the request's client IP from the same trusted header used by
+ * Better Auth's `ipAddressHeaders` config in `lib/auth/config.ts`.
  */
 export function resolveAdminIpAddress(headerStore: HeaderStore): string | null {
-  for (const headerName of ADMIN_IP_ADDRESS_HEADERS) {
-    const raw = headerStore.get(headerName);
-    const value =
-      headerName === "x-forwarded-for"
-        ? firstForwardedIp(raw)
-        : normalizeHeaderValue(raw);
-
-    if (value) {
-      return value;
-    }
-  }
-
-  return null;
+  return getClientIpAddress(headerStore);
 }
 
 /**

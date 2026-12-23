@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { cacheLife } from "next/cache";
+import { connection } from "next/server";
 
 import { StructuredData } from "@/components/seo/structured-data";
 import { PrivacyPolicyPage } from "@/features/legal/components/privacy-policy-page";
@@ -9,15 +9,20 @@ import {
   getBreadcrumbListStructuredData,
 } from "@/lib/seo/structured-data";
 import { enforceLegalRoute } from "@/lib/config/gating";
+import { getIdentity } from "@/lib/config/identity";
 import { LegalExternalLink } from "@/features/legal/components/legal-external-link";
 import { LegalNotConfigured } from "@/features/legal/components/legal-not-configured";
 
-export const metadata: Metadata = createPageMetadata({
-  description:
-    "The Requo Privacy Policy covers accounts, public inquiry pages, quote links, uploads, and AI-assisted drafts for service businesses using Requo.",
-  pathname: "/privacy",
-  title: "Privacy Policy",
-});
+export async function generateMetadata(): Promise<Metadata> {
+  await connection();
+  const productName = getIdentity().productName;
+  return createPageMetadata({
+    description:
+      `The ${productName} Privacy Policy covers accounts, public inquiry pages, quote links, uploads, and AI-assisted drafts for service businesses using ${productName}.`,
+    pathname: "/privacy",
+    title: "Privacy Policy",
+  });
+}
 
 export default function PrivacyPage() {
   const legalBehavior = enforceLegalRoute("privacy");
@@ -27,12 +32,10 @@ export default function PrivacyPage() {
   if (legalBehavior.kind === "external") {
     return <LegalExternalLink title="Privacy Policy" url={legalBehavior.url} />;
   }
-  return <CachedPrivacyPage  />;
+  return <PrivacyContent />;
 }
 
-async function CachedPrivacyPage() {
-  "use cache";
-  cacheLife("hours");
+function PrivacyContent() {
   const breadcrumbItems = buildBreadcrumbsForPathname("/privacy", {
     "/privacy": "Privacy Policy",
   });

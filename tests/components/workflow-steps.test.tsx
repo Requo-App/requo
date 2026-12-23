@@ -1,7 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
+import { WorkflowStepPreview } from "@/components/marketing/workflow-previews";
 import { WorkflowSteps } from "@/components/marketing/workflow-steps";
 
 /**
@@ -401,6 +409,24 @@ describe("WorkflowSteps", () => {
     await finishProgressBar(progressBarOf(/Ready for what's next/));
 
     expect(tabOf(/Request comes in/)).toHaveAttribute("aria-selected", "true");
+  });
+
+  it("holds a preview on its first frame until it is playing", async () => {
+    const { rerender } = render(
+      <WorkflowStepPreview playing={false} preview="followUps" />,
+    );
+
+    expect(screen.getByText("2 follow-ups")).toBeInTheDocument();
+    expect(screen.getByText("Due today")).toBeInTheDocument();
+
+    rerender(<WorkflowStepPreview playing preview="followUps" />);
+
+    await waitFor(
+      () => {
+        expect(screen.getByText("1 of 2 done")).toBeInTheDocument();
+      },
+      { timeout: 4000 },
+    );
   });
 
   it("keeps the manual tour, with no cycle, under reduced motion", async () => {

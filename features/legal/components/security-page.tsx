@@ -1,4 +1,4 @@
-import { legalConfig } from "@/features/legal/config";
+import { getLegalConfig } from "@/features/legal/config";
 import {
   LegalDocumentPage,
   type LegalDocumentSection,
@@ -7,7 +7,9 @@ import {
   LegalSubheading,
 } from "@/features/legal/components/legal-document-page";
 
-const securitySections: LegalDocumentSection[] = [
+function buildSecuritySections(): LegalDocumentSection[] {
+  const legalConfig = getLegalConfig();
+  return [
   {
     id: "overview",
     title: "1. Overview",
@@ -251,9 +253,13 @@ const securitySections: LegalDocumentSection[] = [
       </>
     ),
   },
-];
+  ];
+}
 
 export function SecurityPage() {
+  const legalConfig = getLegalConfig();
+  const securitySections = buildSecuritySections();
+
   return (
     <LegalDocumentPage
       content={securitySections}

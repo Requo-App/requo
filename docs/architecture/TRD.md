@@ -13,7 +13,7 @@ tests define exact behavior.
 | UI | React Server Components by default, client components where interaction requires them; Tailwind CSS 4.2.2, Radix primitives and repository-owned components | [`app/`](../../app/), [`components/`](../../components/), [`DESIGN.md`](../../DESIGN.md) |
 | Data | PostgreSQL, Drizzle ORM 0.45.2, postgres-js; SQL migrations are committed under `drizzle/` | [`lib/db/client.ts`](../../lib/db/client.ts), [`lib/db/schema/`](../../lib/db/schema/), [`drizzle/`](../../drizzle/), [`config/drizzle.config.ts`](../../config/drizzle.config.ts) |
 | Identity | Better Auth 1.7.4 with the Drizzle adapter | [`lib/auth/`](../../lib/auth/), [`auth route`](../../app/api/auth/%5B...all%5D/route.ts) |
-| Async work | Inngest 4.4.0, exposed through `/api/inngest`; wrangler cron triggers invoke selected route handlers | [`lib/inngest/`](../../lib/inngest/), [`Inngest route`](../../app/api/inngest/route.ts), [`wrangler.toml`](../../wrangler.toml) |
+| Async work | Inngest 4.4.0, exposed through `/api/inngest` for all event-driven and scheduled work | [`lib/inngest/`](../../lib/inngest/), [`Inngest route`](../../app/api/inngest/route.ts) |
 | Storage/realtime | Supabase Storage and authenticated Realtime notification plumbing; Postgres application data uses Drizzle | [`lib/supabase/`](../../lib/supabase/), [`lib/db/`](../../lib/db/) |
 | Billing/email/AI | Polar subscriptions, provider-fallback transactional email, AI SDK 6.0.276 with a shared model router | [`lib/billing/`](../../lib/billing/), [`lib/email/`](../../lib/email/), [`lib/ai/`](../../lib/ai/) |
 | Tests | Vitest, Testing Library, PostgreSQL integration tests, Playwright | [`Vitest config`](../../config/vitest.config.ts), [`Playwright config`](../../config/playwright.config.ts), [`tests/`](../../tests/) |
@@ -327,12 +327,12 @@ business so deletion cannot reset eligibility.
 [`app/api/inngest/route.ts`](../../app/api/inngest/route.ts) registers event and
 cron functions from [`lib/inngest/functions/`](../../lib/inngest/functions/).
 These drive qualification, knowledge-file processing,
-reminders, report delivery, follow-ups, expiry, and maintenance work. Selected
-Additional scheduled tasks are exposed as Worker cron routes in
-[`wrangler.toml`](../../wrangler.toml) (`[triggers]`). Each recurring task has exactly one
-scheduler owner; the [scheduler ownership inventory](../operations/SCHEDULER-OWNERSHIP.md)
-records the owner, schedule, re-run safety, and failure visibility for every
-task. Check registrations and provider dashboards for operational state.
+reminders, report delivery, follow-ups, expiry, and maintenance work. The
+legacy `/api/cron/*` routes remain for one release for older self-hosted
+schedulers. Each recurring task has exactly one scheduler owner; the
+[scheduler ownership inventory](../operations/SCHEDULER-OWNERSHIP.md) records
+the owner, schedule, re-run safety, and failure visibility for every task.
+Check registrations and provider dashboards for operational state.
 
 A customer message inserts an in-app `quote_discussion_message` notification
 for the business and dispatches the existing push path to subscribed members;

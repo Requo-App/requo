@@ -70,14 +70,11 @@ Sources:
 
 ## Self-hosted custom provider
 
-<!-- coderabbit-ai-generated:v1 -->
 
-<!-- coderabbit-ai-generated-section:v1:49381bd9465420bffbce1e3ec451ceb8415dbefde1bc299bb59caa360c03ffce -->
 
 Self-hosted mode can use an OpenAI-compatible endpoint selected by the
 operator. This provider is unavailable in Cloud mode.
 
-<!-- /coderabbit-ai-generated:v1 -->
 
 ```env
 AI_CUSTOM_BASE_URL=https://api.openai.com/v1
@@ -85,9 +82,7 @@ AI_CUSTOM_API_KEY=
 AI_CUSTOM_MODEL=gpt-4.1-mini
 ```
 
-<!-- coderabbit-ai-generated:v1 -->
 
-<!-- coderabbit-ai-generated-section:v1:952de4ea8ca3d859e257bcb8ad039300953d8c3ec6b48eb65163657fde297d12 -->
 
 The custom model is prepended to every chat and completion routing profile,
 but is not always tried first. Capacity and health ranking can select a
@@ -96,7 +91,6 @@ prefer the model that last succeeded. The custom model is subject to the same
 provider cooldowns, context window checks, fallback chain, and invocation
 logging as built-in models. Extraction and embeddings remain Gemini-specific.
 
-<!-- /coderabbit-ai-generated:v1 -->
 
 Configure capability and optional local limits with:
 

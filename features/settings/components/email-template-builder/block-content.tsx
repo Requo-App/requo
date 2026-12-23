@@ -1,20 +1,17 @@
 "use client";
 
 import {
+  formatEmailTemplateSampleMoney,
   getDefaultContentForBlockType,
-  invoiceEmailSampleMergeValues,
-  quoteEmailSampleMergeValues,
+  getEmailTemplateSampleItemsForBusinessType,
+  getInvoiceEmailSampleMergeValues,
+  getQuoteEmailSampleMergeValues,
   replaceInvoiceMergeTags,
   replaceMergeTags,
   type EmailTemplateBlock,
   type EmailTemplateKind,
 } from "@/features/settings/email-templates";
 import { cn } from "@/lib/utils";
-
-const SAMPLE_ITEMS = [
-  { description: "Kitchen cabinet refacing", quantity: 1, total: "$1,800.00" },
-  { description: "Quartz countertop install", quantity: 1, total: "$700.00" },
-];
 
 export function blockTextColor(color: unknown): string {
   if (color === "muted") return "var(--muted-foreground)";
@@ -43,13 +40,18 @@ function resolveText(
   raw: string | undefined,
   type: EmailTemplateBlock["type"],
   kind: EmailTemplateKind,
+  businessName?: string,
+  currency = "USD",
 ): string {
   const fallback = getDefaultContentForBlockType(type, kind);
   const source = raw?.trim() ? raw : fallback;
   if (kind === "invoice") {
-    return replaceInvoiceMergeTags(source, invoiceEmailSampleMergeValues);
+    return replaceInvoiceMergeTags(
+      source,
+      getInvoiceEmailSampleMergeValues(businessName, currency),
+    );
   }
-  return replaceMergeTags(source, quoteEmailSampleMergeValues);
+  return replaceMergeTags(source, getQuoteEmailSampleMergeValues(businessName));
 }
 
 /**
@@ -62,12 +64,20 @@ function resolveText(
 export function BlockContent({
   block,
   templateKind = "quote",
+  businessName,
+  currency = "USD",
+  businessType,
 }: {
   block: EmailTemplateBlock;
   templateKind?: EmailTemplateKind;
+  businessName?: string;
+  currency?: string;
+  businessType?: string;
 }) {
   const align = blockAlign(block.style?.align);
   const marginTop = blockSpacing(block.style?.spacing);
+  const quoteSample = getQuoteEmailSampleMergeValues(businessName);
+  const invoiceSample = getInvoiceEmailSampleMergeValues(businessName, currency);
 
   if (
     block.type === "greeting" ||
@@ -75,7 +85,13 @@ export function BlockContent({
     block.type === "text" ||
     block.type === "closing"
   ) {
-    const resolved = resolveText(block.content, block.type, templateKind);
+    const resolved = resolveText(
+      block.content,
+      block.type,
+      templateKind,
+      businessName,
+      currency,
+    );
     return (
       <p
         style={{
@@ -94,7 +110,13 @@ export function BlockContent({
   }
 
   if (block.type === "cta") {
-    const resolved = resolveText(block.content, block.type, templateKind);
+    const resolved = resolveText(
+      block.content,
+      block.type,
+      templateKind,
+      businessName,
+      currency,
+    );
     const bg =
       block.style?.buttonColor &&
       /^#[0-9a-fA-F]{6}$/.test(block.style.buttonColor)
@@ -139,24 +161,24 @@ export function BlockContent({
             <dt>Reference</dt>
             <dd className="font-medium text-foreground">
               {isInvoice
-                ? invoiceEmailSampleMergeValues.invoiceNumber
-                : quoteEmailSampleMergeValues.quoteNumber}
+                ? invoiceSample.invoiceNumber
+                : quoteSample.quoteNumber}
             </dd>
           </div>
           <div className="flex justify-between gap-2">
             <dt>Customer</dt>
             <dd className="font-medium text-foreground">
               {isInvoice
-                ? invoiceEmailSampleMergeValues.customerName
-                : quoteEmailSampleMergeValues.customerName}
+                ? invoiceSample.customerName
+                : quoteSample.customerName}
             </dd>
           </div>
           <div className="flex justify-between gap-2">
             <dt>{isInvoice ? "Due" : "Title"}</dt>
             <dd className="font-medium text-foreground">
               {isInvoice
-                ? invoiceEmailSampleMergeValues.dueDate
-                : quoteEmailSampleMergeValues.quoteTitle}
+                ? invoiceSample.dueDate
+                : quoteSample.quoteTitle}
             </dd>
           </div>
         </dl>
@@ -170,7 +192,7 @@ export function BlockContent({
         className="overflow-hidden rounded-xl border border-border/60"
         style={{ marginTop }}
       >
-        {SAMPLE_ITEMS.map((item) => (
+        {getEmailTemplateSampleItemsForBusinessType(businessType).map((item) => (
           <div
             key={item.description}
             className="flex items-center justify-between gap-2 border-b border-border/50 px-4 py-2.5 text-xs last:border-0"
@@ -178,7 +200,9 @@ export function BlockContent({
             <span className="font-medium text-foreground">
               {item.description}
             </span>
-            <span className="text-muted-foreground">{item.total}</span>
+            <span className="text-muted-foreground">
+              {formatEmailTemplateSampleMoney(item.totalInCents, currency)}
+            </span>
           </div>
         ))}
       </div>
@@ -193,17 +217,21 @@ export function BlockContent({
       >
         <div className="flex justify-between text-xs text-muted-foreground">
           <span>Subtotal</span>
-          <span className="font-semibold text-foreground">$2,500.00</span>
+          <span className="font-semibold text-foreground">
+            {formatEmailTemplateSampleMoney(250_000, currency)}
+          </span>
         </div>
         <div className="mt-1.5 flex justify-between border-t border-border/50 pt-2 text-sm">
           <span className="font-bold text-foreground">Total</span>
-          <span className="font-bold text-foreground">$2,500.00</span>
+          <span className="font-bold text-foreground">
+            {formatEmailTemplateSampleMoney(250_000, currency)}
+          </span>
         </div>
         {templateKind === "invoice" ? (
           <div className="mt-1 flex justify-between text-xs">
             <span className="font-semibold text-foreground">Balance due</span>
             <span className="font-semibold text-foreground">
-              {invoiceEmailSampleMergeValues.balanceDue}
+              {invoiceSample.balanceDue}
             </span>
           </div>
         ) : null}
@@ -241,8 +269,8 @@ export function BlockContent({
         Thanks,
         <br />
         {templateKind === "invoice"
-          ? invoiceEmailSampleMergeValues.businessName
-          : quoteEmailSampleMergeValues.businessName}
+          ? invoiceSample.businessName
+          : quoteSample.businessName}
       </p>
     );
   }
