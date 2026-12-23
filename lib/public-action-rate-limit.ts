@@ -12,6 +12,7 @@ import { newEntityId } from "@/lib/ids";
 type AssertPublicActionRateLimitInput = {
   action:
     | "ai-file-import"
+    | "document-export"
     | "demo-request"
     | "contact-support"
     | "inquiry-attachment-download"

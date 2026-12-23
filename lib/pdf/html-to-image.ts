@@ -3,10 +3,15 @@ import "server-only";
 import { createRequire } from "node:module";
 
 import {
+  createPdfFromPng,
+} from "./png-to-pdf";
+import {
   EXPORT_VIEWPORT,
-  renderWithCloudflareBrowser,
+  renderHtmlPageElementToPdf as renderCloudflarePdf,
+  renderHtmlPageElementToPng as renderCloudflarePng,
   resolveBrowserBinding,
   type RenderHtmlPageElementToPngInput,
+  type RenderHtmlPageInput,
 } from "./html-to-image-cf";
 
 async function renderWithPlaywright({
@@ -78,12 +83,31 @@ async function renderWithPlaywright({
 
 export async function renderHtmlPageElementToPng(
   input: RenderHtmlPageElementToPngInput,
-) {
+): Promise<Buffer> {
   const browserBinding = resolveBrowserBinding();
 
   if (browserBinding) {
-    return renderWithCloudflareBrowser(browserBinding, input);
+    return renderCloudflarePng(input);
   }
 
   return renderWithPlaywright(input);
+}
+
+export async function renderHtmlPageElementToPdf(
+  input: RenderHtmlPageInput,
+): Promise<Buffer> {
+  const browserBinding = resolveBrowserBinding();
+
+  if (browserBinding) {
+    return renderCloudflarePdf(input);
+  }
+
+  // Node hosts keep the Playwright screenshot -> PNG -> PDF path.
+  const png = await renderWithPlaywright({
+    url: input.url,
+    selector: "[data-export-document]",
+    cookieHeader: input.cookieHeader,
+  });
+
+  return Buffer.from(await createPdfFromPng({ png, title: input.title }));
 }

@@ -1,5 +1,42 @@
 import { toast } from "@/components/shared/notify";
 
+type ExportErrorDetails = {
+  code: string | null;
+  message: string;
+  printUrl: string | null;
+};
+
+async function readExportErrorDetails(
+  response: Response,
+): Promise<ExportErrorDetails | null> {
+  try {
+    const payload = (await response.json()) as {
+      code?: unknown;
+      error?: unknown;
+      printUrl?: unknown;
+    };
+    if (!payload || typeof payload !== "object") return null;
+
+    const printUrl =
+      typeof payload.printUrl === "string" &&
+      payload.printUrl.startsWith("/") &&
+      !payload.printUrl.startsWith("//")
+        ? payload.printUrl
+        : null;
+
+    return {
+      code: typeof payload.code === "string" ? payload.code : null,
+      message:
+        typeof payload.error === "string"
+          ? payload.error
+          : "Could not export. Please try again.",
+      printUrl,
+    };
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Downloads a server export (PDF/PNG) via fetch so failures surface as a
  * toast instead of a blank error page in a new tab — the previous plain
@@ -9,7 +46,25 @@ import { toast } from "@/components/shared/notify";
 export async function downloadExport(href: string): Promise<void> {
   try {
     const response = await fetch(href);
-    if (!response.ok) throw new Error("Export failed");
+    if (!response.ok) {
+      const details = await readExportErrorDetails(response);
+      if (details?.code === "EXPORT_DAILY_LIMIT" && details.printUrl) {
+        const printUrl = details.printUrl;
+        toast.error("Daily export limit reached", {
+          description: details.message,
+          actions: [
+            {
+              label: "Print instead",
+              onClick: () =>
+                window.open(printUrl, "_blank", "noopener"),
+            },
+          ],
+        });
+        return;
+      }
+
+      throw new Error("Export failed");
+    }
 
     const blob = await response.blob();
     const disposition = response.headers.get("Content-Disposition") ?? "";

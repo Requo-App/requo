@@ -47,6 +47,7 @@ export async function GET(
   return exportSingleDocument({
     request,
     printUrl,
+    businessId: requestContext.businessContext.business.id,
     pngFileName: getInvoicePngFileName(documentData),
     pdfFileName: getInvoicePdfFileName(documentData),
     pdfTitle: `${documentData.invoiceNumber} ${documentData.title}`,
