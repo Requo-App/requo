@@ -52,4 +52,5 @@ Update tests when behavior changes. Update `docs/` when architecture or behavior
 
 - One logical change per PR, with a clear description and test plan.
 - Ensure `npm run check` and `npm run test` pass.
+- `main` is protected by the repository ruleset `protect main`, which requires these checks before merge: `check (lint + typecheck + audits + catalog)`, `test (unit + components)`, `integration (real Postgres)`, `e2e (Playwright smoke)`, `build (next build)`, `docker (self-hosted image smoke)` and `opennext build`.
 - For DB changes: `db:generate` → `db:migrate` → commit together. Never edit committed migrations in `drizzle/`.
