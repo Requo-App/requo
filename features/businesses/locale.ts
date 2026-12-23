@@ -96,6 +96,34 @@ for (const currencyEntry of currencyCodes.data) {
   });
 }
 
+// country-to-currency can map a country to a newer ISO 4217 code that the
+// currency-codes snapshot does not know yet (for example XCG). Keep those
+// country currencies selectable instead of leaving them without an option.
+const currencyDisplayNames = new Intl.DisplayNames(["en"], {
+  type: "currency",
+});
+
+for (const mappedCurrencyCode of Object.values(countryCurrencyMap)) {
+  const normalizedCurrencyCode =
+    normalizeBusinessCurrencyCode(mappedCurrencyCode);
+
+  if (
+    !supportedCurrencyCodes.has(normalizedCurrencyCode) ||
+    currencyOptionMap.has(normalizedCurrencyCode)
+  ) {
+    continue;
+  }
+
+  const name =
+    currencyDisplayNames.of(normalizedCurrencyCode) ?? normalizedCurrencyCode;
+
+  currencyOptionMap.set(normalizedCurrencyCode, {
+    code: normalizedCurrencyCode,
+    name,
+    label: `${normalizedCurrencyCode} · ${name}`,
+  });
+}
+
 export const businessCurrencyOptions = Array.from(currencyOptionMap.values()).sort(
   (leftOption, rightOption) =>
     leftOption.code.localeCompare(rightOption.code),
