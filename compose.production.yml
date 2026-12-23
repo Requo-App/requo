@@ -1,6 +1,7 @@
 # Production self-hosted stack: PostgreSQL, one-off migrations, the app,
-# self-hosted Inngest (until the built-in jobs driver replaces it), and an
-# optional Caddy profile for automatic HTTPS.
+# self-hosted Inngest (until the built-in jobs driver replaces it), an
+# optional browser profile for PDF/PNG exports, and an optional Caddy profile
+# for automatic HTTPS.
 #
 #   cp .env.self-hosted.example .env.self-hosted
 #   # fill in the required values
@@ -9,6 +10,11 @@
 # With automatic HTTPS (point REQUO_HOST at this server first):
 #   docker compose --env-file .env.self-hosted -f compose.production.yml \
 #     --profile caddy up -d
+#
+# With browser-rendered PDF/PNG exports (set REQUO_BROWSER_WS_ENDPOINT to
+# ws://browser:3000/ in .env.self-hosted first):
+#   docker compose --env-file .env.self-hosted -f compose.production.yml \
+#     --profile browser up -d
 #
 # Local development services live in docker-compose.yml.
 name: requo
@@ -44,6 +50,7 @@ services:
   app:
     image: *app-image
     restart: unless-stopped
+    init: true
     env_file:
       - .env.self-hosted
     environment:
@@ -53,6 +60,7 @@ services:
       REQUO_DOMAIN: ${REQUO_PUBLIC_URL:?Set REQUO_PUBLIC_URL in .env.self-hosted}
       REQUO_STORAGE_DRIVER: local
       LOCAL_STORAGE_ROOT: /data/storage
+      REQUO_BROWSER_WS_ENDPOINT: ${REQUO_BROWSER_WS_ENDPOINT:-}
       # No email provider is configured by default, so do not require a
       # verification email until one is added (set AUTH_REQUIRE_EMAIL_VERIFICATION=true).
       AUTH_REQUIRE_EMAIL_VERIFICATION: ${AUTH_REQUIRE_EMAIL_VERIFICATION:-false}
@@ -79,6 +87,33 @@ services:
       timeout: 5s
       retries: 12
       start_period: 20s
+
+  browser:
+    image: mcr.microsoft.com/playwright:v1.59.1-noble
+    restart: unless-stopped
+    profiles: ["browser"]
+    init: true
+    ipc: host
+    user: pwuser
+    working_dir: /home/pwuser
+    command:
+      [
+        "/bin/sh",
+        "-c",
+        "npx -y playwright@1.59.1 run-server --host 0.0.0.0 --port 3000",
+      ]
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "const s=require('net').connect(3000,'127.0.0.1',()=>{s.end();process.exit(0)});s.on('error',()=>process.exit(1))",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
 
   inngest:
     image: inngest/inngest:latest

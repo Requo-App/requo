@@ -35,13 +35,22 @@ branding/legal identity wiring, geo country headers, cron scheduling, or
 - **Cloudflare only** for first-party cloud: `wrangler.toml`, Hyperdrive,
   Browser Run, `cf-ipcountry`.
 - **Self-host** uses the root `Dockerfile`: Node 24 multi-stage, build
-  placeholders via `ARG`/`ENV`, runtime `npm ci --omit=dev`, Playwright
-  Chromium at `/ms-playwright`, non-root `node`, `LOCAL_STORAGE_ROOT=/data/storage`,
-  `HOSTNAME=0.0.0.0`, `PORT=3000`, `npm run start`. `compose.production.yml`
-  bundles PostgreSQL, one-off migrations (`db:migrate:strict` from the same
-  image), the app, self-hosted Inngest, and an optional Caddy HTTPS profile;
-  Redis and cron stay external. Never run migrations at app container start.
-- `@playwright/test` must stay in `dependencies` for production PNG/PDF export.
+  placeholders via `ARG`/`ENV`, Next.js `output: "standalone"` for Node builds
+  only (`NEXT_CF_BUILD=1` keeps OpenNext without standalone), runtime stages
+  copy `.next/standalone` + `.next/static` + `public` + `config` + `drizzle` +
+  `scripts/migrate-db.mjs` + `drizzle-orm`/`postgres` for migrations, no
+  Chromium in the image, non-root `node`, `LOCAL_STORAGE_ROOT=/data/storage`,
+  `HOSTNAME=0.0.0.0`, `PORT=3000`, `node server.js`, and a Docker
+  `HEALTHCHECK` on `/api/health`. `compose.production.yml` bundles PostgreSQL,
+  one-off migrations (`db:migrate:strict` from the same image), the app,
+  self-hosted Inngest, an optional Caddy HTTPS profile, and an optional
+  `browser` Playwright-server profile; Redis and cron stay external. Never run
+  migrations at app container start.
+- `@playwright/test` must stay in `dependencies`: it connects to the optional
+  Playwright browser service named by `REQUO_BROWSER_WS_ENDPOINT` (Compose
+  `--profile browser` → `ws://browser:3000/`), and local development can still
+  launch installed Chromium. Without a browser the app returns
+  `EXPORT_UNAVAILABLE` plus the print-view fallback.
 - Do not refactor custom brand-font loading or `legalConfig`; document these
   limits instead (see below).
 
@@ -60,9 +69,10 @@ country headers.
 - All `/api/cron/*` handlers are `GET` routes with
   `Authorization: Bearer $CRON_SECRET` (fail closed).
 - Cloud schedule source is `wrangler.toml` `[triggers]`.
-- Self-host installs run an external scheduler (systemd timer, Kubernetes
-  CronJob) calling the same `GET` routes. One scheduler owner per recurring
-  task; see `docs/operations/SCHEDULER-OWNERSHIP.md`.
+- Self-host Compose runs Inngest and the app registers jobs at `/api/inngest`;
+  legacy `/api/cron/*` routes remain for external schedulers for one release.
+  One scheduler owner per recurring task; see
+  `docs/operations/SCHEDULER-OWNERSHIP.md`.
 - `REQUO_ANALYTICS` supports only `none`; no analytics scripts render.
 
 ## Identity Limits to Document, Not "Fix"
@@ -77,7 +87,8 @@ country headers.
 - `app/layout.tsx` hardcodes the bundled ApfelGrotezk `localFont()` calls;
   `REQUO_BRAND_FONT` / `REQUO_BRAND_FONT_URL` are not wired yet.
 - `wrangler.toml` comments must stay cloud-only; self-host Node ignores
-  Hyperdrive/Browser bindings and uses `DATABASE_URL` + local Playwright.
+  Hyperdrive/Browser bindings and uses `DATABASE_URL` + the optional browser
+  service (`REQUO_BROWSER_WS_ENDPOINT`) or locally installed Chromium.
 
 ## Verification
 
@@ -91,13 +102,14 @@ them (e.g. Cloud Shell for Docker/builds):
 4. `npm run audit:configurability`
 5. Default build and self-hosted build (`REQUO_DEPLOYMENT_MODE=self-hosted` with
    custom identity/no AI or billing keys)
-6. Node production smoke (`npm ci --omit=dev`, `npm run start`) and Docker build
-   + container smoke (`/`, `/login`, Chromium/Playwright availability)
+6. Self-hosted standalone build and Docker build + container smoke (`/`,
+   `/login`, Docker `HEALTHCHECK`, graceful SIGTERM shutdown, optional browser
+   service availability)
 7. For DB/auth/workflow changes: `npm run test:integration`; route wiring:
    `npm run build`; covered journeys: `npm run test:e2e:smoke`
 
-If Docker/Chromium cannot be verified, say so explicitly. Never claim a command
-passed unless it ran.
+If Docker or the optional browser service cannot be verified, say so explicitly.
+Never claim a command passed unless it ran.
 
 ## References
 

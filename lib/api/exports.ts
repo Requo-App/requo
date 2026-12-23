@@ -9,6 +9,11 @@ import { isCloudDeployment } from "@/lib/deployment";
 import { buildContentDisposition } from "@/lib/files";
 import { hasFeatureAccess } from "@/lib/plans";
 import {
+  isExportUnavailableError,
+  EXPORT_UNAVAILABLE_CODE,
+  EXPORT_UNAVAILABLE_MESSAGE,
+} from "@/lib/pdf/export-errors";
+import {
   renderHtmlPageElementToPdf,
   renderHtmlPageElementToPng,
 } from "@/lib/pdf/html-to-image";
@@ -134,37 +139,57 @@ export async function exportSingleDocument(input: {
 
   const cookieHeader = input.request.headers.get("cookie");
 
-  if (format === "png") {
-    const png = await renderHtmlPageElementToPng({
+  try {
+    if (format === "png") {
+      const png = await renderHtmlPageElementToPng({
+        url: input.printUrl,
+        selector: "[data-export-document]",
+        cookieHeader,
+      });
+
+      return new Response(new Blob([Uint8Array.from(png)], { type: "image/png" }), {
+        headers: {
+          "cache-control": "private, no-store",
+          "content-disposition": buildContentDisposition(input.pngFileName),
+          "content-type": "image/png",
+          "x-content-type-options": "nosniff",
+        },
+      });
+    }
+
+    const pdf = await renderHtmlPageElementToPdf({
       url: input.printUrl,
-      selector: "[data-export-document]",
       cookieHeader,
+      title: input.pdfTitle,
     });
-
-    return new Response(new Blob([Uint8Array.from(png)], { type: "image/png" }), {
-      headers: {
-        "cache-control": "private, no-store",
-        "content-disposition": buildContentDisposition(input.pngFileName),
-        "content-type": "image/png",
-        "x-content-type-options": "nosniff",
+    return new Response(
+      new Blob([Uint8Array.from(pdf)], { type: "application/pdf" }),
+      {
+        headers: {
+          "cache-control": "private, no-store",
+          "content-disposition": buildContentDisposition(input.pdfFileName),
+          "content-type": "application/pdf",
+          "x-content-type-options": "nosniff",
+        },
       },
-    });
+    );
+  } catch (error) {
+    if (!isExportUnavailableError(error)) {
+      throw error;
+    }
+    return NextResponse.json(
+      {
+        code: EXPORT_UNAVAILABLE_CODE,
+        error: EXPORT_UNAVAILABLE_MESSAGE,
+        printUrl: printPath,
+      },
+      {
+        status: 503,
+        headers: {
+          "cache-control": "private, no-store",
+          "x-content-type-options": "nosniff",
+        },
+      },
+    );
   }
-
-  const pdf = await renderHtmlPageElementToPdf({
-    url: input.printUrl,
-    cookieHeader,
-    title: input.pdfTitle,
-  });
-  return new Response(
-    new Blob([Uint8Array.from(pdf)], { type: "application/pdf" }),
-    {
-      headers: {
-        "cache-control": "private, no-store",
-        "content-disposition": buildContentDisposition(input.pdfFileName),
-        "content-type": "application/pdf",
-        "x-content-type-options": "nosniff",
-      },
-    },
-  );
 }

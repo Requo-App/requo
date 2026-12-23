@@ -41,6 +41,10 @@ import {
   DOCUMENT_EXPORT_DAILY_CAP,
   exportSingleDocument,
 } from "@/lib/api/exports";
+import {
+  createExportUnavailableError,
+  EXPORT_UNAVAILABLE_MESSAGE,
+} from "@/lib/pdf/export-errors";
 
 function baseInput(format = "pdf") {
   return {
@@ -117,6 +121,22 @@ describe("exportSingleDocument", () => {
     });
     expect(mocks.renderPdf).not.toHaveBeenCalled();
     expect(mocks.renderPng).not.toHaveBeenCalled();
+  });
+
+  it("returns a printable 503 when no browser renderer is configured", async () => {
+    mocks.renderPdf.mockRejectedValue(
+      createExportUnavailableError(new Error("connect ECONNREFUSED")),
+    );
+
+    const response = await exportSingleDocument(baseInput());
+
+    expect(response.status).toBe(503);
+    expect(response.headers.get("cache-control")).toBe("private, no-store");
+    expect(await response.json()).toEqual({
+      code: "EXPORT_UNAVAILABLE",
+      error: EXPORT_UNAVAILABLE_MESSAGE,
+      printUrl: "/business/acme/print/quotes/q1?autoprint=0",
+    });
   });
 
   it("does not apply the cloud export cap on self-hosted deployments", async () => {

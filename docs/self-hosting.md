@@ -4,11 +4,202 @@ Requo is one open-source application (AGPL-3.0-only) with two deployment
 modes. The same public repository and the same application support both.
 
 - **Requo Cloud** is the managed service at <https://requo.app>. It includes
-  the hosted subscription plans (Free, Pro, Business), Polar
-  checkout, billing webhooks, and Cloud plan entitlements.
+  the hosted subscription plans (Free, Pro, Business), Polar checkout, billing
+  webhooks, and Cloud plan entitlements.
 - **Requo Self-Hosted** is an independent installation operated by you. It
   includes the Requo product without a Requo Cloud account, subscription,
   pricing page, checkout, billing portal, or license check.
+
+The supported self-host path is the production Docker Compose stack. It runs
+PostgreSQL, one-off migrations, the app, a self-hosted Inngest server, and
+optional Caddy and browser services. You do not need to clone the repository.
+
+## Quick start with Docker Compose
+
+Requirements:
+
+- Docker Engine with the Compose plugin (`docker compose`)
+- Outbound HTTPS access to pull container images
+- A hostname and TLS termination for a production deployment (the optional
+  Caddy profile handles certificates for you)
+- A local backup target for PostgreSQL and the storage volume
+
+If you already cloned the repository, both files are already present. On a
+clean server, download them:
+
+```bash
+curl -fsSLO https://raw.githubusercontent.com/Requo-App/requo/main/compose.production.yml
+curl -fsSLO https://raw.githubusercontent.com/Requo-App/requo/main/.env.self-hosted.example
+cp .env.self-hosted.example .env.self-hosted
+```
+
+Edit `.env.self-hosted` and set at least:
+
+```env
+REQUO_PUBLIC_URL=http://localhost:3000   # your public origin, no trailing slash
+POSTGRES_PASSWORD=<letters-and-numbers-only>
+BETTER_AUTH_SECRET=<openssl rand -base64 32>
+INNGEST_EVENT_KEY=<random string>
+INNGEST_SIGNING_KEY=<openssl rand -hex 32>
+REQUO_PRODUCT_NAME=Your Company
+REQUO_SUPPORT_EMAIL=support@example.com
+```
+
+`REQUO_IMAGE` defaults to `ghcr.io/requo-app/requo:latest`. Pin a release tag
+for predictable upgrades. Keep `.env.self-hosted` private; it contains secrets.
+
+Start the stack:
+
+```bash
+docker compose --env-file .env.self-hosted -f compose.production.yml up -d
+docker compose --env-file .env.self-hosted -f compose.production.yml ps
+```
+
+Compose waits for PostgreSQL to be healthy, runs `npm run db:migrate:strict`
+from the same image in a one-off `migrate` container, then starts the app only
+after migrations succeed. Named volumes keep PostgreSQL data, local storage at
+`/data/storage`, and Inngest SQLite data. The app is published on
+`127.0.0.1:3000` by default so it is only reachable locally; set
+`APP_PORT=3000` to expose it on all interfaces. `GET /api/health` reports
+liveness for container and proxy probes.
+
+Open `REQUO_PUBLIC_URL` in a browser. The first account created on a fresh
+database becomes the installation admin. After that, `REQUO_SIGNUP_MODE`
+defaults to `invite-only`, so new teammates need a pending email invite or an
+invite link from Settings → Members. Without an email provider the Compose
+stack defaults `AUTH_REQUIRE_EMAIL_VERIFICATION=false` so first-run sign-up
+works; set it to `true` after configuring email.
+
+### Automatic HTTPS with Caddy
+
+Set `REQUO_PUBLIC_URL=https://your-hostname` and
+`REQUO_HOST=your-hostname` in `.env.self-hosted`, point the hostname's DNS at
+the server, then start the optional Caddy profile:
+
+```bash
+docker compose --env-file .env.self-hosted -f compose.production.yml \
+  --profile caddy up -d
+```
+
+Caddy serves ports 80 and 443 and proxies to the app, setting `X-Real-IP` to
+the direct peer address so the default self-hosted client IP header is
+trustworthy. If you use another reverse proxy, keep it in front of
+`127.0.0.1:3000` and forward `X-Real-IP` as well.
+
+### Optional PDF and PNG exports
+
+The self-hosted image is intentionally slim and does not include Chromium.
+Inquiry/quote/invoice print views, CSV exports, and the rest of the app work
+without a browser. Server-rendered PDF and PNG downloads use an optional
+browser service:
+
+1. Add `REQUO_BROWSER_WS_ENDPOINT=ws://browser:3000/` to `.env.self-hosted`.
+2. Start the optional `browser` profile:
+
+```bash
+docker compose --env-file .env.self-hosted -f compose.production.yml \
+  --profile browser up -d
+```
+
+The profile runs a Playwright server image. The app connects to it over the
+Compose network. Without the endpoint configured, a PDF/PNG export returns a
+clear "export unavailable" message with a button to open the print view, where
+you can use the browser's print dialog. Caddy and the browser profile can be
+enabled together with both `--profile` flags.
+
+### Verification and logs
+
+```bash
+docker compose --env-file .env.self-hosted -f compose.production.yml logs -f app
+docker compose --env-file .env.self-hosted -f compose.production.yml exec app \
+  node -e "fetch('http://127.0.0.1:3000/api/health').then(r=>r.text()).then(console.log)"
+```
+
+To stop the stack without losing data, run
+`docker compose --env-file .env.self-hosted -f compose.production.yml down`.
+Never pass `-v` unless you intend to delete the named volumes.
+
+## Backups, restore, and upgrades
+
+Compose stores persistent data in named volumes. With the default project
+name `requo`, they are `requo_postgres-data`, `requo_storage-data`, and
+`requo_inngest-data` (confirm with `docker volume ls`). Back up both the
+database and storage volume before upgrades or other risky changes.
+
+### Backup
+
+Take a custom-format PostgreSQL dump:
+
+```bash
+docker compose --env-file .env.self-hosted -f compose.production.yml exec -T db \
+  pg_dump -U requo -d requo --format=custom > "requo-$(date +%F).dump"
+```
+
+Back up local files from the storage volume (stop the app first for a
+consistent copy):
+
+```bash
+docker run --rm -v requo_storage-data:/data:ro -v "$PWD:/backup" alpine:3.22 \
+  tar czf "/backup/requo-storage-$(date +%F).tar.gz" -C /data .
+```
+
+Also store `.env.self-hosted` securely outside the server. If you enabled the
+`browser` or `caddy` profiles, their volumes are caches/certificates; the
+Caddy volumes can be recreated by issuing certificates again. Copy backups off
+the host and test a restore regularly. If you use Supabase Storage, S3, or an
+external database instead of the bundled services, back those up with your
+provider's tooling.
+
+### Restore
+
+Restore into a fresh stack on the same server:
+
+1. Stop the stack: `docker compose --env-file .env.self-hosted -f compose.production.yml down`
+   (do not use `-v`).
+2. Put the backup files on the server and start PostgreSQL only:
+   `docker compose --env-file .env.self-hosted -f compose.production.yml up -d db`.
+3. Prepare the database schema and roles, then replace it with the dump:
+
+```bash
+docker compose --env-file .env.self-hosted -f compose.production.yml \
+  run --rm migrate
+docker compose --env-file .env.self-hosted -f compose.production.yml exec -T db \
+  pg_restore -U requo -d requo --clean --if-exists --no-owner < requo-YYYY-MM-DD.dump
+```
+
+4. Restore the storage volume into the existing volume:
+
+```bash
+docker run --rm -v requo_storage-data:/data -v "$PWD:/backup:ro" alpine:3.22 \
+  sh -c 'tar xzf /backup/requo-storage-YYYY-MM-DD.tar.gz -C /data'
+```
+
+5. Start the stack with `up -d`, then check `/api/health`, sign in, and verify
+   that inquiries, quotes, and uploaded files are present.
+
+### Upgrade
+
+1. Pin the current image tag in `.env.self-hosted` (`REQUO_IMAGE`) so you can
+   return to it, and take database and storage backups.
+2. Read the release notes or `CHANGELOG.md` for required setting changes and
+   breaking changes.
+3. Pull the new image and recreate the stack:
+
+```bash
+docker compose --env-file .env.self-hosted -f compose.production.yml pull
+docker compose --env-file .env.self-hosted -f compose.production.yml up -d
+```
+
+Compose reruns the one-off `migrate` service from the new image before
+starting the app. Watch `ps` and `logs` until the app is healthy. To migrate
+ahead of the app switch (for example with multiple app instances), run
+`docker compose --env-file .env.self-hosted -f compose.production.yml run --rm migrate`
+before rolling app containers.
+
+Migrations are forward-only. To roll back an upgrade, set `REQUO_IMAGE` to the
+previous release and restore the pre-upgrade database dump if the new release
+changed the schema; restore the storage backup too if files changed. Keep the
+old and new images pinned until you have verified the rollback path.
 
 ## Configuration reference
 
@@ -33,7 +224,7 @@ If the variable is missing, Requo keeps the historical **Cloud** behavior so
 existing deployments do not change on upgrade. Requo Cloud sets it explicitly
 to `cloud` in its Cloudflare Workers deployment; independent installations
 should set it to `self-hosted`. The deployment mode is independent of the
-host: see [Hosting targets](#hosting-targets) for the two supported hosts.
+host: see [Hosting targets](#hosting-targets).
 
 ## Hosting targets
 
@@ -42,7 +233,7 @@ Two hosts are first-class:
 | Host | Role | Runtime |
 | --- | --- | --- |
 | Cloudflare Workers via OpenNext | Requo Cloud | Hyperdrive for PostgreSQL, Browser Run for Chromium exports, `cf-ipcountry`, and routes/bindings in `wrangler.toml`. See [deployment setup](setup/deployment.md). |
-| Node.js 24 via Docker or VPS | Supported self-host path | The root `Dockerfile` builds a standard Next.js image. `compose.production.yml` bundles PostgreSQL, one-off migrations, the app, and a self-hosted Inngest server; add the optional Caddy profile for automatic HTTPS. Redis (optional) and a cron scheduler stay external. |
+| Node.js 24 via Docker or VPS | Supported self-host path | The root `Dockerfile` builds a Next.js standalone image. `compose.production.yml` bundles PostgreSQL, one-off migrations, the app, and a self-hosted Inngest server; add the optional Caddy profile for HTTPS and the optional browser profile for PDF/PNG exports. Redis and the legacy cron scheduler stay external until the built-in jobs driver replaces Inngest. |
 
 Vercel is not a first-class target. There is no `vercel.json` or
 Vercel-specific geo order, and no analytics scripts render. A Vercel
@@ -54,8 +245,8 @@ Infrastructure is selected separately from the deployment mode. Storage,
 Realtime, billing, and email each have an explicit driver variable, and the
 defaults preserve the historical stack. Billing is a capability rather than a
 hard-coded edition: `REQUO_BILLING_DRIVER=none` grants the full product tier,
-while `polar` re-enables billing routes and plan entitlements even
-on a self-hosted installation.
+while `polar` re-enables billing routes and plan entitlements even on a
+self-hosted installation.
 
 ## What self-hosted mode changes
 
@@ -114,33 +305,36 @@ provider.
 
 ## Infrastructure you provide
 
-You own and pay for every service below. Requo does not fall back to Requo
-Cloud credentials or infrastructure.
+The Compose stack provides PostgreSQL, the app, migrations, local-disk storage,
+and Inngest on one server. You own and pay for every external service below.
+Requo does not fall back to Requo Cloud credentials or infrastructure.
 
 | Service | Requirement | Notes |
 | --- | --- | --- |
-| PostgreSQL | Required | Supabase Postgres is the tested target. Use `DATABASE_URL` for runtime and `DATABASE_MIGRATION_URL` for migrations when they differ. |
+| PostgreSQL | Required | Bundled in Compose (`db`). External PostgreSQL/Supabase also works; use `DATABASE_URL` for runtime and `DATABASE_MIGRATION_URL` for migrations when they differ. |
 | Better Auth | Built in | Runs inside the app; it needs a strong secret and the public application URL. No external identity service is required. |
-| Object storage | Required for file uploads | Supabase Storage, any S3-compatible bucket, or local disk. Uploads are served through authenticated application routes. |
+| Object storage | Required for file uploads | Bundled local volume in Compose, Supabase Storage, any S3-compatible bucket, or local disk. Uploads are served through authenticated application routes. |
 | Realtime | Optional | Supabase Realtime when configured; in-app notifications still work with `REQUO_REALTIME_DRIVER=none`. |
 | Email provider | Optional; required for auth email | Resend, Mailtrap, Brevo, or any SMTP server. Verification, password-reset, magic-link, and invite email cannot be delivered without a provider; copyable invite links still work. |
 | Billing provider | Optional | Polar only when `REQUO_BILLING_DRIVER` selects it. Leave it as `none` for a billing-free install. |
-| Inngest | Required for background automation | Runs follow-ups, digests, and event-driven jobs. Core request/response workflows still work if it is down, but queued jobs wait. |
+| Inngest | Bundled in Compose for now | Runs follow-ups, digests, and event-driven jobs. Core request/response workflows still work if it is down, but queued jobs wait. |
+| Browser service | Optional | Playwright server for server-rendered PDF/PNG downloads. Without it, exports return a clear unavailable message and offer the printable view. |
 | Redis (Upstash-compatible) | Optional | Caches, rate-limit mirrors, and cooldown state degrade to in-process or database fallbacks. |
 | AI provider | Optional | AI features show a configuration message when no provider is set; the rest of the product keeps working. |
 | Web push (VAPID) | Optional | Browser push is disabled when the key pair is not configured. |
 | Cron scheduler | Not required | Scheduled jobs run through Inngest; legacy `/api/cron/*` routes remain for one release. See [Scheduled work](#scheduled-work). |
 
 Google OAuth, Sentry browser reporting, and Cloudflare Turnstile auth bot
-protection are optional integrations. They are only active when their own
+protection are optional integrations. They are active only when their own
 environment variables configure them. `REQUO_ANALYTICS` currently accepts only
 `none`; no analytics scripts are rendered. Optional integrations do not send
 data to Requo Cloud.
 
 ## Required environment variables
 
-Copy `.env.example` to `.env.local` for local use, or set the same names in
-your hosting provider. Never commit the filled file.
+`.env.self-hosted.example` is the starting point for Compose. Use
+`.env.example` / `.env.local` for local development. Never commit filled env
+files.
 
 ```env
 REQUO_DEPLOYMENT_MODE=self-hosted
@@ -155,7 +349,7 @@ APP_TOKEN_HASH_SECRET=                    # optional; falls back to BETTER_AUTH_
 
 # Object storage: supabase | s3 | local (auto-detects Supabase when unset)
 REQUO_STORAGE_DRIVER=local
-LOCAL_STORAGE_ROOT=.data/storage          # use a persistent volume in production
+LOCAL_STORAGE_ROOT=.data/storage          # Compose sets /data/storage
 
 # Supabase Storage (REQUO_STORAGE_DRIVER=supabase)
 NEXT_PUBLIC_SUPABASE_URL=https://<project>.supabase.co
@@ -164,12 +358,15 @@ SUPABASE_SERVICE_ROLE_KEY=
 
 # S3-compatible storage (REQUO_STORAGE_DRIVER=s3)
 S3_BUCKET=
-S3_REGION=auto                           # AWS S3: use the bucket’s AWS region before storage:setup; R2: auto
+S3_REGION=auto                            # AWS S3: use the bucket's AWS region before storage:setup
 S3_ENDPOINT=
 S3_ACCESS_KEY_ID=
 S3_SECRET_ACCESS_KEY=
 S3_FORCE_PATH_STYLE=                      # 1 for MinIO and path-style endpoints
 S3_PREFIX=
+
+# Optional Playwright browser server for PDF/PNG exports (ws:// or wss://)
+REQUO_BROWSER_WS_ENDPOINT=                # e.g. ws://browser:3000/ with Compose --profile browser
 
 # Realtime: supabase | none. Unset uses Supabase when the JWT secret exists.
 REQUO_REALTIME_DRIVER=
@@ -215,9 +412,8 @@ POLAR_BUSINESS_YEARLY_PRODUCT_ID=
 ```
 
 Reusing Requo's production credentials in your own deployment is unsupported.
-Unless you explicitly set `REQUO_BILLING_DRIVER` to `polar`,
-self-hosted mode refuses checkout, portal, and webhook requests instead of
-charging anyone.
+Unless you explicitly set `REQUO_BILLING_DRIVER` to `polar`, self-hosted mode
+refuses checkout, portal, and webhook requests instead of charging anyone.
 
 ## Database
 
@@ -226,29 +422,24 @@ quotes, invoices, customer payments, subscriptions (Cloud only), and audit
 records. Tenant isolation is enforced by `businessId`-scoped queries and
 membership checks, not by the deployment mode.
 
-Apply the committed migrations before starting the application. `npm run
-db:migrate` also runs an idempotent plain-PostgreSQL bootstrap first: it
-creates the `anon`/`authenticated` roles and the `storage.buckets` stand-in
+Apply the committed migrations before starting a new application version.
+`npm run db:migrate` also runs an idempotent plain-PostgreSQL bootstrap first:
+it creates the `anon`/`authenticated` roles and the `storage.buckets` stand-in
 when a plain database lacks them, and leaves Supabase-provisioned databases
 untouched. To run only the bootstrap, use `npm run db:bootstrap:vanilla`.
+Compose runs `npm run db:migrate:strict` in the one-off `migrate` service;
+manual Docker/VPS deployments can run
+`docker run --rm --env-file .env.production <image> npm run db:migrate:strict`.
 
-```bash
-npm run db:migrate            # bootstrap (safe to re-run) + migrations
-```
-
-`npm run db:migrate:strict` is the production form for your deploy pipeline
-before a new build is promoted; neither the Cloudflare deploy nor the
-self-hosted app container applies migrations on startup. It requires
-`DATABASE_MIGRATION_URL` and rejects a pooler port, and the runtime image
-includes `drizzle/` plus `scripts/migrate-db.mjs` so a one-off container built
-from the same image can run it. Remote URLs require TLS unless `sslmode` is set;
-single-label Compose hostnames such as `db` connect without TLS. Never edit SQL
-migrations that are already committed. Self-hosted installations do not need
-`business_subscriptions` or `business_trial_claims` records, but the
-tables stay in the schema so the same codebase and migrations serve both modes.
-
-Back up the database before upgrades and test a restore. The operator owns
-schema rollout, migration timing, and rollback planning.
+`db:migrate:strict` requires `DATABASE_MIGRATION_URL` and rejects a pooler
+port (for example Supabase port 6543). The runtime image includes `drizzle/`
+and `scripts/migrate-db.mjs` so a one-off container built from the same image
+can run it. The script holds a PostgreSQL advisory lock so concurrent runners
+serialize. Remote URLs require TLS unless `sslmode` is set; single-label
+Compose hostnames such as `db` connect without TLS. Never edit SQL migrations
+that are already committed. Self-hosted installations do not need
+`business_subscriptions` or `business_trial_claims` records, but the tables
+stay in the schema so the same codebase and migrations serve both modes.
 
 ## Storage and realtime
 
@@ -258,10 +449,12 @@ File uploads go through one provider-neutral storage port. Choose a driver with
 - `supabase` uses Supabase Storage. Set `NEXT_PUBLIC_SUPABASE_URL`, a
   browser-safe key (`NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` or
   `NEXT_PUBLIC_SUPABASE_ANON_KEY`), and `SUPABASE_SERVICE_ROLE_KEY`.
-- `s3` uses one S3-compatible bucket (AWS S3, MinIO). Set the `S3_*` variables; `S3_PREFIX` keeps the logical buckets apart.
-- `local` writes under `LOCAL_STORAGE_ROOT`. This is the zero-dependency
-  default for a single host. Use a persistent volume, and do not use local disk
-  across multiple app instances unless the directory is shared.
+- `s3` uses one S3-compatible bucket (AWS S3, MinIO). Set the `S3_*`
+  variables; `S3_PREFIX` keeps the logical buckets apart.
+- `local` writes under `LOCAL_STORAGE_ROOT`. This is the Compose default and
+  the zero-dependency choice for a single host. Use a persistent volume, and do
+  not use local disk across multiple app instances unless the directory is
+  shared.
 
 When the variable is unset, Supabase is selected if its credentials exist;
 otherwise uploads use local disk. Run `npm run storage:setup` after configuring
@@ -406,8 +599,8 @@ LOW_EMAIL_MODE=
 `auto` keeps the historical fallback chain and tries SMTP last; a named driver
 is tried first, with the other configured providers as fallback.
 
-Authentication email (verification and password reset) needs a working
-provider and sender. Email verification stays required by default; set
+Authentication email (verification and password reset) needs a working provider
+and sender. Email verification stays required by default; set
 `AUTH_REQUIRE_EMAIL_VERIFICATION=false` only when the installation intentionally
 runs without email. Optional operational emails are controlled by
 `LOW_EMAIL_MODE` and per-business settings. Missing optional email credentials
@@ -415,12 +608,12 @@ do not crash unrelated features; the affected send path reports that email is
 not configured. See [Billing and Polar](setup/billing.md) only for Cloud
 billing; it is not required here.
 
-SMTP requires STARTTLS unless implicit TLS is enabled, regardless of authentication.
-`SMTP_ALLOW_INSECURE_AUTH=true` permits cleartext only for trusted loopback relays
-(`localhost`, `127.0.0.1`, or `::1`). The connected peer must be a loopback address;
-otherwise the connection is rejected before authentication or delivery, even if
-`localhost` resolves to a remote address. Remote relays always require TLS.
-Certificate validation remains enabled.
+SMTP requires STARTTLS unless implicit TLS is enabled, regardless of
+authentication. `SMTP_ALLOW_INSECURE_AUTH=true` permits cleartext only for
+trusted loopback relays (`localhost`, `127.0.0.1`, or `::1`). The connected peer
+must be a loopback address; otherwise the connection is rejected before
+authentication or delivery, even if `localhost` resolves to a remote address.
+Remote relays always require TLS. Certificate validation remains enabled.
 
 For country detection the default header is `cf-ipcountry` (set by Cloudflare).
 Set `GEO_COUNTRY_HEADER` to use a header supplied by your trusted proxy instead;
@@ -433,8 +626,9 @@ well as at runtime. Without a matching header, `/pricing` displays USD.
 For client IP detection (rate limits, auth, admin audit, billing), Requo Cloud
 reads only `cf-connecting-ip`. Self-hosted installs read only the header named
 by `REQUO_CLIENT_IP_HEADER` (default `x-real-ip`); other headers such as
-`x-forwarded-for` are ignored, and lists or placeholder values are rejected. The
-reverse proxy must overwrite the configured header and strip untrusted copies:
+`x-forwarded-for` are ignored, and lists or placeholder values are rejected.
+The reverse proxy must overwrite the configured header and strip untrusted
+copies:
 
 ```caddyfile
 # Caddy (example.com block)
@@ -457,12 +651,12 @@ proxy to overwrite that header instead.
 
 The application registers event-driven functions through Inngest at
 `/api/inngest`. Configure your Inngest environment with the same
-`INNGEST_EVENT_KEY` and `INNGEST_SIGNING_KEY`.
+`INNGEST_EVENT_KEY` and `INNGEST_SIGNING_KEY`. Compose runs a self-hosted
+Inngest server; external Inngest works by pointing `INNGEST_BASE_URL` at it.
 
-All scheduled jobs run through Inngest, including the five daily maintenance
-jobs (`cron-expire-quotes`, `cron-expire-subscriptions`,
-`cron-token-log-cleanup`, `cron-expire-approvals`,
-`cron-cleanup-inquiry-uploads`). See
+All scheduled jobs run through Inngest, including the daily maintenance jobs
+(`cron-expire-quotes`, `cron-expire-subscriptions`, `cron-token-log-cleanup`,
+`cron-expire-approvals`, `cron-cleanup-inquiry-uploads`). See
 [scheduler ownership](operations/SCHEDULER-OWNERSHIP.md).
 
 The legacy `GET` routes under `/api/cron/` remain for one release for existing
@@ -478,99 +672,42 @@ When upgrading an existing self-hosted install, turn off your external cron
 schedule once Inngest is configured so each task has one owner. An
 unauthenticated or secret-less cron request fails closed.
 
-## Local startup
+## Runtime image and direct Docker use
 
-```bash
-cp .env.example .env.local
-# Fill in the database, auth, storage, and at least one email sender.
-# Keep REQUO_DEPLOYMENT_MODE=self-hosted for an independent install.
-npm install
-npm run storage:setup          # create local root or Supabase buckets
-npm run db:bootstrap:vanilla   # only for a plain, non-Supabase PostgreSQL
-npm run db:migrate
-npm run dev            # Next.js app + local Inngest dev server
-```
+The root `Dockerfile` builds a Node.js 24 production image from Next.js
+standalone output. The build stage runs `npm ci` and `npm run build` with
+placeholder `ARG`/`ENV` values. The runtime stage contains only the traced
+standalone server, `.next/static`, `public`, `config`, `drizzle`, and
+`scripts/migrate-db.mjs` plus the production dependencies needed by the app
+and migration runner. It runs as the non-root `node` user, writes local
+storage under `LOCAL_STORAGE_ROOT=/data/storage`, listens on `0.0.0.0:3000`,
+and starts `node server.js`.
 
-For a fully local stack (Supabase CLI, Redis, and Inngest):
-
-```bash
-npm run services:up
-npm run db:local:setup
-npm run dev:local
-```
-
-`npm run db:local:setup` resets and seeds local application data. It is for
-local development only.
-
-## Independent deployment
-
-### Production Compose
-
-`compose.production.yml` runs the production self-hosted stack with Docker:
-PostgreSQL 17, a one-off migration container, the app, and a self-hosted
-Inngest server (until the built-in jobs driver replaces it). The app and
-migration services use `ghcr.io/requo-app/requo:latest` by default; set
-`REQUO_IMAGE` to pin a release or point at a locally built tag. The
-development services in `docker-compose.yml` are separate.
-
-```bash
-cp .env.self-hosted.example .env.self-hosted
-# Fill in REQUO_PUBLIC_URL, POSTGRES_PASSWORD, BETTER_AUTH_SECRET,
-# INNGEST_EVENT_KEY, INNGEST_SIGNING_KEY, and your branding.
-docker compose --env-file .env.self-hosted -f compose.production.yml up -d
-```
-
-Startup order waits for PostgreSQL to be healthy, runs
-`npm run db:migrate:strict` from the same image in a one-off container, starts
-the app only after migrations succeed, and starts Inngest after the app is
-healthy. Named volumes keep PostgreSQL data, local storage
-(`/data/storage`), and Inngest SQLite data. The app is published on
-`127.0.0.1:3000` by default so it is only reachable locally; set `APP_PORT=3000`
-to expose it on all interfaces. Without an email provider the stack defaults
-`AUTH_REQUIRE_EMAIL_VERIFICATION=false` so first-run sign-up works. Set it to
-`true` after configuring email.
-
-For automatic HTTPS, set `REQUO_PUBLIC_URL=https://your-hostname` and
-`REQUO_HOST=your-hostname` in `.env.self-hosted`, point the hostname's DNS at
-the server, and enable the optional Caddy profile:
-
-```bash
-docker compose --env-file .env.self-hosted -f compose.production.yml \
-  --profile caddy up -d
-```
-
-Caddy serves ports 80 and 443 and proxies to the app, setting `X-Real-IP` to
-the direct peer address so the default self-hosted client IP header is
-trustworthy. Back up the `postgres-data` and `storage-data` volumes before
-upgrades.
-
-### Docker and VPS
-
-The root `Dockerfile` builds a thin Node.js 24 image for a VPS or container
-host:
-
-- The build stage runs `npm ci` and `npm run build` with placeholder
-  `ARG`/`ENV` values. Runtime identity, branding, legal pages, metadata,
-  discovery files, `NEXT_PUBLIC_*` values, storage/Supabase origins, and CSP
-  origins are read when the container runs (CSP per request in `proxy.ts`), so
-  pass them with `-e` or `--env-file` instead of `--build-arg`. Remaining
-  build-time values are `GEO_COUNTRY_HEADER` (for the `/pricing` cache `Vary`
-  header), `GOOGLE_SITE_VERIFICATION`, and bundled brand-font assets. Do not
-  pass secrets as build args; supply `BETTER_AUTH_SECRET` and `DATABASE_URL`
-  only at runtime, and restart the container after changing runtime values.
-- The runtime stage runs `npm ci --omit=dev`, installs Playwright Chromium
-  under `/ms-playwright` for PNG/PDF exports, runs as the non-root `node` user,
-  writes local storage under `LOCAL_STORAGE_ROOT=/data/storage` (mount a
-  persistent volume there), listens on `0.0.0.0:3000`, and starts with
-  `npm run start`.
+- `Docker HEALTHCHECK` probes `GET /api/health` inside the container.
+- The server handles `SIGTERM` and `SIGINT`, closes its HTTP listener, and
+  exits cleanly for container stops and rolling deploys. Compose also runs the
+  app with `init: true` to reap child processes and forward signals.
 - PostgreSQL, Redis, Inngest, and the cron scheduler are external services, not
-  bundled in the image. The runtime image includes the built app, production
-  dependencies, `drizzle/`, and `scripts/migrate-db.mjs` (no `tsx`), so the
+  bundled in the image.
+- The runtime image includes `drizzle/` and `scripts/migrate-db.mjs`, so the
   same image can run migrations as a one-off container:
   `docker run --rm --env-file .env.production <image> npm run db:migrate:strict`.
-  The runner applies the idempotent plain-PostgreSQL bootstrap first and holds
-  a PostgreSQL advisory lock so concurrent migration containers serialize. The
-  app container does not run migrations on startup.
+- The explicit `browser` profile service (`mcr.microsoft.com/playwright:v1.59.1-noble`)
+  serves Playwright sessions for PDF/PNG exports at `ws://browser:3000/`.
+  `REQUO_BROWSER_WS_ENDPOINT` must point at that server. Without it, the slim
+  image reports `EXPORT_UNAVAILABLE` with the print-view fallback instead of
+  failing with a missing-binary error. A locally installed Chromium via
+  `npx playwright install chromium` is used when the endpoint is unset in
+  development.
+
+Runtime identity, branding, legal pages, metadata, discovery files,
+`NEXT_PUBLIC_*` values, storage/Supabase origins, and CSP origins are read when
+the container runs (CSP per request in `proxy.ts`), so pass them with `-e` or
+`--env-file` instead of `--build-arg`. Remaining build-time values are
+`GEO_COUNTRY_HEADER` (for the `/pricing` cache `Vary` header),
+`GOOGLE_SITE_VERIFICATION`, and bundled brand-font assets. Do not pass secrets
+as build args; supply `BETTER_AUTH_SECRET` and `DATABASE_URL` only at runtime,
+and restart the container after changing runtime values.
 
 ```bash
 docker build -t requo:local .
@@ -579,23 +716,17 @@ docker run --env-file .env.production -p 3000:3000 \
   -e BETTER_AUTH_URL=https://quotes.example.com \
   -e LOCAL_STORAGE_ROOT=/data/storage \
   -v requo-storage:/data/storage requo:local
-# Optional mounted config: add
+# Optional mounted config:
 #   -v /etc/requo/requo.config.json:/etc/requo/requo.config.json:ro \
 #   -e REQUO_CONFIG_FILE=/etc/requo/requo.config.json
 ```
 
-Set runtime variables in the container environment, point the reverse proxy,
-cron scheduler, and Inngest at the public origin, and keep the storage volume
-across upgrades. If you derive `.env.production` from `.env.example`, remove or
-comment `LOCAL_STORAGE_ROOT=.data/storage` (or set `/data/storage`) so the env
-file does not override the image default and bypass the mounted volume. Any
-Node.js 24+ host can also run the build directly:
-
-```bash
-npm ci
-npm run build
-npm run start
-```
+If you derive `.env.production` from `.env.example`, remove or comment
+`LOCAL_STORAGE_ROOT=.data/storage` (or set `/data/storage`) so the env file
+does not override the image default and bypass the mounted volume. Any Node.js
+24+ host can also run the standalone build directly after `npm run build`:
+`node .next/standalone/server.js` after copying `.next/static` and `public`
+next to it, or use `npm run start` from a full checkout.
 
 ### Runtime identity and build-time limits
 
@@ -620,9 +751,9 @@ npm run start
   `max-age=63072000` only unless `REQUO_HSTS_INCLUDE_SUBDOMAINS=true` opts in
   to `includeSubDomains; preload`; development builds omit the header.
 
-Health checks are available to administrators in the admin console. The
-storage row probes the selected driver, and the billing row reports `Not used`
-when `REQUO_BILLING_DRIVER` is `none` instead of warning about missing Polar
+Admin health checks are available in the admin console. The storage row probes
+the selected driver, and the billing row reports `Not used` when
+`REQUO_BILLING_DRIVER` is `none` instead of warning about missing Polar
 configuration.
 
 ## Environment and application security
@@ -648,15 +779,17 @@ configuration.
 You are responsible for:
 
 - Database backups, point-in-time recovery, and tested restores.
-- Storage bucket backups and retention.
+- Storage volume or bucket backups and retention.
 - TLS, DNS, host patching, and network access.
-- Inngest and cron scheduling, retries, and monitoring.
+- Inngest, cron scheduling, retries, and monitoring.
 - Email and AI provider accounts, quotas, costs, and deliverability.
 - Applying migrations and application updates.
 - Log retention, incident response, and support for your users.
 
 Requo Cloud's SLA, support, and managed backups do not apply to an independent
-installation. Budget for provider costs directly.
+installation. Budget for provider costs directly. See
+[Backups, restore, and upgrades](#backups-restore-and-upgrades) for the Compose
+commands.
 
 ## Troubleshooting
 
@@ -665,6 +798,7 @@ installation. Budget for provider costs directly.
 | `npm run config:check` or a request fails with `REQUO_DEPLOYMENT_MODE must be "cloud" or "self-hosted"` | Use exactly `cloud` or `self-hosted`; empty values default to `cloud`. |
 | `/pricing` or `/settings/billing` returns 404 | Expected when billing is disabled (`REQUO_BILLING_DRIVER=none`). |
 | Checkout or billing webhook returns 404 | Expected when billing is disabled. |
+| PDF/PNG export says it is unavailable | Set `REQUO_BROWSER_WS_ENDPOINT=ws://browser:3000/` in `.env.self-hosted`, start with `--profile browser`, or use the print view's browser print dialog. CSV exports still work. |
 | AI features show a configuration message | Set at least one provider key and restart/redeploy. |
 | Verification or password-reset email does not arrive | Configure a supported email provider and sender, then check provider logs. |
 | Sign-up says it is invite-only or closed | Check `REQUO_SIGNUP_MODE`; on a fresh database the first account is always admitted as admin. Invitees must open their invite link or sign up with the invited email address. |
@@ -672,8 +806,8 @@ installation. Budget for provider costs directly.
 | HSTS lacks `includeSubDomains` on self-hosted | Expected unless `REQUO_HSTS_INCLUDE_SUBDOMAINS=true` is set; only opt in when every subdomain serves HTTPS. |
 | Follow-ups or digests do not run | Check Inngest keys, the `/api/inngest` endpoint, and scheduler authorization. |
 | Uploads fail | Check `REQUO_STORAGE_DRIVER`, that driver's credentials, the bucket policy or `LOCAL_STORAGE_ROOT`, and storage quotas. |
+| Container is unhealthy or restarts | Check `docker compose ... logs app` and `docker compose ... ps`; ensure `DATABASE_URL` and `BETTER_AUTH_SECRET` are set and migrations succeeded. |
 
-For repository setup conventions, see the [documentation index](README.md) and
-[local setup](setup/local.md).
-
-
+For local development setup, see the [documentation index](README.md) and
+[local setup](setup/local.md). For configuration keys, see
+[configuration](self-hosting/configuration.md).

@@ -93,6 +93,9 @@ const agentDiscoveryHeaders = [
 ] satisfies Array<{ key: string; value: string }>;
 
 const nextConfig: NextConfig = {
+  // The self-hosted Docker image runs `.next/standalone/server.js` with traced
+  // production dependencies only. Cloudflare builds stay with OpenNext.
+  ...(isCloudflareBuild ? {} : { output: "standalone" as const }),
   // Do not advertise the framework in every response.
   poweredByHeader: false,
   // Skip type-checking during `next build` — types are validated separately
