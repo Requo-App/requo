@@ -197,20 +197,23 @@ quotes, invoices, customer payments, subscriptions (Cloud only), and audit
 records. Tenant isolation is enforced by `businessId`-scoped queries and
 membership checks, not by the deployment mode.
 
-Apply the committed migrations before starting the application. On a plain
-PostgreSQL database that was not provisioned by Supabase, run the one-time
-bootstrap first; it creates the `anon`/`authenticated` roles and the
-`storage.buckets` stand-in that the committed migrations expect:
+Apply the committed migrations before starting the application. `npm run
+db:migrate` also runs an idempotent plain-PostgreSQL bootstrap first: it
+creates the `anon`/`authenticated` roles and the `storage.buckets` stand-in
+when a plain database lacks them, and leaves Supabase-provisioned databases
+untouched. To run only the bootstrap, use `npm run db:bootstrap:vanilla`.
 
 ```bash
-npm run db:bootstrap:vanilla   # once per plain PostgreSQL database
-npm run db:migrate
+npm run db:migrate            # bootstrap (safe to re-run) + migrations
 ```
 
 `npm run db:migrate:strict` is the production form for your deploy pipeline
 before a new build is promoted; neither the Cloudflare deploy nor the
-self-hosted container applies migrations on startup. It requires
-`DATABASE_MIGRATION_URL` and rejects a pooler port. Never edit SQL
+self-hosted app container applies migrations on startup. It requires
+`DATABASE_MIGRATION_URL` and rejects a pooler port, and the runtime image
+includes `drizzle/` plus `scripts/migrate-db.mjs` so a one-off container built
+from the same image can run it. Remote URLs require TLS unless `sslmode` is set;
+single-label Compose hostnames such as `db` connect without TLS. Never edit SQL
 migrations that are already committed. Self-hosted installations do not need
 `business_subscriptions` or `business_trial_claims` records, but the
 tables stay in the schema so the same codebase and migrations serve both modes.
@@ -492,12 +495,13 @@ host:
   persistent volume there), listens on `0.0.0.0:3000`, and starts with
   `npm run start`.
 - PostgreSQL, Redis, Inngest, and the cron scheduler are external services, not
-  bundled in the image. The runtime image contains only the built app and
-  production dependencies — no `scripts/` or `drizzle/` directories — so run
-  bootstrap and migrations (`npm run db:bootstrap:vanilla`, then
-  `npm run db:migrate:strict`) from a checkout or CI job with the repository
-  and dev dependencies installed before promoting a new image. The app
-  container does not run migrations on startup.
+  bundled in the image. The runtime image includes the built app, production
+  dependencies, `drizzle/`, and `scripts/migrate-db.mjs` (no `tsx`), so the
+  same image can run migrations as a one-off container:
+  `docker run --rm --env-file .env.production <image> npm run db:migrate:strict`.
+  The runner applies the idempotent plain-PostgreSQL bootstrap first and holds
+  a PostgreSQL advisory lock so concurrent migration containers serialize. The
+  app container does not run migrations on startup.
 
 ```bash
 docker build -t requo:local .

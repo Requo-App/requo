@@ -1,5 +1,6 @@
 # syntax=docker/dockerfile:1
-# Self-hosted Node 24 image. Postgres, Redis, Inngest, and migrations are external.
+# Self-hosted Node 24 image. Postgres, Redis, and Inngest are external; drizzle
+# migrations and their runner ship in the image for a one-off migration service.
 
 FROM node:24-bookworm-slim AS deps
 WORKDIR /app
@@ -87,6 +88,8 @@ RUN npx playwright install --with-deps chromium
 COPY --from=builder /app/.next ./.next
 COPY --from=builder /app/public ./public
 COPY --from=builder /app/config ./config
+COPY --from=builder /app/drizzle ./drizzle
+COPY --from=builder /app/scripts/migrate-db.mjs ./scripts/migrate-db.mjs
 COPY --from=builder /app/next.config.ts ./next.config.ts
 COPY --from=builder /app/lib/billing/geo-header.mjs ./lib/billing/geo-header.mjs
 COPY --from=builder /app/lib/security/csp.ts ./lib/security/csp.ts
