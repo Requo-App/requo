@@ -263,21 +263,31 @@ jobs:
         id: previous-release
         env:
           GH_TOKEN: ${{ github.token }}
+          REGISTRY_TOKEN: ${{ github.token }}
         run: |
           tags=$(gh api "repos/${GITHUB_REPOSITORY}/tags?per_page=100" --paginate --jq '.[].name' \
             | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -Vr || true)
           current=""
           if [ "${GITHUB_REF_TYPE}" = "tag" ]; then current="${GITHUB_REF_NAME}"; fi
+          echo "$REGISTRY_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin >/dev/null
           previous=""
-          if [ -n "$tags" ]; then
-            previous=$(printf '%s\n' "$tags" | grep -vxF "$current" | head -n 1 || true)
-          fi
+          for tag in $tags; do
+            if [ "$tag" = "$current" ]; then continue; fi
+            if err=$(docker manifest inspect "ghcr.io/requo-app/requo:${tag#v}" 2>&1 >/dev/null); then
+              previous="$tag"
+              break
+            fi
+            case "$err" in
+              *"manifest unknown"*|*"no such manifest"*|*"not found"*) echo "Release tag $tag has no published image yet; skipping it." ;;
+              *) echo "Failed to check published image for $tag: $err" >&2; exit 1 ;;
+            esac
+          done
           echo "tag=${previous}" >> "$GITHUB_OUTPUT"
           if [ -n "$previous" ]; then
             echo "Upgrade smoke will test from release tag $previous."
           else
-            echo "No previous release tag exists yet; skipping the upgrade smoke."
-            echo "No previous release tag exists yet; upgrade smoke skipped." >> "$GITHUB_STEP_SUMMARY"
+            echo "No previous release image exists yet; skipping the upgrade smoke."
+            echo "No previous release image exists yet; upgrade smoke skipped." >> "$GITHUB_STEP_SUMMARY"
           fi
       - name: Prepare upgrade smoke environment
         if: steps.previous-release.outputs.tag != ''
@@ -303,6 +313,8 @@ jobs:
           REQUO_BILLING_DRIVER=none
           REQUO_ANALYTICS=none
           REQUO_STORAGE_DRIVER=local
+          # The old image seeds the first account; the new image's smoke signup needs open admissions.
+          REQUO_SIGNUP_MODE=open
           EMAIL_DOMAIN=example.com
           EMAIL_FROM_DEFAULT=Acme Quotes <quotes@example.com>
           AUTH_REQUIRE_EMAIL_VERIFICATION=false
