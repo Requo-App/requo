@@ -14,6 +14,15 @@ const emptyToUndefined = <T extends z.ZodTypeAny>(schema: T) =>
 const envSchema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
   /**
+   * Background jobs driver. Cloud uses `inngest`; self-hosted defaults to
+   * the built-in PostgreSQL worker. `REQUO_JOBS_WORKER_IN_APP=0` disables
+   * the in-app worker when running a separate worker container.
+   */
+  REQUO_JOBS_DRIVER: emptyToUndefined(z.enum(["inngest", "postgres"])),
+  REQUO_JOBS_WORKER_IN_APP: emptyToUndefined(
+    z.enum(["0", "1", "true", "false"]),
+  ),
+  /**
    * `cloud` is the managed Requo Cloud service; `self-hosted` is an
    * independently operated installation. Missing values keep the historical
    * Cloud behavior so existing deployments do not change on upgrade.

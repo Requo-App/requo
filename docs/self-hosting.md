@@ -11,8 +11,9 @@ modes. The same public repository and the same application support both.
   pricing page, checkout, billing portal, or license check.
 
 The supported self-host path is the production Docker Compose stack. It runs
-PostgreSQL, one-off migrations, the app, a self-hosted Inngest server, and
-optional Caddy and browser services. You do not need to clone the repository.
+PostgreSQL, one-off migrations, and the app (which runs background jobs
+in-process), plus optional Caddy, browser, and worker services. You do not need
+to clone the repository.
 
 ## Quick start with Docker Compose
 
@@ -39,8 +40,6 @@ Edit `.env.self-hosted` and set at least:
 REQUO_PUBLIC_URL=http://localhost:3000   # your public origin, no trailing slash
 POSTGRES_PASSWORD=<letters-and-numbers-only>
 BETTER_AUTH_SECRET=<openssl rand -base64 32>
-INNGEST_EVENT_KEY=<random string>
-INNGEST_SIGNING_KEY=<openssl rand -hex 32>
 REQUO_PRODUCT_NAME=Your Company
 REQUO_SUPPORT_EMAIL=support@example.com
 ```
@@ -57,8 +56,9 @@ docker compose --env-file .env.self-hosted -f compose.production.yml ps
 
 Compose waits for PostgreSQL to be healthy, runs `npm run db:migrate:strict`
 from the same image in a one-off `migrate` container, then starts the app only
-after migrations succeed. Named volumes keep PostgreSQL data, local storage at
-`/data/storage`, and Inngest SQLite data. The app is published on
+after migrations succeed. Named volumes keep PostgreSQL data and local storage
+at `/data/storage`; background jobs run inside the app container using the
+PostgreSQL-backed worker. The app is published on
 `127.0.0.1:3000` by default so it is only reachable locally; set
 `APP_PORT=3000` to expose it on all interfaces. `GET /api/health` reports
 liveness for container and proxy probes.
@@ -122,9 +122,9 @@ Never pass `-v` unless you intend to delete the named volumes.
 ## Backups, restore, and upgrades
 
 Compose stores persistent data in named volumes. With the default project
-name `requo`, they are `requo_postgres-data`, `requo_storage-data`, and
-`requo_inngest-data` (confirm with `docker volume ls`). Back up both the
-database and storage volume before upgrades or other risky changes.
+name `requo`, they are `requo_postgres-data` and `requo_storage-data` (confirm with
+`docker volume ls`). Back up both the database and storage volume before
+upgrades or other risky changes.
 
 ### Backup
 
@@ -233,7 +233,7 @@ Two hosts are first-class:
 | Host | Role | Runtime |
 | --- | --- | --- |
 | Cloudflare Workers via OpenNext | Requo Cloud | Hyperdrive for PostgreSQL, Browser Run for Chromium exports, `cf-ipcountry`, and routes/bindings in `wrangler.toml`. See [deployment setup](setup/deployment.md). |
-| Node.js 24 via Docker or VPS | Supported self-host path | The root `Dockerfile` builds a Next.js standalone image. `compose.production.yml` bundles PostgreSQL, one-off migrations, the app, and a self-hosted Inngest server; add the optional Caddy profile for HTTPS and the optional browser profile for PDF/PNG exports. Redis and the legacy cron scheduler stay external until the built-in jobs driver replaces Inngest. |
+| Node.js 24 via Docker or VPS | Supported self-host path | The root `Dockerfile` builds a Next.js standalone image. `compose.production.yml` bundles PostgreSQL, one-off migrations, and the app with its built-in PostgreSQL jobs worker; add the optional worker profile for more job throughput, the optional Caddy profile for HTTPS, and the optional browser profile for PDF/PNG exports. Redis stays external. |
 
 Vercel is not a first-class target. There is no `vercel.json` or
 Vercel-specific geo order, and no analytics scripts render. A Vercel
@@ -306,8 +306,9 @@ provider.
 ## Infrastructure you provide
 
 The Compose stack provides PostgreSQL, the app, migrations, local-disk storage,
-and Inngest on one server. You own and pay for every external service below.
-Requo does not fall back to Requo Cloud credentials or infrastructure.
+and the built-in jobs worker on one server. You own and pay for every external
+service below. Requo does not fall back to Requo Cloud credentials or
+infrastructure.
 
 | Service | Requirement | Notes |
 | --- | --- | --- |
@@ -317,12 +318,12 @@ Requo does not fall back to Requo Cloud credentials or infrastructure.
 | Realtime | Optional | Supabase Realtime when configured; in-app notifications still work with `REQUO_REALTIME_DRIVER=none`. |
 | Email provider | Optional; required for auth email | Resend, Mailtrap, Brevo, or any SMTP server. Verification, password-reset, magic-link, and invite email cannot be delivered without a provider; copyable invite links still work. |
 | Billing provider | Optional | Polar only when `REQUO_BILLING_DRIVER` selects it. Leave it as `none` for a billing-free install. |
-| Inngest | Bundled in Compose for now | Runs follow-ups, digests, and event-driven jobs. Core request/response workflows still work if it is down, but queued jobs wait. |
+| Background jobs | Built in | The PostgreSQL worker in the app runs follow-ups, digests, and event-driven jobs. Use `REQUO_JOBS_DRIVER=inngest` only if you prefer external Inngest. |
 | Browser service | Optional | Playwright server for server-rendered PDF/PNG downloads. Without it, exports return a clear unavailable message and offer the printable view. |
 | Redis (Upstash-compatible) | Optional | Caches, rate-limit mirrors, and cooldown state degrade to in-process or database fallbacks. |
 | AI provider | Optional | AI features show a configuration message when no provider is set; the rest of the product keeps working. |
 | Web push (VAPID) | Optional | Browser push is disabled when the key pair is not configured. |
-| Cron scheduler | Not required | Scheduled jobs run through Inngest; legacy `/api/cron/*` routes remain for one release. See [Scheduled work](#scheduled-work). |
+| Cron scheduler | Not required | Scheduled jobs run through the built-in PostgreSQL worker in the app; legacy `/api/cron/*` routes remain for one release. See [Scheduled work](#scheduled-work). |
 
 Google OAuth, Sentry browser reporting, and Cloudflare Turnstile auth bot
 protection are optional integrations. They are active only when their own
@@ -386,9 +387,11 @@ AUTH_REQUIRE_EMAIL_VERIFICATION=true      # false only when running without emai
 NEXT_PUBLIC_TURNSTILE_SITE_KEY=
 TURNSTILE_SECRET_KEY=
 
-CRON_SECRET=<at least 16 random characters>
-INNGEST_EVENT_KEY=
-INNGEST_SIGNING_KEY=
+# Background jobs: built-in PostgreSQL worker (default self-hosted)
+REQUO_JOBS_DRIVER=postgres
+REQUO_JOBS_WORKER_IN_APP=1
+
+CRON_SECRET=<at least 16 random characters>   # legacy /api/cron/* routes only
 ```
 
 `BETTER_AUTH_URL` and `NEXT_PUBLIC_APP_URL` must be the public origin users
@@ -649,15 +652,23 @@ proxy to overwrite that header instead.
 
 ## Scheduled work
 
-The application registers event-driven functions through Inngest at
-`/api/inngest`. Configure your Inngest environment with the same
-`INNGEST_EVENT_KEY` and `INNGEST_SIGNING_KEY`. Compose runs a self-hosted
-Inngest server; external Inngest works by pointing `INNGEST_BASE_URL` at it.
+Self-hosted installs run background jobs in the app through the built-in
+PostgreSQL worker. Jobs are stored in the `jobs` and `job_schedules` tables,
+claimed with row locking, retried with backoff, and recovered after a worker
+crash. A PostgreSQL advisory lock ensures only one app or worker instance
+enqueues each scheduled run, so running more than one container is safe.
 
-All scheduled jobs run through Inngest, including the daily maintenance jobs
-(`cron-expire-quotes`, `cron-expire-subscriptions`, `cron-token-log-cleanup`,
-`cron-expire-approvals`, `cron-cleanup-inquiry-uploads`). See
-[scheduler ownership](operations/SCHEDULER-OWNERSHIP.md).
+- `REQUO_JOBS_DRIVER` defaults to `postgres` when
+  `REQUO_DEPLOYMENT_MODE=self-hosted`, and to `inngest` on Cloud.
+- `REQUO_JOBS_WORKER_IN_APP=1` (default) runs the worker inside the app
+  container. Add dedicated worker containers with the Compose `worker` profile
+  (`--profile worker`) for extra throughput, or set it to `0` on the app when
+  running worker-only containers.
+- Administrators can inspect waiting, failed, and recent jobs and retry failed
+  jobs at `/admin/jobs`.
+
+All schedules and event handlers come from one job registry shared with the
+Cloud Inngest driver. See [scheduler ownership](operations/SCHEDULER-OWNERSHIP.md).
 
 The legacy `GET` routes under `/api/cron/` remain for one release for existing
 external schedulers and require `Authorization: Bearer $CRON_SECRET`:
@@ -669,7 +680,7 @@ external schedulers and require `Authorization: Bearer $CRON_SECRET`:
 - `/api/cron/expire-subscriptions` (returns a no-op summary when billing is disabled)
 
 When upgrading an existing self-hosted install, turn off your external cron
-schedule once Inngest is configured so each task has one owner. An
+schedule once the built-in worker is running so each task has one owner. An
 unauthenticated or secret-less cron request fails closed.
 
 ## Runtime image and direct Docker use
@@ -687,8 +698,9 @@ and starts `node server.js`.
 - The server handles `SIGTERM` and `SIGINT`, closes its HTTP listener, and
   exits cleanly for container stops and rolling deploys. Compose also runs the
   app with `init: true` to reap child processes and forward signals.
-- PostgreSQL, Redis, Inngest, and the cron scheduler are external services, not
-  bundled in the image.
+- PostgreSQL and Redis are external services, not bundled in the image. The
+  app image runs the built-in PostgreSQL jobs worker in-process by default; the
+  optional Compose `worker` profile starts additional worker replicas.
 - The runtime image includes `drizzle/` and `scripts/migrate-db.mjs`, so the
   same image can run migrations as a one-off container:
   `docker run --rm --env-file .env.production <image> npm run db:migrate:strict`.
@@ -781,7 +793,7 @@ You are responsible for:
 - Database backups, point-in-time recovery, and tested restores.
 - Storage volume or bucket backups and retention.
 - TLS, DNS, host patching, and network access.
-- Inngest, cron scheduling, retries, and monitoring.
+- Job monitoring, retries, and the legacy cron scheduler while you still use it.
 - Email and AI provider accounts, quotas, costs, and deliverability.
 - Applying migrations and application updates.
 - Log retention, incident response, and support for your users.
@@ -804,7 +816,7 @@ commands.
 | Sign-up says it is invite-only or closed | Check `REQUO_SIGNUP_MODE`; on a fresh database the first account is always admitted as admin. Invitees must open their invite link or sign up with the invited email address. |
 | Invite dialog says email is not configured | Configure an email provider or share the copyable invite link. Email invites stay unavailable until a provider is configured. |
 | HSTS lacks `includeSubDomains` on self-hosted | Expected unless `REQUO_HSTS_INCLUDE_SUBDOMAINS=true` is set; only opt in when every subdomain serves HTTPS. |
-| Follow-ups or digests do not run | Check Inngest keys, the `/api/inngest` endpoint, and scheduler authorization. |
+| Follow-ups or digests do not run | Check that `REQUO_JOBS_DRIVER=postgres`, `REQUO_JOBS_WORKER_IN_APP=1`, and migrations ran (the `jobs` tables exist), then inspect failed jobs at `/admin/jobs` and app logs for `[jobs]` errors. |
 | Uploads fail | Check `REQUO_STORAGE_DRIVER`, that driver's credentials, the bucket policy or `LOCAL_STORAGE_ROOT`, and storage quotas. |
 | Container is unhealthy or restarts | Check `docker compose ... logs app` and `docker compose ... ps`; ensure `DATABASE_URL` and `BETTER_AUTH_SECRET` are set and migrations succeeded. |
 

@@ -2,10 +2,29 @@
 
 ## Jobs and cron
 
-Scheduled jobs run through Inngest with the same schedules on Cloud and
-self-hosted installations. See
-[scheduler ownership](../operations/SCHEDULER-OWNERSHIP.md) for the full
-inventory.
+Self-hosted installs run background jobs in a built-in PostgreSQL worker
+(`REQUO_JOBS_DRIVER=postgres`, the default when `REQUO_DEPLOYMENT_MODE=self-hosted`).
+The worker starts with the app (`REQUO_JOBS_WORKER_IN_APP=1` by default). It
+uses a PostgreSQL advisory lock so only one instance schedules cron jobs, and
+row locking (`FOR UPDATE SKIP LOCKED`) so multiple app or worker containers can
+process jobs safely. Failed jobs retry with backoff; jobs left running by a
+crashed worker are recovered after ten minutes. Scheduled work runs the same
+job registry as Cloud, and Cloud keeps Inngest (`REQUO_JOBS_DRIVER=inngest`).
+
+For larger installs, add dedicated worker containers with the Compose `worker`
+profile (the same image, no public port):
+
+```bash
+docker compose --env-file .env.self-hosted -f compose.production.yml \
+  --profile worker up -d
+```
+
+Set `REQUO_JOBS_WORKER_IN_APP=0` on the app service to disable its in-process
+worker when running worker-only containers. Every worker uses the same
+`DATABASE_URL`.
+
+Administrators can inspect waiting, failed, and recent jobs and retry failed
+jobs at `/admin/jobs`. Retrying resets attempts and queues the job immediately.
 
 The legacy `/api/cron/*` routes remain for one release for existing external
 schedulers. They are `GET` routes protected by `Authorization: Bearer
@@ -17,15 +36,12 @@ curl -fsS -H "Authorization: Bearer $CRON_SECRET" \
 ```
 
 Routes: `expire-quotes`, `expire-subscriptions`, `token-log-cleanup`,
-`expire-approvals`, `cleanup-inquiry-uploads`. If you upgrade an existing
-install, turn off your external cron schedule once Inngest is configured so the
-same task is not scheduled twice.
+`expire-approvals`, `cleanup-inquiry-uploads`. Turn off any external cron
+schedule for these routes once the built-in worker is running so the same task
+is not scheduled twice.
 
-Use `INNGEST_APP_ID` to avoid collisions when several installs share an Inngest
-account. `INNGEST_BASE_URL` targets a self-hosted Inngest server where the SDK
-supports it. On a Docker/VPS host, the scheduler runs outside the app container
-(for example a host systemd timer, host cron, or Kubernetes CronJob) because the
-container does not schedule its own jobs.
+For the full job inventory and ownership rules, see
+[scheduler ownership](../operations/SCHEDULER-OWNERSHIP.md).
 
 ## Analytics
 

@@ -121,8 +121,11 @@ effect on entitlements in `full` mode.
 | `REQUO_HSTS_INCLUDE_SUBDOMAINS` | empty | Set `true` on self-hosted to add `includeSubDomains; preload` to HSTS; Cloud always sends the strict header |
 | `REQUO_BROWSER_WS_ENDPOINT` | empty | Optional `ws://` or `wss://` Playwright browser-server endpoint for Node PDF/PNG exports (Compose `--profile browser` uses `ws://browser:3000/`). When unset, the slim image returns a printable unavailable response; local development falls back to installed Chromium. |
 | `AUTH_SOCIAL_PROVIDERS` | `google` if keys set | Social login buttons |
-| `INNGEST_APP_ID` | `requo` | Isolate installs sharing an Inngest account |
-| `INNGEST_BASE_URL` | provider default | Self-hosted Inngest server (self-hosted allows `http` or `https`; Cloud requires `https`) |
+| `REQUO_JOBS_DRIVER` | `postgres` self-hosted, `inngest` Cloud | Background jobs driver: built-in PostgreSQL worker or Inngest |
+| `REQUO_JOBS_WORKER_IN_APP` | `1` | Set `0` to disable the in-app PostgreSQL worker when running dedicated worker containers |
+| `INNGEST_APP_ID` | `requo` | Cloud / Inngest driver only: isolate installs sharing an Inngest account |
+| `INNGEST_BASE_URL` | provider default | Cloud / Inngest driver only: Inngest server URL (self-hosted allows `http` or `https`; Cloud requires `https`) |
+| `INNGEST_EVENT_KEY`, `INNGEST_SIGNING_KEY` | empty | Cloud / Inngest driver only: Inngest credentials. Not required for the built-in PostgreSQL worker |
 
 CSP origins must be absolute `https:` (or `wss:` for connect). Wildcards,
 `data:` and `unsafe-eval` are rejected. The policy and HSTS header are built

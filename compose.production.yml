@@ -1,7 +1,7 @@
-# Production self-hosted stack: PostgreSQL, one-off migrations, the app,
-# self-hosted Inngest (until the built-in jobs driver replaces it), an
-# optional browser profile for PDF/PNG exports, and an optional Caddy profile
-# for automatic HTTPS.
+# Production self-hosted stack: PostgreSQL, one-off migrations, the app
+# (which runs background jobs in-process by default), an optional worker
+# profile for more job throughput, an optional browser profile for PDF/PNG
+# exports, and an optional Caddy profile for automatic HTTPS.
 #
 #   cp .env.self-hosted.example .env.self-hosted
 #   # fill in the required values
@@ -10,6 +10,11 @@
 # With automatic HTTPS (point REQUO_HOST at this server first):
 #   docker compose --env-file .env.self-hosted -f compose.production.yml \
 #     --profile caddy up -d
+#
+# Add another job worker container (the app already runs the worker; the
+# advisory lock keeps only one scheduler active):
+#   docker compose --env-file .env.self-hosted -f compose.production.yml \
+#     --profile worker up -d
 #
 # With browser-rendered PDF/PNG exports (set REQUO_BROWSER_WS_ENDPOINT to
 # ws://browser:3000/ in .env.self-hosted first):
@@ -64,10 +69,8 @@ services:
       # No email provider is configured by default, so do not require a
       # verification email until one is added (set AUTH_REQUIRE_EMAIL_VERIFICATION=true).
       AUTH_REQUIRE_EMAIL_VERIFICATION: ${AUTH_REQUIRE_EMAIL_VERIFICATION:-false}
-      INNGEST_BASE_URL: http://inngest:8288
-      INNGEST_DEV: "0"
-      INNGEST_EVENT_KEY: ${INNGEST_EVENT_KEY:?Set INNGEST_EVENT_KEY in .env.self-hosted}
-      INNGEST_SIGNING_KEY: ${INNGEST_SIGNING_KEY:?Set INNGEST_SIGNING_KEY in .env.self-hosted}
+      REQUO_JOBS_DRIVER: ${REQUO_JOBS_DRIVER:-postgres}
+      REQUO_JOBS_WORKER_IN_APP: ${REQUO_JOBS_WORKER_IN_APP:-1}
     ports:
       - "${APP_PORT:-127.0.0.1:3000}:3000"
     volumes:
@@ -115,34 +118,40 @@ services:
       retries: 12
       start_period: 30s
 
-  inngest:
-    image: inngest/inngest:latest
+  worker:
+    image: *app-image
     restart: unless-stopped
-    command:
-      [
-        "inngest",
-        "start",
-        "--sdk-url",
-        "http://app:3000/api/inngest",
-        "--poll-interval",
-        "60",
-        "--sqlite-dir",
-        "/data",
-      ]
+    profiles: ["worker"]
+    init: true
+    env_file:
+      - .env.self-hosted
     environment:
-      INNGEST_EVENT_KEY: ${INNGEST_EVENT_KEY:?Set INNGEST_EVENT_KEY in .env.self-hosted}
-      INNGEST_SIGNING_KEY: ${INNGEST_SIGNING_KEY:?Set INNGEST_SIGNING_KEY in .env.self-hosted}
+      REQUO_DEPLOYMENT_MODE: self-hosted
+      DATABASE_URL: postgresql://requo:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env.self-hosted}@db:5432/requo?sslmode=disable
+      BETTER_AUTH_URL: ${REQUO_PUBLIC_URL:?Set REQUO_PUBLIC_URL in .env.self-hosted}
+      REQUO_DOMAIN: ${REQUO_PUBLIC_URL:?Set REQUO_PUBLIC_URL in .env.self-hosted}
+      REQUO_STORAGE_DRIVER: local
+      LOCAL_STORAGE_ROOT: /data/storage
+      REQUO_JOBS_DRIVER: ${REQUO_JOBS_DRIVER:-postgres}
+      REQUO_JOBS_WORKER_IN_APP: "1"
+      AUTH_REQUIRE_EMAIL_VERIFICATION: ${AUTH_REQUIRE_EMAIL_VERIFICATION:-false}
     volumes:
-      - inngest-data:/data
+      - storage-data:/data/storage
     depends_on:
-      app:
-        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
     healthcheck:
-      test: ["CMD", "inngest", "alpha", "doctor", "healthcheck"]
-      interval: 30s
-      timeout: 10s
-      retries: 3
-      start_period: 30s
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
 
   caddy:
     image: caddy:2-alpine
@@ -185,6 +194,5 @@ configs:
 volumes:
   postgres-data:
   storage-data:
-  inngest-data:
   caddy-data:
   caddy-config:

@@ -38,7 +38,7 @@ dependency. It still includes inquiries, quotes, customers, invoices, manual
 customer payment records, AI workflows, email, files, and notifications.
 
 You provide your own auth secret, branding, and optional AI/email provider
-credentials. The production Compose stack bundles PostgreSQL and Inngest, and
+credentials. The production Compose stack bundles PostgreSQL and a built-in background jobs worker, and
 the root `Dockerfile` builds a slim Node.js 24 standalone image; server-rendered
 PDF/PNG exports use an optional Playwright browser service (or the print view's
 browser print dialog). See **[docs/self-hosting.md](docs/self-hosting.md)** for
@@ -98,7 +98,7 @@ No dispatch/job management, general calendar or crew scheduling, mobile app, mar
 | Storage / realtime | Supabase private storage (via authenticated server routes) and realtime notification plumbing |
 | Email | Resend, with Mailtrap then Brevo fallbacks |
 | AI | AI SDK with capacity-aware free-tier-first routing (Groq, Gemini, Cloudflare Workers AI, NVIDIA NIM, OpenRouter; NVIDIA hosted NIM is a documented production exception). Self-hosted installations can prepend any OpenAI-compatible provider with `AI_CUSTOM_BASE_URL` + `AI_CUSTOM_MODEL`. |
-| Background work | Inngest (local Dev Server) plus Worker cron-trigger route handlers |
+| Background work | Inngest on Cloud and local dev (`REQUO_JOBS_DRIVER=inngest`); built-in PostgreSQL worker on self-hosted (`REQUO_JOBS_DRIVER=postgres`) |
 | Billing | Requo Cloud only: Polar subscriptions/checkout; role authorization stays separate from plan entitlement, enforced server-side |
 
 ## Quick Start

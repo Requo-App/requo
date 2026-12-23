@@ -72,6 +72,7 @@ export const ADMIN_EMAILS_PATH = "/admin/emails";
 export const ADMIN_USAGE_PATH = "/admin/usage";
 export const ADMIN_AUDIT_LOGS_PATH = "/admin/audit-logs";
 export const ADMIN_SYSTEM_PATH = "/admin/system";
+export const ADMIN_JOBS_PATH = "/admin/jobs";
 
 /* ── Grouped navigation ─────────────────────────────────────────────────── */
 
@@ -170,6 +171,12 @@ export const adminNavigationGroups: readonly AdminNavGroup[] = [
         label: "Usage",
         description: "Who is consuming platform resources.",
         icon: RiBarChartLine,
+      },
+      {
+        href: ADMIN_JOBS_PATH,
+        label: "Jobs",
+        description: "Recent, failed, and waiting background jobs.",
+        icon: RiHistoryLine,
       },
     ],
   },
