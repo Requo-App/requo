@@ -2,6 +2,7 @@ import "server-only";
 
 import { createPolar } from "@polar-sh/sdk/2026-10";
 
+import { getClientIpAddress } from "@/lib/client-ip";
 import { env } from "@/lib/env";
 import { sanitizeSameOriginPath } from "@/lib/routing/safe-return-path";
 
@@ -45,16 +46,9 @@ function isPrivateIp(candidate: string): boolean {
  * sends no IP and Polar falls back to server egress).
  */
 export function resolveClientIp(request: Request): string | null {
-  const candidates = [
-    request.headers.get("x-forwarded-for")?.split(",")[0]?.trim(),
-    request.headers.get("x-real-ip")?.trim(),
-    request.headers.get("cf-connecting-ip")?.trim(),
-  ];
-  for (const candidate of candidates) {
-    if (!candidate || isPrivateIp(candidate)) continue;
-    return candidate;
-  }
-  return null;
+  const candidate = getClientIpAddress(request.headers);
+  if (!candidate || isPrivateIp(candidate)) return null;
+  return candidate;
 }
 
 export function resolveAppOrigin(fallbackUrl?: string): string | null {

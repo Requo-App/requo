@@ -53,6 +53,7 @@ export type BusinessSettingsView = {
   notifyInAppOnFollowUpReminder: boolean;
   notifyInAppOnQuoteExpiring: boolean;
   defaultCurrency: string;
+  businessType: BusinessType;
   agentEnabled: boolean;
   agentTone: "friendly" | "professional" | "casual";
   /** Owner-authored guidance injected into both AI surfaces. Empty when unset. */

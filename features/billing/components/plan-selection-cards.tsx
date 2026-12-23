@@ -17,7 +17,7 @@ import { planMeta } from "@/lib/plans";
 import type { PlanTier } from "@/lib/plans/plans";
 import { cn } from "@/lib/utils";
 
-import { planCards } from "./plan-selection-data";
+import { getPlanCards } from "./plan-selection-data";
 
 /** Plan card grid with per-plan CTA state (current, upgrade, downgrade). */
 export function PlanCardsGrid({
@@ -39,7 +39,7 @@ export function PlanCardsGrid({
 }) {
   return (
           <div className="grid gap-4 sm:grid-cols-3">
-            {planCards.map((card) => {
+            {getPlanCards().map((card) => {
               const isCurrentPlan = currentPlan === card.id && !isTrialing;
               const isPreferredPlan =
                 !isCurrentPlan &&

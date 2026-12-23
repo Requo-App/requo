@@ -38,7 +38,9 @@ export function getActivationChecklist({
   return [
     {
       id: "review-service",
-      title: "Review your service",
+      // Completion states a fact (a service exists from onboarding), not
+      // an action the owner took — title it that way so "Done" is honest.
+      title: "Your service is ready",
       detail: "Check the default fields and customize if needed.",
       complete: true, // Service always exists after onboarding
       href: getBusinessServicesPath(businessSlug),
@@ -47,10 +49,10 @@ export function getActivationChecklist({
     {
       id: "publish-link",
       title: publicInquiryEnabled
-        ? "Copy your public link"
+        ? "Your public link is live"
         : "Publish your service",
       detail: publicInquiryEnabled
-        ? "Share it on your website or send directly to customers."
+        ? "Copy it to your website or send it directly to customers."
         : "Make your service live so customers can submit inquiries.",
       complete: publicInquiryEnabled,
       href: getBusinessServicesPath(businessSlug),

@@ -30,6 +30,25 @@ export function isSelfHostedDeployment(): boolean {
   return getDeploymentMode() === "self-hosted";
 }
 
+export type JobsDriver = "inngest" | "postgres";
+
+/** Cloud keeps Inngest; self-hosted defaults to the built-in PostgreSQL worker. */
+export function getJobsDriver(): JobsDriver {
+  if (env.REQUO_JOBS_DRIVER) {
+    return env.REQUO_JOBS_DRIVER;
+  }
+
+  return isSelfHostedDeployment() ? "postgres" : "inngest";
+}
+
+export function isJobsWorkerInAppEnabled(): boolean {
+  if (!env.REQUO_JOBS_WORKER_IN_APP) {
+    return true;
+  }
+
+  return env.REQUO_JOBS_WORKER_IN_APP === "1" || env.REQUO_JOBS_WORKER_IN_APP === "true";
+}
+
 export type BillingDriver = "none" | "polar";
 export type BillingProvider = Exclude<BillingDriver, "none">;
 export type EntitlementPolicy = "full" | "plans";

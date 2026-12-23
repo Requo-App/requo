@@ -19,7 +19,7 @@ import {
 import { homePath } from "@/features/businesses/routes";
 import { authClient } from "@/lib/auth/client";
 import { getAuthPathWithNext } from "@/lib/auth/redirects";
-import { planCatalog } from "@/lib/plans/catalog";
+import { getPlanCatalog } from "@/lib/plans/catalog";
 import type {
   BillingCurrency,
   BillingInterval,
@@ -105,6 +105,7 @@ function PricingPlans({
   onOpenDialog: (key: "plan", plan: PaidPlan) => void;
   sessionUserId: string | null;
 }) {
+  const planCatalog = getPlanCatalog();
   const [pendingPlan, setPendingPlan] = useState<PaidPlan | null>(null);
   const [isPending, startTransition] = useTransition();
   const savingsPercent = getYearlySavingsPercent("pro", currency);

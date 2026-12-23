@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, eq, gte, lt, sql } from "drizzle-orm";
+import { and, asc, eq, gt, gte, lt, sql } from "drizzle-orm";
 
 import { renderAnalyticsDigestEmail } from "@/emails/templates/analytics-digest";
 import { generateWithFallback, isAiConfigured, logAiInvocation } from "@/lib/ai";
@@ -26,6 +26,12 @@ export type AnalyticsDigestSummary = {
   sent?: number;
   failed?: number;
   errors?: Array<{ businessId: string; error: string }>;
+  nextCursor: string | null;
+};
+
+export type AnalyticsDigestOptions = {
+  cursor?: string | null;
+  limit?: number;
 };
 
 type WeekMetrics = {
@@ -161,16 +167,28 @@ function formatDate(date: Date): string {
   });
 }
 
-export async function sendAnalyticsDigestEmails(): Promise<AnalyticsDigestSummary> {
+export async function sendAnalyticsDigestEmails(
+  options: AnalyticsDigestOptions = {},
+): Promise<AnalyticsDigestSummary> {
   if (!isAnalyticsDigestEmailEnabled) {
-    return { skipped: true, reason: "low_email_mode" };
+    return { skipped: true, reason: "low_email_mode", nextCursor: null };
   }
 
   if (!isEmailConfigured) {
-    return { skipped: true, reason: "email_not_configured" };
+    return { skipped: true, reason: "email_not_configured", nextCursor: null };
   }
 
-  const eligibleBusinesses = await db
+  const pageLimit = options.limit ?? null;
+  const conditions = [
+    eq(businesses.analyticsDigestEnabled, true),
+    sql`${businesses.deletedAt} IS NULL`,
+  ];
+
+  if (options.cursor) {
+    conditions.push(gt(businesses.id, options.cursor));
+  }
+
+  const query = db
     .select({
       id: businesses.id,
       name: businesses.name,
@@ -187,12 +205,11 @@ export async function sendAnalyticsDigestEmails(): Promise<AnalyticsDigestSummar
       businessSubscriptions,
       eq(businessSubscriptions.businessId, businesses.id),
     )
-    .where(
-      and(
-        eq(businesses.analyticsDigestEnabled, true),
-        sql`${businesses.deletedAt} IS NULL`,
-      ),
-    );
+    .where(and(...conditions))
+    .orderBy(asc(businesses.id));
+
+  const eligibleBusinesses =
+    pageLimit === null ? await query : await query.limit(pageLimit);
 
   const entitled = eligibleBusinesses.filter((business) =>
     hasFeatureAccess(
@@ -325,10 +342,19 @@ export async function sendAnalyticsDigestEmails(): Promise<AnalyticsDigestSummar
     }
   }
 
+  const lastBusiness = eligibleBusinesses[eligibleBusinesses.length - 1];
+  const nextCursor =
+    pageLimit !== null &&
+    eligibleBusinesses.length === pageLimit &&
+    lastBusiness
+      ? lastBusiness.id
+      : null;
+
   return {
     totalEligible: entitled.length,
     sent,
     failed,
     ...(errors.length > 0 ? { errors } : {}),
+    nextCursor,
   };
 }

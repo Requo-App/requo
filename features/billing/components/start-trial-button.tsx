@@ -12,7 +12,7 @@ import {
   type StartBusinessTrialActionState,
 } from "@/features/billing/actions";
 import { useActionStateWithSonner } from "@/hooks/use-action-state-with-sonner";
-import { PRO_TRIAL_DAYS } from "@/lib/plans/plans";
+import { getProTrialDays } from "@/lib/plans/plans";
 
 const initialState: StartBusinessTrialActionState = {};
 
@@ -51,7 +51,7 @@ export function StartTrialButton({
         ) : (
           <>
             <Sparkles data-icon="inline-start" />
-            Start {PRO_TRIAL_DAYS}-day Pro trial
+            Start {getProTrialDays()}-day Pro trial
           </>
         )}
       </Button>

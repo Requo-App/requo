@@ -59,7 +59,7 @@ export default function GlobalError({
   return (
     <html lang="en">
       <head>
-        <title>Something went wrong · Requo</title>
+        <title>Something went wrong</title>
         <meta content="noindex, nofollow" name="robots" />
         <style>{errorStateDocumentCss}</style>
       </head>
@@ -100,7 +100,7 @@ export default function GlobalError({
                 Try again
               </button>
               <Link className="error-doc-secondary" href="/">
-                Go to Requo
+                Go to home
               </Link>
             </div>
           </div>

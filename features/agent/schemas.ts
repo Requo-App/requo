@@ -45,6 +45,63 @@ export const createInquiryParamsSchema = z.object({
   additionalFields: z.record(z.string(), z.unknown()).optional(),
 });
 
+/**
+ * Normalizes a free-text deadline collected by the public chat into the
+ * ISO date (YYYY-MM-DD) the inquiries table expects, or undefined when the
+ * text cannot be parsed as a date. The chat card and the model both supply
+ * raw strings like "Dec 29"; inserting those into a DATE column fails the
+ * whole inquiry submission, so unparseable optional deadlines are dropped
+ * instead of rejecting the lead.
+ */
+export function normalizeRequestedDeadline(
+  value: string | undefined | null,
+): string | undefined {
+  const trimmed = value?.trim();
+  if (!trimmed) return undefined;
+
+  const pad = (n: number) => String(n).padStart(2, "0");
+  const isoMatch = trimmed.match(/^(\d{4})-(\d{2})-(\d{2})(?:$|T)/);
+  if (isoMatch) {
+    const year = Number(isoMatch[1]);
+    const month = Number(isoMatch[2]);
+    const day = Number(isoMatch[3]);
+    const utc = new Date(Date.UTC(year, month - 1, day));
+    const valid =
+      utc.getUTCFullYear() === year &&
+      utc.getUTCMonth() === month - 1 &&
+      utc.getUTCDate() === day;
+    return valid ? `${year}-${pad(month)}-${pad(day)}` : undefined;
+  }
+
+  // Month-name forms ("Dec 29", "December 29, 2026") need an explicit
+  // parser: the legacy Date parser misreads the year in "Dec 29, 2026".
+  const monthMatch = trimmed.match(
+    /^(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+(\d{1,2})(?:,?\s+(\d{4}))?$/i,
+  );
+  if (monthMatch) {
+    const months: Record<string, number> = {
+      jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6,
+      jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12,
+    };
+    const month = months[monthMatch[1].slice(0, 3).toLowerCase()] ?? 0;
+    const day = Number(monthMatch[2]);
+    const year = monthMatch[3]
+      ? Number(monthMatch[3])
+      : new Date().getFullYear();
+    const utc = new Date(Date.UTC(year, month - 1, day));
+    const valid =
+      month > 0 &&
+      utc.getUTCFullYear() === year &&
+      utc.getUTCMonth() === month - 1 &&
+      utc.getUTCDate() === day;
+    return valid ? `${year}-${pad(month)}-${pad(day)}` : undefined;
+  }
+
+  const parsed = new Date(trimmed);
+  if (Number.isNaN(parsed.getTime())) return undefined;
+  return `${parsed.getFullYear()}-${pad(parsed.getMonth() + 1)}-${pad(parsed.getDate())}`;
+}
+
 // Session metadata schema
 /**
  * Session metadata. The schema is strict and bounded: the metadata column is

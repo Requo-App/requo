@@ -3,6 +3,7 @@
 /** Public quote response actions: customer accept/decline and accepted-quote completion. */
 
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
 
 import {
   getValidationActionState,
@@ -154,15 +155,17 @@ export async function respondToPublicQuoteAction(
       const responseLabel =
         result.status === "accepted" ? "accepted" : "declined";
 
-      void sendPushQuoteResponseEvent({
-        businessId: result.businessId,
-        businessSlug: result.businessSlug,
-        quoteId: result.quoteId,
-        quoteNumber: result.quoteNumber,
-        customerName: result.customerName,
-        responseLabel,
-      }).catch((error) => {
-        console.error("Failed to queue push notification for quote response.", error);
+      after(async () => {
+        await sendPushQuoteResponseEvent({
+          businessId: result.businessId,
+          businessSlug: result.businessSlug,
+          quoteId: result.quoteId,
+          quoteNumber: result.quoteNumber,
+          customerName: result.customerName,
+          responseLabel,
+        }).catch((error) => {
+          console.error("Failed to queue push notification for quote response.", error);
+        });
       });
     }
 

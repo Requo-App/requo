@@ -1,11 +1,22 @@
 # Open-Source and Self-Hosted Agnosticism Plan
 
-**Status:** Proposed
+**Status:** Superseded / mostly implemented; Vercel references below are historical
 **Date:** 2026-11-21
 **Scope:** Repository-wide deployment configurability
 **Related:** [`docs/self-hosting.md`](../self-hosting.md),
 [`docs/setup/ai-provider-limits.md`](../setup/ai-provider-limits.md),
-PRs #203–#211
+PRs #203—#211
+
+> **Current state (2026-12):** Use [Self-hosting](../self-hosting.md) and the
+> focused guides under [`docs/self-hosting/`](../self-hosting/configuration.md)
+> for the authoritative configuration. Requo's two first-class hosts are
+> Cloudflare Workers (Requo Cloud) and Node.js 24 via Docker/VPS (`Dockerfile`);
+> Vercel and Vercel-specific config (`vercel.json`, `VERCEL_URL`, Vercel
+> analytics, `x-vercel-ip-country`) were removed from the codebase.
+> `REQUO_ANALYTICS` supports only `none`. Geo detection defaults to
+> `cf-ipcountry` with `GEO_COUNTRY_HEADER` as the sole override, and Cloud cron
+> schedules live in `wrangler.toml`. Mentions of Vercel or Vercel analytics
+> below describe the original plan, not current behavior.
 
 ---
 

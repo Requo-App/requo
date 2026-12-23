@@ -47,6 +47,41 @@ export async function maybeMoveInquiryToWon(
   return Boolean(updatedInquiry);
 }
 
+/**
+ * Mirror of the won transition for customer declines: a declined quote
+ * closes its linked inquiry as lost (from new/quoted/waiting only, never
+ * overwriting a terminal or archived state), so the pipeline does not
+ * keep reporting the inquiry as merely "Quoted".
+ */
+export async function maybeMoveInquiryToLost(
+  tx: Parameters<Parameters<typeof db.transaction>[0]>[0],
+  businessId: string,
+  inquiryId: string | null,
+  now: Date,
+) {
+  if (!inquiryId) {
+    return false;
+  }
+
+  const [updatedInquiry] = await tx
+    .update(inquiries)
+    .set({
+      status: "lost",
+      updatedAt: now,
+    })
+    .where(
+      and(
+        eq(inquiries.id, inquiryId),
+        eq(inquiries.businessId, businessId),
+        inArray(inquiries.status, ["new", "quoted", "waiting"]),
+        isNull(inquiries.archivedAt),
+      ),
+    )
+    .returning({ id: inquiries.id });
+
+  return Boolean(updatedInquiry);
+}
+
 async function maybeSkipSalesFollowUps(
   tx: Parameters<Parameters<typeof db.transaction>[0]>[0],
   businessId: string,

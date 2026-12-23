@@ -20,7 +20,6 @@ export default function MarketingError({
     <ErrorState
       focusOnMount
       homeHref="/"
-      homeLabel="Go to Requo"
       layout="inline"
       onRetry={reset}
       referenceId={error.digest}

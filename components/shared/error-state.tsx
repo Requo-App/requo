@@ -9,7 +9,7 @@ import {
   errorStateTitleId,
 } from "@/components/shared/error-state-client";
 import { Button } from "@/components/ui/button";
-import { legalConfig } from "@/features/legal/config";
+import { getLegalConfig } from "@/features/legal/config";
 import { cn } from "@/lib/utils";
 
 /** Every page-level failure is labelled by the HTTP status it represents. */
@@ -49,7 +49,9 @@ type ErrorStateCopy = {
  * `public-link` deliberately shares the 404 numeral with `not-found`: an
  * unknown link and a disabled link must look identical to a customer.
  */
-export const errorStateVariants = {
+export function getErrorStateVariants() {
+  const legalConfig = getLegalConfig();
+  return {
   "not-found": {
     status: 404,
     title: "Page not found",
@@ -89,10 +91,13 @@ export const errorStateVariants = {
   unavailable: {
     status: 503,
     title: "Service unavailable",
-    description:
-      "Requo is temporarily unavailable. Try again in a moment, and if it keeps happening, let us know.",
+    description: `${legalConfig.productName} is temporarily unavailable. Try again in a moment, and if it keeps happening, let us know.`,
   },
-} satisfies Record<ErrorStateVariant, ErrorStateCopy>;
+  } satisfies Record<ErrorStateVariant, ErrorStateCopy>;
+}
+
+/** Default copy snapshot; runtime renders call `getErrorStateVariants()`. */
+export const errorStateVariants = getErrorStateVariants();
 
 export type ErrorStateProps = {
   variant: ErrorStateVariant;
@@ -149,7 +154,7 @@ function defaultActions({
       <>
         {homeAction}
         <Button asChild size="lg" variant="ghost">
-          <a href={`mailto:${legalConfig.supportEmail}`}>Contact support</a>
+          <a href={`mailto:${getLegalConfig().supportEmail}`}>Contact support</a>
         </Button>
       </>
     );
@@ -224,14 +229,15 @@ export function ErrorState({
   actions,
   referenceId,
   homeHref = "/",
-  homeLabel = "Go to Requo",
+  homeLabel = `Go to ${getLegalConfig().productName}`,
   onRetry,
   retryLabel = "Try again",
   focusOnMount = false,
   footer,
   children,
 }: ErrorStateProps) {
-  const copy = errorStateVariants[variant];
+  const legalConfig = getLegalConfig();
+  const copy = getErrorStateVariants()[variant];
   const isPage = layout === "page";
   // Keep `leading-none` after the size classes: tailwind-merge treats a
   // `text-*` size as owning line-height and drops an earlier override.
@@ -257,7 +263,7 @@ export function ErrorState({
         className="text-xs font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
         href="/"
       >
-        Powered by Requo
+        Powered by {legalConfig.productName}
       </Link>
     ) : null;
 

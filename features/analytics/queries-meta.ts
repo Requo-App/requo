@@ -8,6 +8,7 @@ import "server-only";
 
 import { eq } from "drizzle-orm";
 import { cacheLife, cacheTag } from "next/cache";
+import { cache } from "react";
 
 import { resolveEffectivePlanFromSubscriptionFields } from "@/lib/billing/subscription-service";
 import {
@@ -68,13 +69,15 @@ export async function getAnalyticsBusinessMetaUncached(
   };
 }
 
-export async function getAnalyticsBusinessMeta(
+// React.cache dedupes concurrent calls inside one request (toolbar, content
+// and overview compute all ask for the same meta) on a cold cache.
+export const getAnalyticsBusinessMeta = cache(async (
   businessId: string,
-): Promise<AnalyticsBusinessMeta> {
+): Promise<AnalyticsBusinessMeta> => {
   return withCircuitBreaker(`analytics:meta:${businessId}`, () =>
     getAnalyticsBusinessMetaCached(businessId),
   );
-}
+});
 
 async function getAnalyticsBusinessMetaCached(
   businessId: string,

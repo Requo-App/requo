@@ -1,7 +1,7 @@
 import { MarketingHeader } from "@/components/marketing/marketing-header";
 import { PublicPageShell } from "@/components/shared/public-page-shell";
 import { Skeleton } from "@/components/ui/skeleton";
-import { legalConfig } from "@/features/legal/config";
+import { getLegalConfig } from "@/features/legal/config";
 
 export function LegalPageSkeleton({
   title,
@@ -12,6 +12,7 @@ export function LegalPageSkeleton({
   sections?: number;
   withToc?: boolean;
 }) {
+  const legalConfig = getLegalConfig();
   return (
     <PublicPageShell
       brandSubtitle={null}

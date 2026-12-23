@@ -14,7 +14,10 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { createInquiryParamsSchema } from "@/features/agent/schemas";
+import {
+  createInquiryParamsSchema,
+  normalizeRequestedDeadline,
+} from "@/features/agent/schemas";
 import type { ProposedInquiry } from "@/features/agent/types";
 import { inquiryContactMethods } from "@/features/inquiries/form-config";
 
@@ -41,7 +44,11 @@ function toEditableValues(proposal: ProposedInquiry): ProposalValues {
       "",
     details: proposal.values.details ?? "",
     budgetText: proposal.values.budgetText ?? "",
-    requestedDeadline: proposal.values.requestedDeadline ?? "",
+    // The card edits the deadline with a date input, so normalize any
+    // free-text value the model staged ("Dec 29") to ISO up front;
+    // unparseable text drops (the details text still carries it).
+    requestedDeadline:
+      normalizeRequestedDeadline(proposal.values.requestedDeadline) ?? "",
   };
 }
 
@@ -347,6 +354,7 @@ export function ProposedInquiryCard({
                   aria-invalid={Boolean(showErrors && fieldError(validation.errors, "requestedDeadline"))}
                   disabled={busy}
                   id="proposal-deadline"
+                  type="date"
                   onChange={(event) =>
                     set({ requestedDeadline: event.target.value })
                   }

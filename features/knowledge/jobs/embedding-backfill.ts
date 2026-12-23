@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, asc, eq, isNull, ne, or, type AnyColumn } from "drizzle-orm";
+import { and, asc, eq, gt, isNull, ne, or, type AnyColumn } from "drizzle-orm";
 
 import { knowledgeEmbeddingText } from "@/features/knowledge/embedding-text";
 import { invalidateKnowledgeCache } from "@/features/knowledge/knowledge-cache";
@@ -39,7 +39,42 @@ export type EmbeddingBackfillSummary = {
   stillNull: number;
   businessesTouched: number;
   skipped?: "gemini-not-configured";
+  nextCursor: string | null;
 };
+
+export type EmbeddingBackfillOptions = {
+  cursor?: string | null;
+  limit?: number;
+};
+
+type BackfillTable = "chunks" | "knowledge";
+
+type BackfillCursor = {
+  table: BackfillTable;
+  afterId: string;
+};
+
+function encodeBackfillCursor(cursor: BackfillCursor): string {
+  return `${cursor.table}:${cursor.afterId}`;
+}
+
+function decodeBackfillCursor(
+  raw: string | null | undefined,
+): BackfillCursor | null {
+  if (!raw) return null;
+
+  const separator = raw.indexOf(":");
+  if (separator <= 0) return null;
+
+  const table = raw.slice(0, separator);
+  const afterId = raw.slice(separator + 1);
+
+  if ((table !== "chunks" && table !== "knowledge") || !afterId) {
+    return null;
+  }
+
+  return { table, afterId };
+}
 
 const EMPTY_SUMMARY: EmbeddingBackfillSummary = {
   chunksScanned: 0,
@@ -48,12 +83,19 @@ const EMPTY_SUMMARY: EmbeddingBackfillSummary = {
   knowledgeEntriesBackfilled: 0,
   stillNull: 0,
   businessesTouched: 0,
+  nextCursor: null,
 };
 
-export async function backfillMissingEmbeddings(): Promise<EmbeddingBackfillSummary> {
+export async function backfillMissingEmbeddings(
+  options: EmbeddingBackfillOptions = {},
+): Promise<EmbeddingBackfillSummary> {
   const settings = getEmbeddingSettings();
   if (!isAiProviderConfigured(settings.providerId)) {
-    return { ...EMPTY_SUMMARY, skipped: "gemini-not-configured" };
+    return {
+      ...EMPTY_SUMMARY,
+      skipped: "gemini-not-configured",
+      nextCursor: null,
+    };
   }
 
   // Re-embed rows that are missing a vector or were produced by a different
@@ -67,8 +109,39 @@ export async function backfillMissingEmbeddings(): Promise<EmbeddingBackfillSumm
       ne(dimensions, settings.dimensions),
     );
 
-  const [chunkRows, knowledgeRows] = await Promise.all([
-    db
+  const hasLimit = options.limit !== undefined;
+  const maxRows = options.limit ?? Number.POSITIVE_INFINITY;
+  const resume = decodeBackfillCursor(options.cursor);
+  let remaining = maxRows;
+  let chunkRows: Array<{ id: string; businessId: string; content: string }> = [];
+  let knowledgeRows: Array<{
+    id: string;
+    businessId: string;
+    title: string;
+    content: string;
+  }> = [];
+  let chunksMayHaveMore = false;
+  let knowledgeMayHaveMore = false;
+
+  // Ordering by id (UUIDv7 for current rows) is a stable keyset cursor across
+  // steps and still avoids re-selecting poison rows that failed to embed.
+  if (resume?.table !== "knowledge" && remaining > 0) {
+    const chunkLimit = Math.min(EMBEDDING_BACKFILL_BATCH_SIZE, remaining);
+    const chunkConditions = [
+      mismatched(
+        businessKnowledgeChunks.embeddingModel,
+        businessKnowledgeChunks.embeddingDimensions,
+      ),
+      // Only files that finished processing — a failed upload has no
+      // trustworthy text to embed.
+      eq(businessKnowledgeFiles.status, "ready"),
+    ];
+
+    if (resume?.table === "chunks") {
+      chunkConditions.push(gt(businessKnowledgeChunks.id, resume.afterId));
+    }
+
+    chunkRows = await db
       .select({
         id: businessKnowledgeChunks.id,
         businessId: businessKnowledgeChunks.businessId,
@@ -79,24 +152,30 @@ export async function backfillMissingEmbeddings(): Promise<EmbeddingBackfillSumm
         businessKnowledgeFiles,
         eq(businessKnowledgeChunks.fileId, businessKnowledgeFiles.id),
       )
-      .where(
-        and(
-          mismatched(
-            businessKnowledgeChunks.embeddingModel,
-            businessKnowledgeChunks.embeddingDimensions,
-          ),
-          // Only files that finished processing — a failed upload has no
-          // trustworthy text to embed.
-          eq(businessKnowledgeFiles.status, "ready"),
-        ),
-      )
-      // Ordered by creation, not by the timestamp the job itself updates.
-      // Ordering by `updatedAt` re-selected the rows that failed to embed
-      // first, forever: the same poison rows were retried every hour and
-      // everything behind them was never repaired.
-      .orderBy(asc(businessKnowledgeChunks.createdAt))
-      .limit(EMBEDDING_BACKFILL_BATCH_SIZE),
-    db
+      .where(and(...chunkConditions))
+      .orderBy(asc(businessKnowledgeChunks.id))
+      .limit(chunkLimit);
+
+    remaining -= chunkRows.length;
+    chunksMayHaveMore = chunkRows.length === chunkLimit;
+  }
+
+  // Without a step limit the script backfills both tables in one call, like
+  // before batching was added.
+  if ((!chunksMayHaveMore || !hasLimit) && remaining > 0) {
+    const knowledgeLimit = Math.min(EMBEDDING_BACKFILL_BATCH_SIZE, remaining);
+    const knowledgeConditions = [
+      mismatched(
+        knowledgeEntries.embeddingModel,
+        knowledgeEntries.embeddingDimensions,
+      ),
+    ];
+
+    if (resume?.table === "knowledge") {
+      knowledgeConditions.push(gt(knowledgeEntries.id, resume.afterId));
+    }
+
+    knowledgeRows = await db
       .select({
         id: knowledgeEntries.id,
         businessId: knowledgeEntries.businessId,
@@ -104,12 +183,13 @@ export async function backfillMissingEmbeddings(): Promise<EmbeddingBackfillSumm
         content: knowledgeEntries.content,
       })
       .from(knowledgeEntries)
-      .where(
-        mismatched(knowledgeEntries.embeddingModel, knowledgeEntries.embeddingDimensions),
-      )
-      .orderBy(asc(knowledgeEntries.createdAt))
-      .limit(EMBEDDING_BACKFILL_BATCH_SIZE),
-  ]);
+      .where(and(...knowledgeConditions))
+      .orderBy(asc(knowledgeEntries.id))
+      .limit(knowledgeLimit);
+
+    remaining -= knowledgeRows.length;
+    knowledgeMayHaveMore = knowledgeRows.length === knowledgeLimit;
+  }
 
   const touchedBusinessIds = new Set<string>();
   let chunksBackfilled = 0;
@@ -181,6 +261,19 @@ export async function backfillMissingEmbeddings(): Promise<EmbeddingBackfillSumm
     invalidateKnowledgeCache(businessId);
   }
 
+  const lastChunk = chunkRows[chunkRows.length - 1];
+  const lastKnowledge = knowledgeRows[knowledgeRows.length - 1];
+  const nextCursor = !hasLimit
+    ? null
+    : chunksMayHaveMore && lastChunk
+      ? encodeBackfillCursor({ table: "chunks", afterId: lastChunk.id })
+      : knowledgeMayHaveMore && lastKnowledge
+        ? encodeBackfillCursor({
+            table: "knowledge",
+            afterId: lastKnowledge.id,
+          })
+        : null;
+
   const summary: EmbeddingBackfillSummary = {
     chunksScanned: chunkRows.length,
     chunksBackfilled,
@@ -191,6 +284,7 @@ export async function backfillMissingEmbeddings(): Promise<EmbeddingBackfillSumm
       chunksBackfilled +
       (knowledgeRows.length - knowledgeEntriesBackfilled),
     businessesTouched: touchedBusinessIds.size,
+    nextCursor,
   };
 
   console.info(

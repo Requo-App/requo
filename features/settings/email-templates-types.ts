@@ -57,6 +57,84 @@ export type InvoiceEmailMergeValues = {
   totalAmount: string;
 };
 
+/** Formats sample money for template previews in the business currency. */
+export function formatEmailTemplateSampleMoney(
+  cents: number,
+  currency: string,
+): string {
+  try {
+    return new Intl.NumberFormat("en-US", {
+      style: "currency",
+      currency,
+    }).format(cents / 100);
+  } catch {
+    return `$${(cents / 100).toFixed(2)}`;
+  }
+}
+
+/**
+ * Sample merge values personalized to the business being edited, so the
+ * canvas preview reads as the owner's own email instead of the generic
+ * demo business/currency the constants above carry.
+ */
+export function getQuoteEmailSampleMergeValues(
+  businessName?: string | null,
+): QuoteEmailMergeValues {
+  const trimmed = businessName?.trim();
+  return trimmed
+    ? { ...quoteEmailSampleMergeValues, businessName: trimmed }
+    : quoteEmailSampleMergeValues;
+}
+
+export function getInvoiceEmailSampleMergeValues(
+  businessName: string | null | undefined,
+  currency: string,
+): InvoiceEmailMergeValues {
+  const trimmed = businessName?.trim();
+  return {
+    ...invoiceEmailSampleMergeValues,
+    businessName: trimmed || invoiceEmailSampleMergeValues.businessName,
+    balanceDue: formatEmailTemplateSampleMoney(125_000, currency),
+    totalAmount: formatEmailTemplateSampleMoney(250_000, currency),
+  };
+}
+
+/** Sample line items for template previews (amounts in cents). */
+export const emailTemplateSampleItems: Array<{
+  description: string;
+  quantity: number;
+  totalInCents: number;
+}> = [
+  { description: "Kitchen cabinet refacing", quantity: 1, totalInCents: 180_000 },
+  { description: "Quartz countertop install", quantity: 1, totalInCents: 70_000 },
+];
+
+/**
+ * Sample line items matched to the business type, so the canvas preview
+ * reads like the owner's own work instead of a generic kitchen remodel.
+ * Totals stay at the same 180k/70k split as the generic set.
+ */
+export function getEmailTemplateSampleItemsForBusinessType(
+  businessType: string | null | undefined,
+): Array<{ description: string; quantity: number; totalInCents: number }> {
+  switch (businessType) {
+    case "contractor_home_improvement":
+    case "repair_services":
+      return [
+        { description: "Aircon general cleaning (per unit)", quantity: 1, totalInCents: 180_000 },
+        { description: "Plumbing repair callout", quantity: 1, totalInCents: 70_000 },
+      ];
+    case "print_signage":
+    case "fabrication_custom_build":
+      return [
+        { description: "Tarpaulin printing (per sq ft)", quantity: 1, totalInCents: 180_000 },
+        { description: "Sticker label printing (per sheet)", quantity: 1, totalInCents: 70_000 },
+      ];
+    default:
+      return emailTemplateSampleItems;
+  }
+}
+
 export const invoiceEmailSampleMergeValues: InvoiceEmailMergeValues = {
   businessName: "Northline Home Services",
   customerName: "Alex Rivera",
