@@ -51,8 +51,7 @@ Notes:
   `supabase_realtime` publication and RLS policies for the bell tables; the
   committed migrations deliberately leave RLS deny-all.
 - `npm run dev:tunnel` adds the optional ngrok tunnel for inbound callbacks or
-  webhooks (for example Polar webhooks). Set `NGROK_AUTHTOKEN` in `.env.local`,
-  or use an authtoken already saved by `npx ngrok config add-authtoken`.
+  webhooks (for example Polar webhooks). Set `NGROK_AUTHTOKEN` in `.env.local`.
 
 ## Mode 2: Local services (Docker)
 
@@ -124,8 +123,8 @@ For inbound webhooks, run `npm run dev:local:tunnel` (or `npm run dev:tunnel`
 when the services are already running). It adds the host ngrok tunnel and
 reads `NGROK_AUTHTOKEN` from `.env.local`. With a reserved domain, set
 `NGROK_DOMAIN` and use `https://<domain>/api/billing/polar/webhook` as the
-Polar endpoint. Without a reserved domain, copy the assigned URL from the ngrok
-inspector (`http://localhost:4040`).
+Polar endpoint. Without a reserved domain, use the URL printed by the tunnel
+script.
 
 Stop the services when you are finished:
 
@@ -158,7 +157,6 @@ Notes:
 | Port | Service |
 | --- | --- |
 | 3000 | Requo (`npm run dev`, host) |
-| 4040 | ngrok inspector (optional tunnel, loopback only) |
 | 8288 | Inngest Dev Server (`npm run dev:inngest`, host) |
 | 6379 | Redis (compose `redis`, loopback only, for `redis-cli`) |
 | 8079 | Upstash-compatible Redis REST proxy (compose `redis-http`, loopback only) |

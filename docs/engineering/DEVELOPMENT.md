@@ -29,7 +29,8 @@ Only Supabase, Redis, and the Redis REST proxy run in Docker; the app and
 Inngest run on the host.
 
 `npm run dev:tunnel` adds the optional ngrok tunnel for inbound callbacks or
-webhooks; set `NGROK_AUTHTOKEN` in `.env.local` (and optionally `NGROK_DOMAIN`).
+webhooks; set `NGROK_AUTHTOKEN` in `.env.local` (required, and optionally
+`NGROK_DOMAIN`).
 `npm run dev:local:tunnel` starts the local services with the same tunnel.
 `npm run dev:check` runs the repository health check without starting the app.
 
