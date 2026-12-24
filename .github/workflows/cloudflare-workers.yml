@@ -63,3 +63,13 @@ jobs:
             echo "::error::Workers bundle failed or exceeded the size limit."
             exit 1
           fi
+      - name: Assert prerendered shells have HTML
+        run: |
+          set -euo pipefail
+          for page in index login signup pricing terms privacy refund-policy security subprocessors legal/dpa _not-found; do
+            file=".next/server/app/${page}.html"
+            if [ ! -s "$file" ]; then
+              echo "::error::Missing or empty prerendered shell: $file"
+              exit 1
+            fi
+          done

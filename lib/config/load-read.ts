@@ -112,7 +112,7 @@ export function readList(name: string): string[] | undefined {
 export function readFileConfig(): Record<string, unknown> {
   const file = readEnv("REQUO_CONFIG_FILE");
   if (!file) return {};
-  const resolved = path.isAbsolute(file) ? file : path.resolve(process.cwd(), file);
+  const resolved = path.isAbsolute(file) ? file : path.resolve(/*turbopackIgnore: true*/ process.cwd(), file);
   let raw: string;
   try {
     raw = readFileSync(resolved, "utf8");

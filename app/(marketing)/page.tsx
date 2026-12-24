@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { cacheLife } from "next/cache";
-import { connection } from "next/server";
+import { deferToRuntimeConfig } from "@/lib/config/runtime-config-rendering";
 
 import {
   faqItems,
@@ -23,7 +23,7 @@ import {
 } from "@/lib/seo/site";
 
 export async function generateMetadata(): Promise<Metadata> {
-  await connection();
+  await deferToRuntimeConfig();
   const identity = getIdentity();
 
   return {

@@ -1,4 +1,5 @@
-import { connection, NextResponse } from "next/server";
+import { NextResponse } from "next/server";
+import { deferToRuntimeConfig } from "@/lib/config/runtime-config-rendering";
 
 import { isMarketingEnabled } from "@/lib/config/features";
 import { isBillingEnabled } from "@/lib/deployment";
@@ -97,7 +98,7 @@ function buildPricingMarkdown(): string {
 }
 
 export async function GET() {
-  await connection();
+  await deferToRuntimeConfig();
   initializeServerConfig();
   if (!isMarketingEnabled() || !isBillingEnabled()) {
     return new NextResponse("Not Found", { status: 404 });

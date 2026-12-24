@@ -59,14 +59,14 @@ try {
 // and subline so only the headline runs in the editorial serif.
 function loadFontFile(name: string): Buffer | null {
   try {
-    return readFileSync(join(process.cwd(), name));
+    return readFileSync(join(process.cwd(), "public/fonts", name));
   } catch {
     return null;
   }
 }
 
-const sansMediumData = loadFontFile("public/fonts/Inter-Regular.otf");
-const sansBoldData = loadFontFile("public/fonts/Inter-SemiBold.otf");
+const sansMediumData = loadFontFile("Inter-Regular.otf");
+const sansBoldData = loadFontFile("Inter-SemiBold.otf");
 
 export const socialImageFonts = [
   ...(serifFontData

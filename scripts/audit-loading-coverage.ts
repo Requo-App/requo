@@ -4,8 +4,8 @@
  *
  * For every `app/**\/page.tsx` whose body contains a server-side `await`
  * (anything that is not `await params` / `await searchParams` /
- * `await connection(...)`), assert a sibling `loading.tsx` exists in the
- * same directory.
+ * `await connection(...)` / `await deferToRuntimeConfig()`), assert a sibling
+ * `loading.tsx` exists in the same directory.
  *
  * Exits 0 on no violations, 1 on violations.
  *
@@ -25,6 +25,7 @@ const IGNORABLE_AWAIT = [
   /\bawait\s+params\b/,
   /\bawait\s+searchParams\b/,
   /\bawait\s+connection\s*\(/,
+  /\bawait\s+deferToRuntimeConfig\s*\(/,
 ];
 
 /**

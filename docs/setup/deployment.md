@@ -43,11 +43,13 @@ Builds):
 - Build command:
   `npx opennextjs-cloudflare build && find .open-next -name '*.map' -delete`
 - Deploy command: `npm run deploy:cloudflare`
-  (`npm run db:migrate:strict` → `wrangler deploy --minify
-  --upload-source-maps=false` → `opennextjs-cloudflare populateCache remote`
-  → `npm run verify:deploy`). The migration runs first and strict mode fails
-  the chain before the new Worker version deploys if it cannot connect or a
-  migration fails.
+  (`npm run db:migrate:strict` → `opennextjs-cloudflare populateCache remote`
+  → `wrangler deploy --minify --upload-source-maps=false` →
+  `npm run verify:deploy`). `populateCache` runs before `wrangler deploy` so
+  prerendered entries are copied into `.open-next/assets/cdn-cgi/_next_cache`
+  and uploaded with the Worker's Static Assets. The migration runs first and
+  strict mode fails the chain before the new Worker version deploys if it
+  cannot connect or a migration fails.
 - Previews are **disabled**. Reason: with observability on, `wrangler
   preview` uploads sourcemaps and the upload exceeds the 60 MiB limit.
   (Production deploys pass `--upload-source-maps=false` for the same reason.)
@@ -67,7 +69,12 @@ These are set in the Builds settings, not as Worker secrets:
   real secrets into the bundle: `DATABASE_URL`, `BETTER_AUTH_SECRET`, and
   `SUPABASE_SERVICE_ROLE_KEY`.
 - Workers build toggles: `NEXT_PPREFETCH_OFF=1`, `NEXT_INLINE_CSS_OFF=1`,
-  `NEXT_CF_BUILD=1`.
+  `NEXT_CF_BUILD=1`. With `NEXT_CF_BUILD=1`, public pages, metadata, discovery
+  files, and runtime-config route handlers prerender from these build-time
+  values instead of deferring to request time (OpenNext cannot resume Cache
+  Components postponed state on workerd). Set any custom `REQUO_*` public
+  identity values in Builds settings as well; self-hosted Node/Docker builds
+  keep resolving identity and CSP at runtime.
 - `DATABASE_MIGRATION_URL` — the **real** production direct Postgres URL
   (port 5432, not the 6543 pooler) so the deploy command can run
   `npm run db:migrate:strict` before the new version goes live. Keep it as a
@@ -165,10 +172,13 @@ npx wrangler secret bulk prod.env
 
 Incremental cache: Workers Static Assets remain the read-only store for
 prerendered routes, while `"use cache"` entries use the per-data-center
-Cloudflare Cache API (`lib/cache/opennext-incremental-cache.ts`). The Cache
-API is free, needs no card, and is invalidated through the existing Durable
-Object tag cache; each data center keeps its own copy. Cache interception is enabled
-(`open-next.config.ts`); the tag cache and queue stay on Durable Objects. A KV
+Cloudflare Cache API (`lib/cache/opennext-incremental-cache.ts`). The custom
+cache advertises the static-assets cache name so `populateCache remote` copies
+the build's entries into `.open-next/assets/cdn-cgi/_next_cache` before
+`wrangler deploy`. The Cache API is free, needs no card, and is invalidated
+through the existing Durable Object tag cache; each data center keeps its own
+copy. Cache interception is enabled (`open-next.config.ts`); the tag cache and
+queue stay on Durable Objects. A KV
 incremental cache was tried first, but every deploy's `populateCache` rewrites
 all entries and exhausted the free-plan KV write quota (1000/day), failing
 deploys. R2 is an option only if a card is added later. Prerendered entries
@@ -391,9 +401,9 @@ After a production deploy (and before trusting it):
   - No dummy-cache errors (the DO/static-assets caches replaced the scaffold
     dummy caches).
   - Informational Durable Object `jsrpc` lines are normal, not errors.
-- The Builds deploy command completed, including the final
-  `populateCache remote` and `verify:deploy` steps, with no sourcemap-size
-  failure (`--upload-source-maps=false`).
+- The Builds deploy command completed, including the `populateCache remote`
+  and `verify:deploy` steps, with no sourcemap-size failure
+  (`--upload-source-maps=false`).
 - `npm run verify:deploy` (`scripts/verify-deploy.mjs`) called
   `GET /api/health` and the public `/` page: health returned 200 with exactly
   `{"status":"ok"}` and `Cache-Control: no-store`; `/` returned 200 HTML.

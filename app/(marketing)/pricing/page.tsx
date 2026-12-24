@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { connection } from "next/server";
+import { deferToRuntimeConfig } from "@/lib/config/runtime-config-rendering";
 import { Suspense } from "react";
 
 import { PricingPage } from "@/components/marketing/pricing-page";
@@ -26,7 +26,7 @@ import { getPricingFaqs } from "@/lib/plans/catalog";
 import { requireMarketingEnabled } from "@/lib/config/gating";
 
 export async function generateMetadata(): Promise<Metadata> {
-  await connection();
+  await deferToRuntimeConfig();
   const productName = getIdentity().productName;
   return createPageMetadata({
     description: `${productName} pricing: Free, Pro, and Business plans for quote software. Annual billing includes two months free. Local pricing is shown for supported countries; USD is the default.`,

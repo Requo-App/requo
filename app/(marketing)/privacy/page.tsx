@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { connection } from "next/server";
+import { deferToRuntimeConfig } from "@/lib/config/runtime-config-rendering";
 
 import { StructuredData } from "@/components/seo/structured-data";
 import { PrivacyPolicyPage } from "@/features/legal/components/privacy-policy-page";
@@ -14,7 +14,7 @@ import { LegalExternalLink } from "@/features/legal/components/legal-external-li
 import { LegalNotConfigured } from "@/features/legal/components/legal-not-configured";
 
 export async function generateMetadata(): Promise<Metadata> {
-  await connection();
+  await deferToRuntimeConfig();
   const productName = getIdentity().productName;
   return createPageMetadata({
     description:

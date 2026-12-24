@@ -1,5 +1,5 @@
 import type { MetadataRoute } from "next";
-import { connection } from "next/server";
+import { deferToRuntimeConfig } from "@/lib/config/runtime-config-rendering";
 
 import {
   PRIVATE_ROUTE_PREFIXES,
@@ -8,7 +8,7 @@ import {
 import { absoluteUrl, getSiteOrigin } from "@/lib/seo/site";
 
 export default async function robots(): Promise<MetadataRoute.Robots> {
-  await connection();
+  await deferToRuntimeConfig();
 
   return {
     host: getSiteOrigin(),
