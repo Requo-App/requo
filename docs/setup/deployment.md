@@ -50,6 +50,11 @@ Builds):
   and uploaded with the Worker's Static Assets. The migration runs first and
   strict mode fails the chain before the new Worker version deploys if it
   cannot connect or a migration fails.
+- `.npmrc` sets `node-options=--require ./scripts/opennext-no-minify.cjs`
+  so the CLI's `build` command defaults to `--noMinify`. Minifying the
+  OpenNext server bundle during the build step needs more than the 8 GB
+  Workers Builds limit and gets OOM-killed; `wrangler deploy --minify`
+  still minifies the Worker at deploy time (under the 64 MiB upload limit).
 - Previews are **disabled**. Reason: with observability on, `wrangler
   preview` uploads sourcemaps and the upload exceeds the 60 MiB limit.
   (Production deploys pass `--upload-source-maps=false` for the same reason.)
