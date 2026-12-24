@@ -265,8 +265,7 @@ If a production cutover fails, set `POLAR_SERVER=sandbox` plus the sandbox `POLA
 
 - Confirm the Polar endpoint URL includes `/api/billing/polar/webhook`. A tunnel
   root URL is not a valid webhook endpoint.
-- Check the tunnel is running: open http://localhost:4040 for the ngrok
-  inspector, or read the ngrok output from `npm run dev:tunnel` /
+- Check the tunnel is running: read the URL printed by `npm run dev:tunnel` /
   `npm run dev:local:tunnel`. Confirm the Polar endpoint uses the tunnel URL
   plus `/api/billing/polar/webhook`.
 

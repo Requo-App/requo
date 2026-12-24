@@ -2,11 +2,9 @@
  * Starts the optional ngrok tunnel used by `npm run dev:tunnel`.
  *
  * Loads `.env.local` first so NGROK_AUTHTOKEN and NGROK_DOMAIN can live beside
- * the rest of the development config. If NGROK_AUTHTOKEN is absent, the ngrok
- * CLI falls back to its own saved configuration.
+ * the rest of the development config.
  */
-import { spawn } from "node:child_process";
-
+import { forward } from "@ngrok/ngrok";
 import { config } from "dotenv";
 
 config({ path: ".env.local", quiet: true });
@@ -22,48 +20,46 @@ function normalizeDomain(value: string | undefined): string | null {
     .replace(/\/+$/, "");
 }
 
-const port = process.env.PORT?.trim() || "3000";
-const authtoken = process.env.NGROK_AUTHTOKEN?.trim();
-const domain = normalizeDomain(process.env.NGROK_DOMAIN);
+async function main(): Promise<void> {
+  const port = process.env.PORT?.trim() || "3000";
+  const authtoken = process.env.NGROK_AUTHTOKEN?.trim();
+  const domain = normalizeDomain(process.env.NGROK_DOMAIN);
 
-const args = ["http", port];
-if (domain) {
-  args.push("--url", `https://${domain}`);
-}
-
-if (!authtoken) {
-  console.warn(
-    "[ngrok] NGROK_AUTHTOKEN is not set; using the ngrok CLI configuration.",
-  );
-}
-
-if (domain) {
-  console.log(
-    `[ngrok] Webhook: https://${domain}/api/billing/polar/webhook`,
-  );
-}
-
-const binary = process.platform === "win32" ? "ngrok.cmd" : "ngrok";
-const child = spawn(binary, args, {
-  env: process.env,
-  stdio: "inherit",
-  shell: process.platform === "win32",
-});
-
-for (const signal of ["SIGINT", "SIGTERM"] as const) {
-  process.on(signal, () => child.kill(signal));
-}
-
-child.on("error", (error) => {
-  console.error("[ngrok] Failed to start:", error.message);
-  process.exit(1);
-});
-
-child.on("exit", (code) => {
-  if (code) {
-    console.error(
-      "[ngrok] Tunnel exited. Set NGROK_AUTHTOKEN in .env.local or run `npx ngrok config add-authtoken <token>`.",
-    );
+  if (!authtoken) {
+    console.error("[ngrok] NGROK_AUTHTOKEN is required. Set it in .env.local.");
+    process.exit(1);
   }
-  process.exit(code ?? 0);
-});
+
+  try {
+    const listener = await forward({
+      addr: port,
+      authtoken,
+      ...(domain ? { domain } : {}),
+    });
+
+    const url = listener.url();
+    console.log(`[ngrok] Tunnel ready at ${url}`);
+    if (url) {
+      console.log(`[ngrok] Webhook: ${url}/api/billing/polar/webhook`);
+    }
+
+    process.stdin.resume();
+
+    let closing = false;
+    for (const signal of ["SIGINT", "SIGTERM"] as const) {
+      process.on(signal, () => {
+        if (closing) return;
+        closing = true;
+        void listener.close().finally(() => process.exit(0));
+      });
+    }
+  } catch (error) {
+    console.error(
+      "[ngrok] Failed to start:",
+      error instanceof Error ? error.message : String(error),
+    );
+    process.exit(1);
+  }
+}
+
+void main();
