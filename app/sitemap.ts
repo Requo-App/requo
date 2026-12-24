@@ -1,6 +1,6 @@
 import type { MetadataRoute } from "next";
 
-import { connection } from "next/server";
+import { deferToRuntimeConfig } from "@/lib/config/runtime-config-rendering";
 
 import {
   listPublicInquirySitemapEntries,
@@ -275,7 +275,7 @@ const staticPages = [
 /** Regenerate sitemap periodically; dynamic URLs also refresh on each build of this route. */
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  await connection();
+  await deferToRuntimeConfig();
 
   const lastModified = new Date();
   const siteOgImageUrl = getIdentity().ogImageUrl ?? "/opengraph-image";

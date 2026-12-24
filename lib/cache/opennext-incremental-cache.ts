@@ -48,7 +48,10 @@ export type OpenNextIncrementalCache = {
   delete(key: string): Promise<void>;
 };
 
-const cacheName = "requo-use-cache";
+// OpenNext populateCache copies prerendered entries into Workers Static
+// Assets only when the cache advertises this name. Writes still target the
+// Cache API bucket passed via openCache ("requo-use-cache").
+const cacheName = "cf-static-assets-incremental-cache";
 
 function isStoredComposableEntry(
   entry: unknown,

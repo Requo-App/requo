@@ -2,7 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Geist_Mono, Inter } from "next/font/google";
 import localFont from "next/font/local";
 import Script from "next/script";
-import { connection } from "next/server";
+import { deferToRuntimeConfig } from "@/lib/config/runtime-config-rendering";
 import { Suspense } from "react";
 
 import "./globals.css";
@@ -77,7 +77,7 @@ export const viewport: Viewport = {
 export const instant = false;
 
 export async function generateMetadata(): Promise<Metadata> {
-  await connection();
+  await deferToRuntimeConfig();
   const identity = getIdentity();
   const siteUrl = getSiteUrl();
   const siteName = identity.productName;
@@ -149,7 +149,7 @@ export default async function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  await connection();
+  await deferToRuntimeConfig();
   initializeServerConfig();
 
   const identity = getIdentity();

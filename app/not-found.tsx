@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
-import { connection } from "next/server";
+import { deferToRuntimeConfig } from "@/lib/config/runtime-config-rendering";
 
 import { ErrorState } from "@/components/shared/error-state";
 import { getProductName } from "@/lib/config/identity";
 
 export async function generateMetadata(): Promise<Metadata> {
-  await connection();
+  await deferToRuntimeConfig();
   return {
     title: { absolute: `Page not found · ${getProductName()}` },
     robots: { index: false, follow: false },

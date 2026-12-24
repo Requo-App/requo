@@ -93,6 +93,12 @@ const agentDiscoveryHeaders = [
 ] satisfies Array<{ key: string; value: string }>;
 
 const nextConfig: NextConfig = {
+  // Inlined so prerendering and runtime agree whether public config can be
+  // deferred to request time (self-hosted) or must bake into static shells
+  // (Cloudflare Workers). Read by lib/config/runtime-config-rendering.ts.
+  env: {
+    NEXT_CF_BUILD: isCloudflareBuild ? "1" : "0",
+  },
   // The self-hosted Docker image runs `.next/standalone/server.js` with traced
   // production dependencies only. Cloudflare builds stay with OpenNext.
   ...(isCloudflareBuild ? {} : { output: "standalone" as const }),

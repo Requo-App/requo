@@ -73,7 +73,7 @@ function loadAiConfig(deploymentMode: AppConfig["deploymentMode"]): AiConfig {
 
   const file = readEnv("REQUO_AI_CONFIG_FILE");
   if (file) {
-    const resolved = path.isAbsolute(file) ? file : path.resolve(process.cwd(), file);
+    const resolved = path.isAbsolute(file) ? file : path.resolve(/*turbopackIgnore: true*/ process.cwd(), file);
     let parsed: unknown;
     try {
       parsed = stripComments(JSON.parse(readFileSync(resolved, "utf8")));

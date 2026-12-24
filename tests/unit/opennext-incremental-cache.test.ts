@@ -21,6 +21,14 @@ function createFakeCache() {
 }
 
 describe("OpenNext incremental cache", () => {
+  it("advertises the static-assets cache name so deploy copies prerendered entries", () => {
+    const incrementalCache = createOpenNextIncrementalCache({
+      openCache: async () => createFakeCache(),
+    });
+
+    expect(incrementalCache.name).toBe("cf-static-assets-incremental-cache");
+  });
+
   it("stores and reuses use-cache entries in the Cache API", async () => {
     const cache = createFakeCache();
     let now = 1_000;

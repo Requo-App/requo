@@ -1,5 +1,5 @@
-import { connection } from "next/server";
 import { NextResponse } from "next/server";
+import { deferToRuntimeConfig } from "@/lib/config/runtime-config-rendering";
 
 import { getPlanPriceLabel } from "@/lib/billing/plans";
 import { getPlanCatalog, getProTrialSummary } from "@/lib/plans/catalog";
@@ -61,7 +61,7 @@ ${pages}${plans}
 }
 
 export async function GET() {
-  await connection();
+  await deferToRuntimeConfig();
   initializeServerConfig();
   const identity = getIdentity();
   if (!isBillingEnabled() || !isMarketingEnabled()) {
