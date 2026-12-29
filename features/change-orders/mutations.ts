@@ -3,7 +3,11 @@ import "server-only";
 import { and, asc, desc, eq } from "drizzle-orm";
 
 import { writeAuditLog } from "@/features/audit/mutations";
-import { decideApprovalByToken } from "@/features/approvals/mutations";
+import {
+  assertApprovalDecisionRateLimit,
+  decideApprovalByTokenInTransaction,
+  recordApprovalDecisionAnalytics,
+} from "@/features/approvals/mutations";
 import { notifyChangeOrderEvent } from "@/features/change-orders/notifications";
 import { db } from "@/lib/db/client";
 import {
@@ -41,18 +45,31 @@ export async function decideChangeOrderByToken(input: {
   comment?: string | null;
   now?: Date;
 }) {
+  const allowed = await assertApprovalDecisionRateLimit(input.token);
+
+  if (!allowed) {
+    throw new Error("Too many attempts. Please try again later.");
+  }
+
   const now = input.now ?? new Date();
 
-  const p1 = await decideApprovalByToken({
-    token: input.token,
-    decision: input.decision === "approved" ? "approved" : "changes_requested",
-    approverName: input.approverName,
-    approverEmail: input.approverEmail,
-    comment: input.comment ?? (input.decision === "rejected" ? "Declined." : null),
-    now,
-  });
+  // The approval decision and CO finalization share one transaction so a
+  // failed finalization (quote moved, schedule incoherent) leaves the
+  // approval pending instead of half-applied.
+  const { p1, finalized } = await db.transaction(async (tx) => {
+    const p1 = await decideApprovalByTokenInTransaction(
+      tx,
+      {
+        token: input.token,
+        decision: input.decision === "approved" ? "approved" : "changes_requested",
+        approverName: input.approverName,
+        approverEmail: input.approverEmail,
+        comment: input.comment ?? (input.decision === "rejected" ? "Declined." : null),
+        now,
+      },
+      now,
+    );
 
-  const finalized = await db.transaction(async (tx) => {
     const [co] = await tx
       .select()
       .from(changeOrders)
@@ -60,7 +77,10 @@ export async function decideChangeOrderByToken(input: {
       .limit(1);
 
     if (!co || co.state !== "pending_approval") {
-      return { changeOrderId: co?.id ?? null, state: co?.state ?? null, finalized: false as const };
+      return {
+        p1,
+        finalized: { changeOrderId: co?.id ?? null, state: co?.state ?? null, finalized: false as const },
+      };
     }
 
     if (p1.state === "approved") {
@@ -93,7 +113,10 @@ export async function decideChangeOrderByToken(input: {
         createdAt: now,
       });
 
-      return { changeOrderId: co.id, state: "approved" as const, finalized: true as const };
+      return {
+        p1,
+        finalized: { changeOrderId: co.id, state: "approved" as const, finalized: true as const },
+      };
     }
 
     if (p1.state === "changes_requested") {
@@ -112,11 +135,19 @@ export async function decideChangeOrderByToken(input: {
         createdAt: now,
       });
 
-      return { changeOrderId: co.id, state: "rejected" as const, finalized: true as const };
+      return {
+        p1,
+        finalized: { changeOrderId: co.id, state: "rejected" as const, finalized: true as const },
+      };
     }
 
-    return { changeOrderId: co.id, state: co.state, finalized: false as const };
+    return {
+      p1,
+      finalized: { changeOrderId: co.id, state: co.state, finalized: false as const },
+    };
   });
+
+  await recordApprovalDecisionAnalytics(p1, now);
 
   if (finalized.finalized && finalized.changeOrderId) {
     const [co] = await db
@@ -213,6 +244,7 @@ async function deriveScheduleV2ForApprovedCO(
     .orderBy(asc(paymentScheduleItems.position));
 
   const nextItems: Array<{
+    sourceId: string | null;
     category: string;
     label: string;
     amountCents: number | null;
@@ -220,6 +252,7 @@ async function deriveScheduleV2ForApprovedCO(
     dueDate: string | null;
     dueCondition: string | null;
   }> = existingItems.map((item) => ({
+    sourceId: item.id,
     category: item.category,
     label: item.label,
     amountCents: item.amountCents,
@@ -233,6 +266,7 @@ async function deriveScheduleV2ForApprovedCO(
 
     if (delta.change === "add") {
       nextItems.push({
+        sourceId: null,
         category: String(after["category"] ?? "milestone"),
         label: String(after["label"] ?? "Added item"),
         amountCents: after["amountCents"] != null ? Number(after["amountCents"]) : null,
@@ -243,8 +277,10 @@ async function deriveScheduleV2ForApprovedCO(
       continue;
     }
 
-    const index = nextItems.findIndex((_, position) =>
-      existingItems[position]?.id === delta.targetScheduleItemId,
+    // Target by stable source row id: earlier add/remove deltas shift
+    // positions, so index lookup against the original array is wrong.
+    const index = nextItems.findIndex(
+      (item) => item.sourceId !== null && item.sourceId === delta.targetScheduleItemId,
     );
 
     if (index === -1) {
@@ -257,11 +293,25 @@ async function deriveScheduleV2ForApprovedCO(
     }
 
     const current2 = nextItems[index];
+    let amountCents = current2.amountCents;
+    let percentBps = current2.percentBps;
+    const afterAmountSet = after["amountCents"] != null;
+    const afterPercentSet = after["percentBps"] != null;
+
+    if (afterAmountSet) {
+      amountCents = Number(after["amountCents"]);
+      percentBps = afterPercentSet ? Number(after["percentBps"]) : null;
+    } else if (afterPercentSet) {
+      percentBps = Number(after["percentBps"]);
+      amountCents = null;
+    }
+
     nextItems[index] = {
+      sourceId: current2.sourceId,
       category: after["category"] != null ? String(after["category"]) : current2.category,
       label: after["label"] != null ? String(after["label"]) : current2.label,
-      amountCents: after["amountCents"] != null ? Number(after["amountCents"]) : current2.amountCents,
-      percentBps: after["percentBps"] != null ? Number(after["percentBps"]) : current2.percentBps,
+      amountCents,
+      percentBps,
       dueDate: after["dueDate"] != null ? String(after["dueDate"]) : current2.dueDate,
       dueCondition: after["dueCondition"] != null ? String(after["dueCondition"]) : current2.dueCondition,
     };

@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, eq, gt, isNull, sql } from "drizzle-orm";
+import { and, eq, gt, isNull, lt, sql } from "drizzle-orm";
 
 import { getPublicQuoteUrl } from "@/features/quotes/utils";
 import { getLocalDateString } from "@/features/follow-ups/utils";
@@ -16,8 +16,8 @@ import { env, isQuoteAutoFollowUpEmailEnabled } from "@/lib/env";
 import { hasFeatureAccess } from "@/lib/plans/entitlements";
 import type { PlanTier } from "@/lib/plans/plans";
 import {
-  getDailyAutoFollowUpSendCount,
-  getMonthlyAutoFollowUpSendCount,
+  getAutoFollowUpSendCountsForUpdate,
+  lockAutoFollowUpAllowance,
 } from "@/lib/plans/usage";
 import { getUsageLimit } from "@/lib/plans/usage-limits";
 import { sendQuoteAutoFollowUpEmail } from "@/lib/email/transactional";
@@ -34,12 +34,6 @@ export type AutoFollowUpsSummary = {
 export type QuoteAutoFollowUpsOptions = {
   cursor?: string | null;
   limit?: number;
-};
-
-/** Remaining sending budget for one business in the current day/month. */
-type AutoFollowUpBudget = {
-  dailyRemaining: number;
-  monthlyRemaining: number;
 };
 
 export async function processQuoteAutoFollowUps(
@@ -60,44 +54,6 @@ export async function processQuoteAutoFollowUps(
   let errors = 0;
   let lastSeenId: string | null = null;
   let reachedSendCap = false;
-
-  // Load each business's remaining budget once per run, then decrement as we
-  // send so a single batch can never overshoot the plan allowance.
-  const budgetByBusiness = new Map<string, AutoFollowUpBudget>();
-
-  async function getRemainingBudget(
-    businessId: string,
-    plan: PlanTier,
-  ): Promise<AutoFollowUpBudget> {
-    const cached = budgetByBusiness.get(businessId);
-
-    if (cached) {
-      return cached;
-    }
-
-    const dailyLimit = getUsageLimit(plan, "autoFollowUpEmailsPerDay");
-    const monthlyLimit = getUsageLimit(plan, "autoFollowUpEmailsPerMonth");
-
-    const [dailyUsed, monthlyUsed] = await Promise.all([
-      getDailyAutoFollowUpSendCount(businessId),
-      getMonthlyAutoFollowUpSendCount(businessId),
-    ]);
-
-    const budget: AutoFollowUpBudget = {
-      dailyRemaining:
-        dailyLimit === null
-          ? Number.POSITIVE_INFINITY
-          : Math.max(0, dailyLimit - dailyUsed),
-      monthlyRemaining:
-        monthlyLimit === null
-          ? Number.POSITIVE_INFINITY
-          : Math.max(0, monthlyLimit - monthlyUsed),
-    };
-
-    budgetByBusiness.set(businessId, budget);
-
-    return budget;
-  }
 
   const eligibleQuotes = await db
     .select({
@@ -191,86 +147,231 @@ export async function processQuoteAutoFollowUps(
       continue;
     }
 
-    const budget = await getRemainingBudget(row.businessId, plan);
-
-    if (budget.dailyRemaining <= 0 || budget.monthlyRemaining <= 0) {
-      // Budget exhausted: leave the sequence pending and do NOT advance
-      // attempts, so it resumes when the day/month window resets.
-      skipped++;
-      continue;
-    }
-
-    const attemptNumber = row.autoFollowUpAttempts + 1;
-
     try {
-      const publicQuoteUrl = new URL(
-        getPublicQuoteUrl(row.publicToken),
-        env.BETTER_AUTH_URL,
-      ).toString();
+      type LockedOutcome =
+        | { kind: "sent" | "already_sent"; attemptNumber: number }
+        | { kind: "skipped" };
 
-      const delivered = await sendQuoteAutoFollowUpEmail({
-        quoteId: row.quoteId,
-        businessName: row.businessName,
-        customerName: row.customerName,
-        customerEmail: row.customerEmail,
-        quoteNumber: row.quoteNumber,
-        title: row.title,
-        publicQuoteUrl,
-        attemptNumber,
-        emailSignature: row.defaultEmailSignature,
-        templateOverrides: hasFeatureAccess(plan, "emailTemplates")
-          ? (row.quoteFollowUpTemplate as Parameters<
-              typeof sendQuoteAutoFollowUpEmail
-            >[0]["templateOverrides"])
-          : null,
-        replyToEmail: row.businessContactEmail ?? undefined,
-        businessId: row.businessId,
+      // Serialize the shared allowance per business and re-check the row
+      // under lock, so a view/response/stop/attempt change racing this send
+      // is observed before the email leaves. The charge commits with the
+      // outbox send; the quote state advances in the next statement and can
+      // be recovered on retry without a second charge or provider send.
+      const outcome = await db.transaction(async (tx): Promise<LockedOutcome> => {
+        await lockAutoFollowUpAllowance(tx, row.businessId);
+
+        const [locked] = await tx
+          .select({
+            id: quotes.id,
+            status: quotes.status,
+            deletedAt: quotes.deletedAt,
+            autoFollowUpEnabled: quotes.autoFollowUpEnabled,
+            autoFollowUpStoppedAt: quotes.autoFollowUpStoppedAt,
+            autoFollowUpAttempts: quotes.autoFollowUpAttempts,
+            autoFollowUpMaxAttempts: quotes.autoFollowUpMaxAttempts,
+            autoFollowUpLastSentAt: quotes.autoFollowUpLastSentAt,
+            autoFollowUpDelayDays: quotes.autoFollowUpDelayDays,
+            publicViewedAt: quotes.publicViewedAt,
+            customerRespondedAt: quotes.customerRespondedAt,
+            validUntil: quotes.validUntil,
+            sentAt: quotes.sentAt,
+            customerEmail: quotes.customerEmail,
+            publicToken: quotes.publicToken,
+            quoteNumber: quotes.quoteNumber,
+            title: quotes.title,
+          })
+          .from(quotes)
+          .where(
+            and(
+              eq(quotes.id, row.quoteId),
+              eq(quotes.businessId, row.businessId),
+            ),
+          )
+          .for("update")
+          .limit(1);
+
+        if (!locked) {
+          return { kind: "skipped" };
+        }
+
+        const attemptNumber = locked.autoFollowUpAttempts + 1;
+
+        const [existingCharge] = await tx
+          .select({ id: activityLogs.id })
+          .from(activityLogs)
+          .where(
+            and(
+              eq(activityLogs.businessId, row.businessId),
+              eq(activityLogs.quoteId, row.quoteId),
+              eq(activityLogs.type, "quote.auto_follow_up_sent"),
+              sql`${activityLogs.metadata} ->> 'attemptNumber' = ${String(attemptNumber)}`,
+            ),
+          )
+          .limit(1);
+
+        if (existingCharge) {
+          // The email was delivered and charged before a state-update
+          // failure. Skip the send/charge; the caller still advances state.
+          return { kind: "already_sent", attemptNumber };
+        }
+
+        const lockedReferenceDate =
+          locked.autoFollowUpLastSentAt ?? locked.sentAt;
+        const lockedNextSendAfter = lockedReferenceDate
+          ? new Date(
+              lockedReferenceDate.getTime() +
+                locked.autoFollowUpDelayDays * 24 * 60 * 60 * 1000,
+            )
+          : null;
+
+        if (
+          locked.status !== "sent" ||
+          locked.deletedAt !== null ||
+          !locked.autoFollowUpEnabled ||
+          locked.autoFollowUpStoppedAt !== null ||
+          locked.publicViewedAt !== null ||
+          locked.customerRespondedAt !== null ||
+          locked.autoFollowUpAttempts >= locked.autoFollowUpMaxAttempts ||
+          locked.validUntil < getLocalDateString(now, row.timezone) ||
+          !lockedReferenceDate ||
+          !lockedNextSendAfter ||
+          now < lockedNextSendAfter ||
+          !locked.customerEmail ||
+          !locked.publicToken
+        ) {
+          return { kind: "skipped" };
+        }
+
+        const [lockedSubscription] = await tx
+          .select({
+            status: businessSubscriptions.status,
+            plan: businessSubscriptions.plan,
+            billingProvider: businessSubscriptions.billingProvider,
+            currentPeriodEnd: businessSubscriptions.currentPeriodEnd,
+            trialEndsAt: businessSubscriptions.trialEndsAt,
+          })
+          .from(businessSubscriptions)
+          .where(eq(businessSubscriptions.businessId, row.businessId))
+          .limit(1);
+        const lockedPlan =
+          resolveEffectivePlanFromSubscriptionFields(lockedSubscription);
+
+        if (!hasFeatureAccess(lockedPlan, "autoFollowUps")) {
+          return { kind: "skipped" };
+        }
+
+        const dailyLimit = getUsageLimit(
+          lockedPlan,
+          "autoFollowUpEmailsPerDay",
+        );
+        const monthlyLimit = getUsageLimit(
+          lockedPlan,
+          "autoFollowUpEmailsPerMonth",
+        );
+        const counts = await getAutoFollowUpSendCountsForUpdate(
+          tx,
+          row.businessId,
+          now,
+        );
+
+        if (
+          (dailyLimit !== null && counts.daily >= dailyLimit) ||
+          (monthlyLimit !== null && counts.monthly >= monthlyLimit)
+        ) {
+          return { kind: "skipped" };
+        }
+
+        const publicQuoteUrl = new URL(
+          getPublicQuoteUrl(locked.publicToken),
+          env.BETTER_AUTH_URL,
+        ).toString();
+
+        const delivered = await sendQuoteAutoFollowUpEmail({
+          quoteId: row.quoteId,
+          businessName: row.businessName,
+          customerName: row.customerName,
+          customerEmail: locked.customerEmail,
+          quoteNumber: locked.quoteNumber,
+          title: locked.title,
+          publicQuoteUrl,
+          attemptNumber,
+          emailSignature: row.defaultEmailSignature,
+          templateOverrides: hasFeatureAccess(lockedPlan, "emailTemplates")
+            ? (row.quoteFollowUpTemplate as Parameters<
+                typeof sendQuoteAutoFollowUpEmail
+              >[0]["templateOverrides"])
+            : null,
+          replyToEmail: row.businessContactEmail ?? undefined,
+          businessId: row.businessId,
+        });
+
+        // Nothing reached the customer (the provider is not configured): leave
+        // the sequence pending and do not advance the attempt counter, so it
+        // resumes when the deployment can send again.
+        if (!delivered) {
+          return { kind: "skipped" };
+        }
+
+        await tx.insert(activityLogs).values({
+          id: newEntityId(),
+          businessId: row.businessId,
+          quoteId: row.quoteId,
+          type: "quote.auto_follow_up_sent",
+          summary: `Auto follow-up ${attemptNumber} of ${locked.autoFollowUpMaxAttempts} sent to ${locked.customerEmail}.`,
+          metadata: {
+            attemptNumber,
+            maxAttempts: locked.autoFollowUpMaxAttempts,
+            delayDays: locked.autoFollowUpDelayDays,
+          },
+          createdAt: now,
+          updatedAt: now,
+        });
+
+        return { kind: "sent", attemptNumber };
       });
 
-      // Nothing reached the customer (the provider is not configured): leave
-      // the sequence pending and do not advance the attempt counter, so it
-      // resumes when the deployment can send again.
-      if (!delivered) {
+      if (outcome.kind === "skipped") {
         skipped++;
         continue;
       }
 
-      await db
-        .update(quotes)
-        .set({
-          autoFollowUpAttempts: attemptNumber,
-          autoFollowUpLastSentAt: now,
-          updatedAt: now,
-        })
-        .where(eq(quotes.id, row.quoteId));
+      if (outcome.kind === "sent") {
+        sent++;
+      }
+      processed++;
 
-      await db.insert(activityLogs).values({
-        id: newEntityId(),
-        businessId: row.businessId,
-        quoteId: row.quoteId,
-        type: "quote.auto_follow_up_sent",
-        summary: `Auto follow-up ${attemptNumber} of ${row.autoFollowUpMaxAttempts} sent to ${row.customerEmail}.`,
-        metadata: {
-          attemptNumber,
-          maxAttempts: row.autoFollowUpMaxAttempts,
-          delayDays: row.autoFollowUpDelayDays,
-        },
-        createdAt: now,
-        updatedAt: now,
-      });
-
-      budget.dailyRemaining -= 1;
-      budget.monthlyRemaining -= 1;
-      sent++;
+      try {
+        // Idempotent state advance after the durable charge: a recovery retry
+        // sees the charge and only advances the attempt counter here.
+        await db
+          .update(quotes)
+          .set({
+            autoFollowUpAttempts: outcome.attemptNumber,
+            autoFollowUpLastSentAt: now,
+            updatedAt: now,
+          })
+          .where(
+            and(
+              eq(quotes.id, row.quoteId),
+              eq(quotes.businessId, row.businessId),
+              lt(quotes.autoFollowUpAttempts, outcome.attemptNumber),
+            ),
+          );
+      } catch (error) {
+        console.error(
+          `[auto-follow-ups] Failed to advance auto follow-up state for quote ${row.quoteId}`,
+          error,
+        );
+        errors++;
+      }
     } catch (error) {
       console.error(
-        `[auto-follow-ups] Failed to send auto follow-up for quote ${row.quoteId} (attempt ${attemptNumber})`,
+        `[auto-follow-ups] Failed to send auto follow-up for quote ${row.quoteId}`,
         error,
       );
       errors++;
+      processed++;
     }
-
-    processed++;
 
     if (sent >= maxSends) {
       reachedSendCap = true;

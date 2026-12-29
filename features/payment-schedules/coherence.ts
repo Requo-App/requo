@@ -105,11 +105,16 @@ export function computeScheduleCoherence(
     return { ok: false, errors, items: [], totalCents: 0 };
   }
 
-  const fixedSum = normalized
-    .filter((item) => item.amountCents !== null)
-    .reduce((sum, item) => sum + (item.amountCents as number), 0);
-
+  const fixedItems = normalized.filter((item) => item.amountCents !== null);
+  const fixedSum = fixedItems.reduce(
+    (sum, item) => sum + (item.amountCents as number),
+    0,
+  );
   const percentItems = normalized.filter((item) => item.percentBps !== null);
+  const percentSum = percentItems.reduce(
+    (sum, item) => sum + (item.percentBps as number),
+    0,
+  );
 
   if (percentItems.length === 0) {
     if (fixedSum !== quoteTotalCents) {
@@ -128,39 +133,7 @@ export function computeScheduleCoherence(
     return { ok: true, errors: [], items: normalized, totalCents: fixedSum };
   }
 
-  // Floor per item in position order; remainder lands on the last
-  // percentage item so the customer-visible cents always sum exactly.
-  let flooredSum = fixedSum;
-
-  percentItems.forEach((item, index) => {
-    const exact = ((item.percentBps as number) * quoteTotalCents) / 10000;
-
-    if (index < percentItems.length - 1) {
-      item.computedAmountCents = Math.floor(exact);
-      flooredSum += item.computedAmountCents;
-    } else {
-      item.computedAmountCents = quoteTotalCents - flooredSum;
-    }
-  });
-
-  for (const item of normalized) {
-    if (item.amountCents !== null) {
-      item.computedAmountCents = item.amountCents;
-    }
-
-    if (item.computedAmountCents < 0) {
-      return {
-        ok: false,
-        errors: ["Percentages exceed the quote total after fixed amounts."],
-        items: [],
-        totalCents: 0,
-      };
-    }
-  }
-
-  const percentSum = percentItems.reduce((sum, item) => sum + (item.percentBps as number), 0);
-
-  if (fixedSum === 0 && percentSum !== 10000) {
+  if (fixedItems.length === 0 && percentSum !== 10000) {
     return {
       ok: false,
       errors: [`Percentages sum to ${percentSum}bps; all-percentage schedules must total 10000bps.`],
@@ -169,14 +142,45 @@ export function computeScheduleCoherence(
     };
   }
 
-  if (fixedSum > 0 && fixedSum + percentItems.reduce((sum, item) => sum + item.computedAmountCents, 0) !== quoteTotalCents) {
+  // Validate the exact mixed total before rounding any item: a percentage
+  // schedule only balances when fixed + (percentSum / 10000) equals the quote.
+  const quoteTotal = BigInt(quoteTotalCents);
+  const tenThousand = BigInt(10000);
+  const exactTotal =
+    BigInt(fixedSum) * tenThousand + BigInt(percentSum) * quoteTotal;
+
+  if (exactTotal !== quoteTotal * tenThousand) {
     return {
       ok: false,
-      errors: ["Fixed amounts plus percentages do not equal the quote total."],
+      errors: [
+        fixedItems.length === 0
+          ? `Percentages sum to ${percentSum}bps; all-percentage schedules must total 10000bps.`
+          : "Fixed amounts plus percentages do not equal the quote total.",
+      ],
       items: [],
       totalCents: 0,
     };
   }
+
+  for (const item of fixedItems) {
+    item.computedAmountCents = item.amountCents as number;
+  }
+
+  // Floor per item in position order; remainder lands on the last
+  // percentage item so the customer-visible cents always sum exactly.
+  let allocated = BigInt(fixedSum);
+
+  percentItems.forEach((item, index) => {
+    if (index < percentItems.length - 1) {
+      const floored =
+        (BigInt(item.percentBps as number) * quoteTotal) / tenThousand;
+
+      item.computedAmountCents = Number(floored);
+      allocated += floored;
+    } else {
+      item.computedAmountCents = Number(quoteTotal - allocated);
+    }
+  });
 
   return { ok: true, errors: [], items: normalized, totalCents: quoteTotalCents };
 }

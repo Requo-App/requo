@@ -40,9 +40,10 @@ export const followUpRemindersCron = inngest.createFunction(
 );
 
 /**
- * `concurrency: { limit: 1 }` keeps hourly runs from overlapping. The job
- * marks each automatic follow-up completed inside a row-locked transaction,
- * so two concurrent runs could otherwise both send the same customer email.
+ * `concurrency: { limit: 1 }` keeps hourly runs of this job from overlapping.
+ * Each send is guarded by a per-business transaction lock and a locked row
+ * re-check, so a concurrent run (or the quote auto-follow-up job) cannot
+ * double-send.
  */
 export const followUpAutoSendCron = inngest.createFunction(
   {
@@ -65,10 +66,9 @@ export const followUpAutoSendCron = inngest.createFunction(
 );
 
 /**
- * `concurrency: { limit: 1 }` keeps hourly runs from overlapping. The job
- * enforces per-plan auto follow-up send budgets with a read-then-decrement
- * counter, so two concurrent runs could otherwise both read the same remaining
- * budget and overshoot the allowance.
+ * `concurrency: { limit: 1 }` keeps hourly runs of this job from overlapping.
+ * The shared auto-follow-up allowance is enforced under a per-business
+ * transaction lock across both hourly jobs, so concurrent runs cannot overshoot.
  */
 export const autoFollowUpsCron = inngest.createFunction(
   {

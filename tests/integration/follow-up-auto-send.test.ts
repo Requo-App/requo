@@ -1,5 +1,5 @@
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 
 /**
  * The unattended follow-up send is a paid capability with a per-business
@@ -27,21 +27,15 @@ vi.mock("@/lib/email/transactional", () => ({
   getRecipientKey: (email: string) => email.trim().toLowerCase(),
 }));
 
-vi.mock("@/lib/plans/usage", () => ({
-  getDailyAutoFollowUpSendCount: vi.fn().mockResolvedValue(0),
-  getMonthlyAutoFollowUpSendCount: vi.fn().mockResolvedValue(0),
-}));
-
 vi.mock("@/lib/env", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/env")>()),
   isFollowUpAutoSendEmailEnabled: true,
 }));
 
 import { processAutomaticFollowUpSends } from "@/features/follow-ups/jobs/auto-send";
-import { businesses, businessSubscriptions, followUps, inquiries, quotes } from "@/lib/db/schema";
+import { activityLogs, businesses, businessSubscriptions, followUps, inquiries, quotes } from "@/lib/db/schema";
 import { sendFollowUpAutoSendEmail, sendQuoteAutoFollowUpEmail } from "@/lib/email/transactional";
 import { runBatchedJobSteps } from "@/lib/inngest/job-steps";
-import { getDailyAutoFollowUpSendCount, getMonthlyAutoFollowUpSendCount } from "@/lib/plans/usage";
 
 import { closeTestDb, testDb } from "@/tests/support/db";
 import { derivePerFilePrefix } from "@/tests/support/prefix";
@@ -100,11 +94,6 @@ async function revokePlan() {
 describe("follow-up auto-send job", () => {
   beforeEach(async () => {
     vi.clearAllMocks();
-    // `clearAllMocks` keeps the resolved values, so the budget is reset
-    // explicitly — otherwise a test that exhausts the budget leaks into the
-    // next one.
-    vi.mocked(getDailyAutoFollowUpSendCount).mockResolvedValue(0);
-    vi.mocked(getMonthlyAutoFollowUpSendCount).mockResolvedValue(0);
     ids = await createWorkflowFixture(prefix);
     await grantProPlan();
   }, 30_000);
@@ -211,8 +200,18 @@ describe("follow-up auto-send job", () => {
   });
 
   it("stops sending once the daily budget is exhausted", async () => {
-    vi.mocked(getDailyAutoFollowUpSendCount).mockResolvedValue(5);
-    vi.mocked(getMonthlyAutoFollowUpSendCount).mockResolvedValue(5);
+    const now = new Date();
+    await testDb.insert(activityLogs).values(
+      Array.from({ length: 5 }, (_, index) => ({
+        id: `${prefix}_budget_seed_${index}`,
+        businessId: ids.businessId,
+        type: "follow_up.auto_sent",
+        summary: "Seeded automatic follow-up charge.",
+        metadata: { followUpId: `${prefix}_seed_${index}` },
+        createdAt: now,
+        updatedAt: now,
+      })),
+    );
 
     await insertAutomaticFollowUp("budget");
 
@@ -436,4 +435,88 @@ describe("follow-up auto-send job", () => {
 
     expect(new Set(keys).size).toBe(2);
   });
+
+  it("keeps the durable charge when finalizing fails and recovers on retry without sending twice", async () => {
+    // A prior test leaves this mock resolving false; clearAllMocks keeps it.
+    vi.mocked(sendFollowUpAutoSendEmail).mockResolvedValue(true);
+    const id = await insertAutomaticFollowUp("retry_finalize");
+    const originalTransaction = testDb.transaction.bind(testDb);
+    let calls = 0;
+    const transaction = vi
+      .spyOn(testDb, "transaction")
+      .mockImplementation(async (callback, config) => {
+        calls++;
+        if (calls === 2) {
+          throw new Error("state write failed");
+        }
+        return originalTransaction(callback, config);
+      });
+
+    try {
+      const first = await processAutomaticFollowUpSends();
+      expect(first.sent).toBe(1);
+    } finally {
+      transaction.mockRestore();
+    }
+
+    expect(sendFollowUpAutoSendEmail).toHaveBeenCalledTimes(1);
+    const [afterFailure] = await testDb.select().from(followUps).where(eq(followUps.id, id));
+    expect(afterFailure.status).toBe("pending");
+    const charges = () =>
+      testDb
+        .select({ id: activityLogs.id })
+        .from(activityLogs)
+        .where(
+          and(
+            eq(activityLogs.businessId, ids.businessId),
+            eq(activityLogs.type, "follow_up.auto_sent"),
+          ),
+        );
+    expect(await charges()).toHaveLength(1);
+
+    const second = await processAutomaticFollowUpSends();
+    expect(second.sent).toBe(0);
+    expect(second.processed).toBe(1);
+    expect(sendFollowUpAutoSendEmail).toHaveBeenCalledTimes(1);
+    expect(await charges()).toHaveLength(1);
+    const [afterRetry] = await testDb.select().from(followUps).where(eq(followUps.id, id));
+    expect(afterRetry.status).toBe("completed");
+  });
+
+  const lockedFollowUpChanges: Array<[string, Partial<typeof followUps.$inferInsert>]> = [
+    ["completed", { status: "completed" }],
+    ["deleted", { deletedAt: new Date("2026-01-01T09:00:00.000Z") }],
+    ["snoozed", { snoozedUntil: new Date("2099-01-01T08:00:00.000Z") }],
+  ];
+
+  it.each(lockedFollowUpChanges)(
+    "re-checks the locked follow-up and skips after it was %s",
+    async (label, change) => {
+      const id = await insertAutomaticFollowUp(`locked_${label}`);
+      const originalTransaction = testDb.transaction.bind(testDb);
+      const transaction = vi
+        .spyOn(testDb, "transaction")
+        .mockImplementationOnce(async (callback, config) => {
+          // Simulate the owner changing the row after the job's candidate
+          // SELECT but before its locked re-read.
+          await testDb.update(followUps).set(change).where(eq(followUps.id, id));
+          return originalTransaction(callback, config);
+        });
+
+      try {
+        const summary = await processAutomaticFollowUpSends();
+        expect(summary.sent).toBe(0);
+        expect(summary.skipped).toBe(1);
+      } finally {
+        transaction.mockRestore();
+      }
+
+      expect(sendFollowUpAutoSendEmail).not.toHaveBeenCalled();
+      const charges = await testDb
+        .select({ id: activityLogs.id })
+        .from(activityLogs)
+        .where(eq(activityLogs.businessId, ids.businessId));
+      expect(charges).toHaveLength(0);
+    },
+  );
 });

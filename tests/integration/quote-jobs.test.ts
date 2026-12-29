@@ -7,16 +7,16 @@ vi.mock("@/lib/db/client", async () => {
 });
 vi.mock("@/lib/email/transactional", () => ({
   sendQuoteAutoFollowUpEmail: vi.fn().mockResolvedValue(true),
-}));
-vi.mock("@/lib/plans/usage", () => ({
-  getDailyAutoFollowUpSendCount: vi.fn().mockResolvedValue(0),
-  getMonthlyAutoFollowUpSendCount: vi.fn().mockResolvedValue(0),
+  sendFollowUpAutoSendEmail: vi.fn().mockResolvedValue(true),
+  getRecipientKey: (email: string) => email.trim().toLowerCase(),
 }));
 vi.mock("@/lib/env", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/env")>()),
   isQuoteAutoFollowUpEmailEnabled: true,
+  isFollowUpAutoSendEmailEnabled: true,
 }));
 
+import { processAutomaticFollowUpSends } from "@/features/follow-ups/jobs/auto-send";
 import { processQuoteAutoFollowUps } from "@/features/quotes/jobs/auto-follow-ups";
 import { processQuoteExpiringSoon } from "@/features/quotes/jobs/expiring-soon";
 import { processQuoteViewedFollowUps } from "@/features/quotes/jobs/viewed-follow-ups";
@@ -24,13 +24,17 @@ import { getQuoteBusinessIdForAutoFollowUp } from "@/features/quotes/mutations";
 import { getLocalDateString } from "@/features/follow-ups/utils";
 import { runBatchedJobSteps } from "@/lib/inngest/job-steps";
 import {
+  activityLogs,
   businesses,
   businessNotifications,
   businessSubscriptions,
   followUps,
   quotes,
 } from "@/lib/db/schema";
-import { sendQuoteAutoFollowUpEmail } from "@/lib/email/transactional";
+import {
+  sendFollowUpAutoSendEmail,
+  sendQuoteAutoFollowUpEmail,
+} from "@/lib/email/transactional";
 import { closeTestDb, testDb } from "@/tests/support/db";
 import { derivePerFilePrefix } from "@/tests/support/prefix";
 import {
@@ -56,6 +60,30 @@ async function insertQuote(suffix: string, overrides: Partial<typeof quotes.$inf
     validUntil: "2099-12-31",
     sentAt: new Date("2026-01-01T12:00:00Z"),
     ...overrides,
+  });
+  return id;
+}
+
+async function insertDueFollowUp(suffix: string) {
+  const id = `${prefix}_${suffix}`;
+  await testDb.insert(followUps).values({
+    id,
+    businessId: ids.businessId,
+    inquiryId: ids.inquiryId,
+    quoteId: null,
+    assignedToUserId: ids.ownerUserId,
+    createdByUserId: ids.ownerUserId,
+    title: "Due automatic follow-up",
+    reason: "The customer went quiet.",
+    category: "sales",
+    channel: "email",
+    sendMode: "automatic",
+    dueAt: new Date("2026-06-10T01:00:00Z"),
+    status: "pending",
+    recurrence: "none",
+    recurrenceCount: 0,
+    createdAt: new Date("2026-06-09T08:00:00Z"),
+    updatedAt: new Date("2026-06-09T08:00:00Z"),
   });
   return id;
 }
@@ -273,4 +301,124 @@ describe("quote jobs with business-local dates", () => {
     await expect(getQuoteBusinessIdForAutoFollowUp(quoteId)).resolves.toBe(ids.businessId);
     await expect(getQuoteBusinessIdForAutoFollowUp(`${prefix}_missing_quote`)).resolves.toBeNull();
   });
+
+  it("shares the daily allowance across both hourly jobs under one per-business lock", async () => {
+    setNow("2026-06-10T02:00:00Z");
+    const now = new Date("2026-06-10T02:00:00Z");
+    await testDb.insert(activityLogs).values(
+      ["quote.auto_follow_up_sent", "quote.auto_follow_up_sent", "follow_up.auto_sent", "follow_up.auto_sent"].map(
+        (type, index) => ({
+          id: `${prefix}_shared_${index}`,
+          businessId: ids.businessId,
+          type,
+          summary: "Seeded automatic follow-up charge.",
+          metadata: {},
+          createdAt: now,
+          updatedAt: now,
+        }),
+      ),
+    );
+    await insertQuote("shared_allowance", { autoFollowUpEnabled: true });
+    await insertDueFollowUp("shared_allowance");
+
+    const [quoteSummary, followUpSummary] = await Promise.all([
+      processQuoteAutoFollowUps(),
+      processAutomaticFollowUpSends(),
+    ]);
+
+    // The Pro plan allows five automatic follow-up emails per day and both
+    // jobs draw from that same allowance.
+    expect(quoteSummary.sent + followUpSummary.sent).toBe(1);
+    expect(
+      vi.mocked(sendQuoteAutoFollowUpEmail).mock.calls.length +
+        vi.mocked(sendFollowUpAutoSendEmail).mock.calls.length,
+    ).toBe(1);
+
+    const charges = await testDb
+      .select({ id: activityLogs.id })
+      .from(activityLogs)
+      .where(eq(activityLogs.businessId, ids.businessId));
+    expect(charges).toHaveLength(5);
+  });
+
+  it("keeps the durable charge when the state update fails and recovers on retry", async () => {
+    setNow("2026-06-10T02:00:00Z");
+    const quoteId = await insertQuote("retry_charge", { autoFollowUpEnabled: true });
+    const updateSpy = vi.spyOn(testDb, "update").mockImplementationOnce(() => {
+      throw new Error("state write failed");
+    });
+
+    try {
+      expect(await processQuoteAutoFollowUps()).toMatchObject({
+        sent: 1,
+        errors: 1,
+      });
+    } finally {
+      updateSpy.mockRestore();
+    }
+
+    expect(sendQuoteAutoFollowUpEmail).toHaveBeenCalledTimes(1);
+    const [afterFailure] = await testDb.select().from(quotes).where(eq(quotes.id, quoteId));
+    expect(afterFailure.autoFollowUpAttempts).toBe(0);
+    const charges = () =>
+      testDb
+        .select({ id: activityLogs.id })
+        .from(activityLogs)
+        .where(
+          and(
+            eq(activityLogs.businessId, ids.businessId),
+            eq(activityLogs.type, "quote.auto_follow_up_sent"),
+          ),
+        );
+    expect(await charges()).toHaveLength(1);
+
+    expect(await processQuoteAutoFollowUps()).toMatchObject({
+      sent: 0,
+      processed: 1,
+      errors: 0,
+    });
+    expect(sendQuoteAutoFollowUpEmail).toHaveBeenCalledTimes(1);
+    expect(await charges()).toHaveLength(1);
+    const [afterRetry] = await testDb.select().from(quotes).where(eq(quotes.id, quoteId));
+    expect(afterRetry.autoFollowUpAttempts).toBe(1);
+    expect(afterRetry.autoFollowUpLastSentAt?.toISOString()).toBe("2026-06-10T02:00:00.000Z");
+  });
+
+  const lockedQuoteChanges: Array<[string, Partial<typeof quotes.$inferInsert>]> = [
+    ["viewed", { publicViewedAt: new Date("2026-06-10T02:00:00Z") }],
+    ["responded", { customerRespondedAt: new Date("2026-06-10T02:00:00Z") }],
+    ["stopped", { autoFollowUpStoppedAt: new Date("2026-06-10T02:00:00Z") }],
+    ["attempted", { autoFollowUpAttempts: 1, autoFollowUpMaxAttempts: 1 }],
+    ["disabled", { autoFollowUpEnabled: false }],
+  ];
+
+  it.each(lockedQuoteChanges)(
+    "re-checks the locked quote and skips after a concurrent %s change",
+    async (label, change) => {
+      setNow("2026-06-10T02:00:00Z");
+      const quoteId = await insertQuote(`locked_${label}`, { autoFollowUpEnabled: true });
+      const originalTransaction = testDb.transaction.bind(testDb);
+      const transaction = vi
+        .spyOn(testDb, "transaction")
+        .mockImplementationOnce(async (callback, config) => {
+          // Simulate the customer/owner changing the quote after the job's
+          // candidate SELECT but before its locked re-read.
+          await testDb.update(quotes).set(change).where(eq(quotes.id, quoteId));
+          return originalTransaction(callback, config);
+        });
+
+      try {
+        expect(await processQuoteAutoFollowUps()).toMatchObject({ sent: 0, skipped: 1 });
+      } finally {
+        transaction.mockRestore();
+      }
+
+      expect(sendQuoteAutoFollowUpEmail).not.toHaveBeenCalled();
+      const charges = await testDb
+        .select({ id: activityLogs.id })
+        .from(activityLogs)
+        .where(eq(activityLogs.businessId, ids.businessId));
+      expect(charges).toHaveLength(0);
+    },
+  );
 });

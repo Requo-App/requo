@@ -15,8 +15,8 @@ import { assertPublicActionRateLimit } from "@/lib/public-action-rate-limit";
 import { hashOpaqueToken } from "@/lib/security/tokens";
 import { validateSignerName } from "@/features/quotes/acceptance";
 import { recordAnalyticsEvent } from "@/features/analytics/tracking";
-import { hashOpaqueToken as hashVisitor } from "@/lib/security/tokens";
 
+type DatabaseTransaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
 const approvalRespondRateLimit = {
   action: "approval-respond",
@@ -43,167 +43,228 @@ export type DecideApprovalByTokenInput = {
   now?: Date;
 };
 
-/**
- * Customer decides via token link. Conditional-update transition on the
- * exact version row; idempotent replay returns state, never double-writes.
- * Stale versions are rejected by the pending-state predicate.
- */
-export async function decideApprovalByToken(input: DecideApprovalByTokenInput) {
-  const allowed = await assertPublicActionRateLimit({
-    ...approvalRespondRateLimit,
-    scope: `approval:${input.token.trim().slice(0, 8)}`,
-  });
+export type ApprovalDecisionOutcome = {
+  state: ApprovalState;
+  approvalId: string;
+  chainId: string;
+  businessId: string;
+  quoteId: string | null;
+  subjectType: string;
+  transitioned: boolean;
+};
 
-  if (!allowed) {
-    throw new Error("Too many attempts. Please try again later.");
+export async function assertApprovalDecisionRateLimit(token: string) {
+  return assertPublicActionRateLimit({
+    ...approvalRespondRateLimit,
+    scope: `approval:${hashOpaqueToken(token.trim())}`,
+  });
+}
+
+/**
+ * Transaction-scoped approval decision used directly by callers that must
+ * commit another transition atomically with it (change-order finalization).
+ * Side effects that use the global client or external rails belong after
+ * commit in the caller.
+ */
+export async function decideApprovalByTokenInTransaction(
+  tx: DatabaseTransaction,
+  input: DecideApprovalByTokenInput,
+  now: Date,
+): Promise<ApprovalDecisionOutcome> {
+  const [row] = await tx
+    .select({ approval: approvals, chain: approvalChains })
+    .from(approvals)
+    .innerJoin(approvalChains, eq(approvals.chainId, approvalChains.id))
+    .where(
+      and(
+        eq(approvals.customerTokenHash, hashOpaqueToken(input.token.trim())),
+        eq(approvals.businessId, approvalChains.businessId),
+      ),
+    )
+    .limit(1);
+
+  if (!row || row.approval.businessId !== row.chain.businessId) {
+    throw new Error("Approval not found.");
   }
 
-  const now = input.now ?? new Date();
+  const { approval, chain } = row;
+  const baseOutcome = {
+    approvalId: approval.id,
+    chainId: chain.id,
+    businessId: approval.businessId,
+    quoteId: chain.quoteId,
+    subjectType: chain.subjectType,
+  };
 
-  return db.transaction(async (tx) => {
-    const [row] = await tx
-      .select({ approval: approvals, chain: approvalChains })
-      .from(approvals)
-      .innerJoin(approvalChains, eq(approvals.chainId, approvalChains.id))
-      .where(
-        and(
-          eq(approvals.customerTokenHash, hashOpaqueToken(input.token.trim())),
-          eq(approvals.businessId, approvalChains.businessId),
-        ),
-      )
-      .limit(1);
+  if (approval.state !== "pending") {
+    // Idempotent replay: decided state returned, never re-written.
+    return { ...baseOutcome, state: approval.state, transitioned: false };
+  }
 
-    if (!row || row.approval.businessId !== row.chain.businessId) {
-      throw new Error("Approval not found.");
-    }
-
-    const { approval, chain } = row;
-
-    if (approval.state !== "pending") {
-      // Idempotent replay: decided state returned, never re-written.
-      return { decided: true as const, state: approval.state, approvalId: approval.id, chainId: chain.id };
-    }
-
-    if (approval.expiresAt && approval.expiresAt.getTime() <= now.getTime()) {
-      await tx
-        .update(approvals)
-        .set({ state: "expired", decidedAt: now, updatedAt: now })
-        .where(
-          and(
-            eq(approvals.id, approval.id),
-            eq(approvals.version, approval.version),
-            eq(approvals.state, "pending"),
-          ),
-        );
-
-      return { decided: true as const, state: "expired" as ApprovalState, approvalId: approval.id, chainId: chain.id };
-    }
-
-    // Post-hash artifact tamper check: the pinned snapshot hash must still
-    // describe the referenced artifact version.
-    if (approval.artifactId) {
-      const [artifact] = await tx
-        .select({ artifactVersion: approvalArtifacts.artifactVersion })
-        .from(approvalArtifacts)
-        .where(eq(approvalArtifacts.id, approval.artifactId))
-        .limit(1);
-
-      const pinned = (approval.snapshot as Record<string, unknown>)["artifactVersion"];
-
-      if (!artifact || artifact.artifactVersion !== pinned) {
-        throw new Error("The file changed after this approval was requested. Please ask the business for a new link.");
-      }
-    }
-
-    let approverName: string | null = null;
-
-    if (input.decision === "approved") {
-      // Attestation bound to version + hash: typed name required (typed-name
-      // precedent); bound by storing alongside the pinned snapshot hash.
-      approverName = validateSignerName(input.approverName);
-
-      if (!approverName) {
-        throw new Error("Please type your full name to approve.");
-      }
-    }
-
-    if (input.decision === "changes_requested" && !input.comment?.trim()) {
-      throw new Error("Please describe the requested changes.");
-    }
-
-    const nextState: ApprovalState =
-      input.decision === "approved" ? "approved" : "changes_requested";
-
-    const updated = await tx
+  if (approval.expiresAt && approval.expiresAt.getTime() <= now.getTime()) {
+    await tx
       .update(approvals)
-      .set({
-        state: nextState,
-        approverName,
-        approverEmail: input.approverEmail?.trim().slice(0, 200) || null,
-        decisionComment: input.comment?.trim().slice(0, 2000) || null,
-        decidedAt: now,
-        updatedAt: now,
-      })
+      .set({ state: "expired", decidedAt: now, updatedAt: now })
       .where(
         and(
           eq(approvals.id, approval.id),
           eq(approvals.version, approval.version),
           eq(approvals.state, "pending"),
         ),
-      )
-      .returning({ id: approvals.id });
+      );
 
-    if (updated.length === 0) {
-      // Lost a race with a concurrent decision or the expiry job: re-read.
-      const [current] = await tx
-        .select({ state: approvals.state })
-        .from(approvals)
-        .where(eq(approvals.id, approval.id))
-        .limit(1);
+    return { ...baseOutcome, state: "expired" as ApprovalState, transitioned: false };
+  }
 
-      return {
-        decided: true as const,
-        state: (current?.state ?? "expired") as ApprovalState,
-        approvalId: approval.id,
-        chainId: chain.id,
-      };
+  // Post-hash artifact tamper check: the pinned snapshot hash must still
+  // describe the referenced artifact version.
+  if (approval.artifactId) {
+    const [artifact] = await tx
+      .select({ artifactVersion: approvalArtifacts.artifactVersion })
+      .from(approvalArtifacts)
+      .where(eq(approvalArtifacts.id, approval.artifactId))
+      .limit(1);
+
+    const pinned = (approval.snapshot as Record<string, unknown>)["artifactVersion"];
+
+    if (!artifact || artifact.artifactVersion !== pinned) {
+      throw new Error("The file changed after this approval was requested. Please ask the business for a new link.");
     }
+  }
 
-    await writeAuditLog(tx, {
-      businessId: approval.businessId,
-      actorUserId: null,
-      entityType: chain.quoteId ? "quote" : "business",
-      entityId: chain.quoteId ?? approval.businessId,
-      action: "approval.decided",
-      metadata: {
-        approvalChainId: chain.id,
-        subjectType: chain.subjectType,
-        decision: nextState,
-        actor: "customer",
-      },
-      createdAt: now,
-    });
+  let approverName: string | null = null;
 
-    await notifyApprovalEvent(tx, {
-      businessId: approval.businessId,
-      type: nextState === "approved" ? "approval_approved" : "approval_changes_requested",
-      title: nextState === "approved" ? "Approval granted" : "Changes requested",
-      summary: `The customer ${nextState === "approved" ? "approved" : "requested changes on"} "${String((approval.snapshot as Record<string, unknown>)["title"] ?? "the approval")}".`,
-      quoteId: chain.quoteId,
-      now,
-    });
+  if (input.decision === "approved") {
+    // Attestation bound to version + hash: typed name required (typed-name
+    // precedent); bound by storing alongside the pinned snapshot hash.
+    approverName = validateSignerName(input.approverName);
 
-    await recordAnalyticsEvent({
-      businessId: approval.businessId,
-      quoteId: chain.quoteId,
-      eventType: nextState === "approved" ? "approval_approved" : "approval_changes_requested",
-      visitorHash: hashVisitor(`${approval.businessId}:customer:${chain.id}`),
-      occurredAt: now,
-      metadata: { subjectKind: chain.subjectType, approvalChainId: chain.id, actor: "customer" },
-    }).catch(() => undefined);
+    if (!approverName) {
+      throw new Error("Please type your full name to approve.");
+    }
+  }
 
-    return { decided: true as const, state: nextState, approvalId: approval.id, chainId: chain.id };
+  if (input.decision === "changes_requested" && !input.comment?.trim()) {
+    throw new Error("Please describe the requested changes.");
+  }
+
+  const nextState: ApprovalState =
+    input.decision === "approved" ? "approved" : "changes_requested";
+
+  const updated = await tx
+    .update(approvals)
+    .set({
+      state: nextState,
+      approverName,
+      approverEmail: input.approverEmail?.trim().slice(0, 200) || null,
+      decisionComment: input.comment?.trim().slice(0, 2000) || null,
+      decidedAt: now,
+      updatedAt: now,
+    })
+    .where(
+      and(
+        eq(approvals.id, approval.id),
+        eq(approvals.version, approval.version),
+        eq(approvals.state, "pending"),
+      ),
+    )
+    .returning({ id: approvals.id });
+
+  if (updated.length === 0) {
+    // Lost a race with a concurrent decision or the expiry job: re-read.
+    const [current] = await tx
+      .select({ state: approvals.state })
+      .from(approvals)
+      .where(eq(approvals.id, approval.id))
+      .limit(1);
+
+    return {
+      ...baseOutcome,
+      state: (current?.state ?? "expired") as ApprovalState,
+      transitioned: false,
+    };
+  }
+
+  await writeAuditLog(tx, {
+    businessId: approval.businessId,
+    actorUserId: null,
+    entityType: chain.quoteId ? "quote" : "business",
+    entityId: chain.quoteId ?? approval.businessId,
+    action: "approval.decided",
+    metadata: {
+      approvalChainId: chain.id,
+      subjectType: chain.subjectType,
+      decision: nextState,
+      actor: "customer",
+    },
+    createdAt: now,
   });
+
+  await notifyApprovalEvent(tx, {
+    businessId: approval.businessId,
+    type: nextState === "approved" ? "approval_approved" : "approval_changes_requested",
+    title: nextState === "approved" ? "Approval granted" : "Changes requested",
+    summary: `The customer ${nextState === "approved" ? "approved" : "requested changes on"} "${String((approval.snapshot as Record<string, unknown>)["title"] ?? "the approval")}".`,
+    quoteId: chain.quoteId,
+    now,
+  });
+
+  return { ...baseOutcome, state: nextState, transitioned: true };
+}
+
+export async function recordApprovalDecisionAnalytics(
+  outcome: ApprovalDecisionOutcome,
+  now: Date,
+) {
+  if (
+    !outcome.transitioned ||
+    (outcome.state !== "approved" && outcome.state !== "changes_requested")
+  ) {
+    return;
+  }
+
+  await recordAnalyticsEvent({
+    businessId: outcome.businessId,
+    quoteId: outcome.quoteId,
+    eventType:
+      outcome.state === "approved"
+        ? "approval_approved"
+        : "approval_changes_requested",
+    visitorHash: hashOpaqueToken(`${outcome.businessId}:customer:${outcome.chainId}`),
+    occurredAt: now,
+    metadata: {
+      subjectKind: outcome.subjectType,
+      approvalChainId: outcome.chainId,
+      actor: "customer",
+    },
+  }).catch(() => undefined);
+}
+
+/**
+ * Customer decides via token link. Conditional-update transition on the
+ * exact version row; idempotent replay returns state, never double-writes.
+ * Stale versions are rejected by the pending-state predicate.
+ */
+export async function decideApprovalByToken(input: DecideApprovalByTokenInput) {
+  const allowed = await assertApprovalDecisionRateLimit(input.token);
+
+  if (!allowed) {
+    throw new Error("Too many attempts. Please try again later.");
+  }
+
+  const now = input.now ?? new Date();
+  const outcome = await db.transaction((tx) =>
+    decideApprovalByTokenInTransaction(tx, input, now),
+  );
+
+  await recordApprovalDecisionAnalytics(outcome, now);
+
+  return {
+    decided: true as const,
+    state: outcome.state,
+    approvalId: outcome.approvalId,
+    chainId: outcome.chainId,
+  };
 }
 
 /**
@@ -263,4 +324,3 @@ export async function expirePendingApprovals(input: { limit?: number; now?: Date
 
   return { examined: candidates.length, expired };
 }
-
