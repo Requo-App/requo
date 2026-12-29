@@ -9,6 +9,7 @@ import {
 import { buildContentDisposition } from "@/lib/files";
 import { toArrayBuffer } from "@/lib/storage";
 import { assertPublicActionRateLimit } from "@/lib/public-action-rate-limit";
+import { hashOpaqueToken } from "@/lib/security/tokens";
 
 const artifactRouteParamsSchema = z.object({
   token: z.string().min(1).max(128),
@@ -32,7 +33,7 @@ export async function GET(
 
   const allowed = await assertPublicActionRateLimit({
     action: "approval-artifact-view",
-    scope: `approval-artifact:${parsed.data.token.slice(0, 8)}`,
+    scope: `approval-artifact:${hashOpaqueToken(parsed.data.token.trim())}`,
     limit: 60,
     windowMs: 10 * 60 * 1000,
   });
