@@ -204,7 +204,7 @@
     "supabase": "^2.120.0",
     "tailwindcss": "^4",
     "tsx": "^4.23.16",
-    "typescript": "^5",
+    "typescript": "^7",
     "vite": "^8.4.3",
     "vitest": "5.1.1",
     "wrangler": "^4.173.1"
