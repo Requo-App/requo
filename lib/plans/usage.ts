@@ -23,8 +23,11 @@ import {
   type UsageLimitKey,
 } from "@/lib/plans/usage-limits";
 
-function getCurrentMonthBounds() {
-  const now = new Date();
+type UsageDatabaseClient =
+  | typeof db
+  | Parameters<Parameters<typeof db.transaction>[0]>[0];
+
+function getCurrentMonthBounds(now = new Date()) {
   const start = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
   const end = new Date(
     Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1),
@@ -33,8 +36,7 @@ function getCurrentMonthBounds() {
   return { start, end };
 }
 
-function getCurrentDayBounds() {
-  const now = new Date();
+function getCurrentDayBounds(now = new Date()) {
   const start = new Date(
     Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()),
   );
@@ -110,11 +112,28 @@ export async function getMonthlyRequoDocumentSendCount(
  * `follow_up.auto_sent` and draws from the same allowance, so a business
  * cannot send twice its quota by splitting the work across both paths.
  */
+const autoFollowUpAllowanceLockNamespace = 391_772_046;
+
+/**
+ * Serializes automatic follow-up allowance checks and sends per business
+ * across both hourly jobs. The lock is transaction-scoped: hold it through
+ * the real count, the send, and the charge write.
+ */
+export async function lockAutoFollowUpAllowance(
+  client: UsageDatabaseClient,
+  businessId: string,
+) {
+  await client.execute(
+    sql`select pg_advisory_xact_lock(${autoFollowUpAllowanceLockNamespace}, hashtext(${businessId}))`,
+  );
+}
+
 async function getAutoFollowUpSendCount(
+  client: UsageDatabaseClient,
   businessId: string,
   { start, end }: { start: Date; end: Date },
 ): Promise<number> {
-  const [row] = await db
+  const [row] = await client
     .select({ value: count() })
     .from(activityLogs)
     .where(
@@ -137,8 +156,9 @@ async function getAutoFollowUpSendCount(
  */
 export async function getDailyAutoFollowUpSendCount(
   businessId: string,
+  now = new Date(),
 ): Promise<number> {
-  return getAutoFollowUpSendCount(businessId, getCurrentDayBounds());
+  return getAutoFollowUpSendCount(db, businessId, getCurrentDayBounds(now));
 }
 
 /**
@@ -146,8 +166,32 @@ export async function getDailyAutoFollowUpSendCount(
  */
 export async function getMonthlyAutoFollowUpSendCount(
   businessId: string,
+  now = new Date(),
 ): Promise<number> {
-  return getAutoFollowUpSendCount(businessId, getCurrentMonthBounds());
+  return getAutoFollowUpSendCount(db, businessId, getCurrentMonthBounds(now));
+}
+
+/**
+ * Real committed charge counts for the shared auto follow-up allowance,
+ * read through the caller's transaction while holding the business lock.
+ */
+export async function getAutoFollowUpSendCountsForUpdate(
+  client: UsageDatabaseClient,
+  businessId: string,
+  now = new Date(),
+): Promise<{ daily: number; monthly: number }> {
+  const daily = await getAutoFollowUpSendCount(
+    client,
+    businessId,
+    getCurrentDayBounds(now),
+  );
+  const monthly = await getAutoFollowUpSendCount(
+    client,
+    businessId,
+    getCurrentMonthBounds(now),
+  );
+
+  return { daily, monthly };
 }
 
 /**

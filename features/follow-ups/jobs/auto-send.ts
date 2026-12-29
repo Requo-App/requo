@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, eq, gt, isNull, lt, lte, or } from "drizzle-orm";
+import { and, eq, gt, isNull, lt, lte, or, sql } from "drizzle-orm";
 
 import {
   buildFollowUpSuggestedMessage,
@@ -30,8 +30,8 @@ import { newEntityId } from "@/lib/ids";
 import { hasFeatureAccess } from "@/lib/plans/entitlements";
 import type { PlanTier } from "@/lib/plans/plans";
 import {
-  getDailyAutoFollowUpSendCount,
-  getMonthlyAutoFollowUpSendCount,
+  getAutoFollowUpSendCountsForUpdate,
+  lockAutoFollowUpAllowance,
 } from "@/lib/plans/usage";
 import { getUsageLimit } from "@/lib/plans/usage-limits";
 import {
@@ -55,12 +55,6 @@ export type FollowUpAutoSendOptions = {
 
 const BATCH_SIZE = 100;
 const MAX_BATCHES = 10;
-
-/** Remaining automatic-send budget for one business in the current day/month. */
-type AutoSendBudget = {
-  dailyRemaining: number;
-  monthlyRemaining: number;
-};
 
 export async function processAutomaticFollowUpSends(
   options: FollowUpAutoSendOptions = {},
@@ -86,44 +80,6 @@ export async function processAutomaticFollowUpSends(
   let lastProcessedId: string | null = options.cursor ?? null;
   let rowsSeen = 0;
   let exhausted = false;
-
-  // Load each business's remaining budget once per run, then decrement as we
-  // send so a single batch can never overshoot the plan allowance.
-  const budgetByBusiness = new Map<string, AutoSendBudget>();
-
-  async function getRemainingBudget(
-    businessId: string,
-    plan: PlanTier,
-  ): Promise<AutoSendBudget> {
-    const cached = budgetByBusiness.get(businessId);
-
-    if (cached) {
-      return cached;
-    }
-
-    const dailyLimit = getUsageLimit(plan, "autoFollowUpEmailsPerDay");
-    const monthlyLimit = getUsageLimit(plan, "autoFollowUpEmailsPerMonth");
-
-    const [dailyUsed, monthlyUsed] = await Promise.all([
-      getDailyAutoFollowUpSendCount(businessId),
-      getMonthlyAutoFollowUpSendCount(businessId),
-    ]);
-
-    const budget: AutoSendBudget = {
-      dailyRemaining:
-        dailyLimit === null
-          ? Number.POSITIVE_INFINITY
-          : Math.max(0, dailyLimit - dailyUsed),
-      monthlyRemaining:
-        monthlyLimit === null
-          ? Number.POSITIVE_INFINITY
-          : Math.max(0, monthlyLimit - monthlyUsed),
-    };
-
-    budgetByBusiness.set(businessId, budget);
-
-    return budget;
-  }
 
   for (let batch = 0; batch < MAX_BATCHES; batch++) {
     const remainingRows = maxRows - rowsSeen;
@@ -207,12 +163,12 @@ export async function processAutomaticFollowUpSends(
 
     for (const row of dueFollowUps) {
       rowsSeen++;
+      lastProcessedId = row.followUpId;
       const customerEmail = row.quoteCustomerEmail ?? row.inquiryCustomerEmail;
 
       // Creation guards this, but skip defensively so a stale row never blocks the batch.
       if (!customerEmail) {
         skipped++;
-        lastProcessedId = row.followUpId;
         continue;
       }
 
@@ -233,17 +189,6 @@ export async function processAutomaticFollowUpSends(
       // entitlement is re-checked at send time rather than only at create time.
       if (!hasFeatureAccess(plan, "autoFollowUps")) {
         skipped++;
-        lastProcessedId = row.followUpId;
-        continue;
-      }
-
-      const budget = await getRemainingBudget(row.businessId, plan);
-
-      if (budget.dailyRemaining <= 0 || budget.monthlyRemaining <= 0) {
-        // Budget exhausted: leave the follow-up pending so it resumes when
-        // the day/month window resets.
-        skipped++;
-        lastProcessedId = row.followUpId;
         continue;
       }
 
@@ -258,26 +203,108 @@ export async function processAutomaticFollowUpSends(
         ? `Following up: ${row.quoteNumber ? `Quote ${row.quoteNumber}` : (row.quoteTitle ?? "your quote")}`
         : `Following up from ${row.businessName}`;
 
-      let didSend = false;
+      let outcome: "sent" | "already_sent" | "skipped";
 
       try {
-        await db.transaction(async (tx) => {
-          // Lock row to prevent concurrent workers from sending duplicates
+        // Serialize the shared allowance per business, re-check the row under
+        // lock, and commit the durable charge with the send. State advance
+        // happens in a separate transaction so a failed write cannot lose the
+        // charge or trigger a second provider send on retry.
+        outcome = await db.transaction(async (tx) => {
+          await lockAutoFollowUpAllowance(tx, row.businessId);
+
           const [locked] = await tx
-            .select({ id: followUps.id })
+            .select({
+              id: followUps.id,
+              status: followUps.status,
+              sendMode: followUps.sendMode,
+              channel: followUps.channel,
+              deletedAt: followUps.deletedAt,
+              dueAt: followUps.dueAt,
+              snoozedUntil: followUps.snoozedUntil,
+              createdAt: followUps.createdAt,
+            })
             .from(followUps)
             .where(
               and(
                 eq(followUps.id, row.followUpId),
-                eq(followUps.status, "pending"),
-                eq(followUps.sendMode, "automatic"),
+                eq(followUps.businessId, row.businessId),
               ),
             )
-            .for("update", { skipLocked: true });
+            .for("update", { skipLocked: true })
+            .limit(1);
 
           if (!locked) {
-            // Already processed by another worker
-            return;
+            return "skipped" as const;
+          }
+
+          const [existingCharge] = await tx
+            .select({ id: activityLogs.id })
+            .from(activityLogs)
+            .where(
+              and(
+                eq(activityLogs.businessId, row.businessId),
+                eq(activityLogs.type, "follow_up.auto_sent"),
+                sql`${activityLogs.metadata} ->> 'followUpId' = ${row.followUpId}`,
+              ),
+            )
+            .limit(1);
+
+          if (existingCharge) {
+            // Delivered and charged before a state-update failure: recover the
+            // row without sending or charging again.
+            return "already_sent" as const;
+          }
+
+          if (
+            locked.status !== "pending" ||
+            locked.sendMode !== "automatic" ||
+            locked.channel !== "email" ||
+            locked.deletedAt !== null ||
+            locked.dueAt > now ||
+            locked.createdAt >= now ||
+            (locked.snoozedUntil !== null && locked.snoozedUntil > now)
+          ) {
+            return "skipped" as const;
+          }
+
+          const [lockedSubscription] = await tx
+            .select({
+              status: businessSubscriptions.status,
+              plan: businessSubscriptions.plan,
+              billingProvider: businessSubscriptions.billingProvider,
+              currentPeriodEnd: businessSubscriptions.currentPeriodEnd,
+              trialEndsAt: businessSubscriptions.trialEndsAt,
+            })
+            .from(businessSubscriptions)
+            .where(eq(businessSubscriptions.businessId, row.businessId))
+            .limit(1);
+          const lockedPlan =
+            resolveEffectivePlanFromSubscriptionFields(lockedSubscription);
+
+          if (!hasFeatureAccess(lockedPlan, "autoFollowUps")) {
+            return "skipped" as const;
+          }
+
+          const dailyLimit = getUsageLimit(
+            lockedPlan,
+            "autoFollowUpEmailsPerDay",
+          );
+          const monthlyLimit = getUsageLimit(
+            lockedPlan,
+            "autoFollowUpEmailsPerMonth",
+          );
+          const counts = await getAutoFollowUpSendCountsForUpdate(
+            tx,
+            row.businessId,
+            now,
+          );
+
+          if (
+            (dailyLimit !== null && counts.daily >= dailyLimit) ||
+            (monthlyLimit !== null && counts.monthly >= monthlyLimit)
+          ) {
+            return "skipped" as const;
           }
 
           const delivered = await sendFollowUpAutoSend(row, {
@@ -285,30 +312,14 @@ export async function processAutomaticFollowUpSends(
             customerName,
             message,
             subject,
-            plan,
+            plan: lockedPlan,
           });
 
           if (!delivered) {
             // Nothing reached the customer. Leave the follow-up pending so it
             // is retried, and do not charge the business's allowance.
-            return;
+            return "skipped" as const;
           }
-
-          // The email is on its way. Charge the allowance even if the
-          // transaction below rolls back — otherwise a failed write would
-          // let the business send more than its plan allows.
-          didSend = true;
-
-          await tx
-            .update(followUps)
-            .set({
-              status: "completed",
-              completedAt: now,
-              completionNote: "Sent automatically.",
-              snoozedUntil: null,
-              updatedAt: now,
-            })
-            .where(eq(followUps.id, row.followUpId));
 
           await tx.insert(activityLogs).values({
             id: newEntityId(),
@@ -327,8 +338,60 @@ export async function processAutomaticFollowUpSends(
             updatedAt: now,
           });
 
-          sent++;
-          processed++;
+          return "sent" as const;
+        });
+      } catch (error) {
+        console.error(
+          `[follow-up-auto-send] Failed to process follow-up ${row.followUpId}`,
+          error,
+        );
+        continue;
+      }
+
+      if (outcome === "skipped") {
+        skipped++;
+        continue;
+      }
+
+      if (outcome === "sent") {
+        sent++;
+      }
+      processed++;
+
+      try {
+        // Idempotent state advance: only a still-pending, non-deleted row can
+        // complete and spawn its recurrence, so a retry never spawns twice.
+        await db.transaction(async (tx) => {
+          const [locked] = await tx
+            .select({
+              id: followUps.id,
+              status: followUps.status,
+              deletedAt: followUps.deletedAt,
+            })
+            .from(followUps)
+            .where(eq(followUps.id, row.followUpId))
+            .for("update")
+            .limit(1);
+
+          if (!locked || locked.status !== "pending" || locked.deletedAt !== null) {
+            return;
+          }
+
+          await tx
+            .update(followUps)
+            .set({
+              status: "completed",
+              completedAt: now,
+              completionNote: "Sent automatically.",
+              snoozedUntil: null,
+              updatedAt: now,
+            })
+            .where(
+              and(
+                eq(followUps.id, row.followUpId),
+                eq(followUps.status, "pending"),
+              ),
+            );
 
           // A repeating automatic follow-up must keep repeating: the next
           // occurrence inherits the send mode and the recurrence, exactly as
@@ -339,13 +402,17 @@ export async function processAutomaticFollowUpSends(
 
           if (row.recurrence !== "none") {
             let nextDueAt = getNextRecurrenceDueDate(
-              recurrenceDueAt, row.recurrence, row.businessTimezone,
+              recurrenceDueAt,
+              row.recurrence,
+              row.businessTimezone,
             );
 
             while (nextDueAt <= now) {
               recurrenceDueAt = nextDueAt;
               nextDueAt = getNextRecurrenceDueDate(
-                recurrenceDueAt, row.recurrence, row.businessTimezone,
+                recurrenceDueAt,
+                row.recurrence,
+                row.businessTimezone,
               );
             }
           }
@@ -375,23 +442,10 @@ export async function processAutomaticFollowUpSends(
         });
       } catch (error) {
         console.error(
-          `[follow-up-auto-send] Failed to process follow-up ${row.followUpId}`,
+          `[follow-up-auto-send] Failed to finalize follow-up ${row.followUpId}`,
           error,
         );
       }
-
-      // The budget is only consumed by an actual send, so a failed send does
-      // not burn the allowance.
-      if (didSend) {
-        const budget = budgetByBusiness.get(row.businessId);
-
-        if (budget) {
-          budget.dailyRemaining -= 1;
-          budget.monthlyRemaining -= 1;
-        }
-      }
-
-      lastProcessedId = row.followUpId;
     }
 
     if (dueFollowUps.length < pageLimit) {
